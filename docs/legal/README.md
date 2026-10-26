@@ -47,7 +47,7 @@ Kết quả tra luật chính (đọc bản hiện hành trên consultant.ru / p
 |---|---|---|---|
 | `ru/privacy-policy.md` | Политика в отношении обработки персональных данных | Chính sách xử lý dữ liệu cá nhân: thu gì, để làm gì, căn cứ pháp lý, lưu bao lâu, giao cho ai, quyền của người dùng, biện pháp bảo vệ | 152-ФЗ điều 18.1 (phải công bố, phải có ở mọi trang thu thập dữ liệu) |
 | `ru/consent.md` | Согласие на обработку персональных данных | Văn bản đồng ý xử lý dữ liệu **tách riêng**. Phần А bắt buộc để dùng tài khoản; phần Б (nhận quảng cáo) tùy chọn, ô tick riêng | 152-ФЗ điều 9 (từ 01.09.2025 phải tách riêng khỏi mọi văn bản khác, luật 156-ФЗ); 38-ФЗ điều 18 cho quảng cáo |
-| `ru/terms-offer.md` | Пользовательское соглашение (публичная оферта) | Điều khoản sử dụng + hợp đồng chào bán công khai: tài khoản, xu, VIP, giá, thanh toán, **hoàn tiền**, bình luận, độ tuổi, giải quyết tranh chấp, thông tin người bán | Bộ luật Dân sự (ГК) điều 435–438, Luật bảo vệ người tiêu dùng (ЗоЗПП) điều 8–10, 16, 32 |
+| `ru/terms-offer.md` | Пользовательское соглашение (публичная оферта) | Điều khoản sử dụng + hợp đồng chào bán công khai: tài khoản, xu, VIP, giá, thanh toán, **hoàn tiền**, độ tuổi, giải quyết tranh chấp, thông tin người bán | Bộ luật Dân sự (ГК) điều 435–438, Luật bảo vệ người tiêu dùng (ЗоЗПП) điều 8–10, 16, 32 |
 | `ru/recommendation-rules.md` | Правила применения рекомендательных технологий | Quy tắc dùng công nghệ gợi ý: dùng dữ liệu gì, nguồn ở đâu, thuật toán xếp hạng ra sao, cách tắt | 149-ФЗ điều 10.2-2 (từ 01.10.2023); phạt theo КоАП 13.56 từ 07.07.2026 |
 | `ru/age-rating.md` | Политика возрастной маркировки контента | Quy trình phân loại độ tuổi 0+/6+/12+/16+/18+ cho từng phim, nội dung cấm, cách hiện ký hiệu | 436-ФЗ điều 6, 12, 14; 149-ФЗ điều 10.5 |
 
@@ -101,8 +101,7 @@ cần thêm link cho Согласие, Правила рекомендаций, 
    thứ tự nạp): có thể tính từ sổ `coin_transactions` = tổng xu mua − max(0, tổng đã tiêu − tổng xu thưởng).
 8. Xóa tài khoản khách không hoạt động 12 tháng và không có xu mua/VIP; giữ nhật ký máy chủ
    ≤ 6 tháng; xoay vòng bản sao lưu (chính sách mục 4.1, 4.8, 7.3).
-9. Nút báo cáo bình luận, công cụ kiểm duyệt; nên yêu cầu tài khoản đã lưu (đã gắn email) mới
-   được bình luận.
+9. Chức năng bình luận đã được gỡ ngày 26.10.2026; app và API không còn cho đọc hoặc gửi bình luận.
 10. Nhãn «Создано с использованием ИИ» trên trang phim.
 
 ## 3. Thông báo cho Roskomnadzor (pd.rkn.gov.ru)
@@ -176,7 +175,7 @@ khớp giao diện tiếng Nga của app).
      đăng nhập bằng email có bị phạt không, và phải đổi sang cách nào.
    - **Tài khoản khách ẩn danh** (tạo tự động, chưa có email) có bị coi là «авторизация»
      bằng cách không hợp lệ không? Có nên chỉ cho xem miễn phí khi chưa lưu tài khoản, còn
-     mua/bình luận bắt buộc lưu tài khoản?
+     mua bắt buộc lưu tài khoản?
    - Các cách hợp lệ nếu phải thay email: SMS tới số di động Nga (+7 9XX; +7 6XX/7XX là Kazakhstan),
      Госуслуги, VK ID, Яндекс ID, Сбер ID.
 2. **Công nghệ gợi ý — 149-ФЗ điều 10.2-2** và КоАП 13.56 (từ 07.07.2026; ИП 30–50 nghìn, tái
@@ -224,12 +223,8 @@ khớp giao diện tiếng Nga của app).
      với nội dung AI và giấy phép thương mại của công cụ AI; luật về AI ký ngày 26.07.2026 (gắn nhãn
      AI tự nguyện, nền tảng > 500.000 người dùng/ngày phải cho phép gắn nhãn).
    - Đề nghị: luật sư soạn **bảng kiểm duyệt kịch bản** dùng trước khi sản xuất từng phim.
-9. **Bình luận và tư cách «организатор распространения информации» (ОРИ, 149-ФЗ điều 10.1).**
-   Chức năng bình luận có làm phát sinh nghĩa vụ đăng ký ОРИ khi Roskomnadzor yêu cầu, lưu dữ liệu
-   về việc gửi tin nhắn (theo bản hiện hành trên consultant.ru — 3 năm) và nội dung (tới 6 tháng),
-   cung cấp cho cơ quan an ninh không. Nếu có, cân nhắc tắt bình luận hoặc giới hạn.
-   Biệt danh và bình luận công khai có cần «согласие на распространение» riêng (152-ФЗ điều 10.1)
-   không.
+9. **Bình luận đã được gỡ (26.10.2026).** App không còn chức năng đăng/đọc bình luận; API
+   bình luận và quyền đọc trực tiếp đã đóng. Khi rà soát pháp lý, dùng phạm vi tính năng hiện tại.
 10. **Dữ liệu cá nhân nói chung.** Một ô tick đồng ý (không tick sẵn) có đủ thay cho văn bản ký
     tay/chữ ký điện tử không; căn cứ pháp lý cho từng mục đích trong chính sách (hợp đồng / luật /
     đồng ý / lợi ích hợp pháp); địa phương hóa dữ liệu (152-ФЗ điều 18 khoản 5, sửa bởi 23-ФЗ

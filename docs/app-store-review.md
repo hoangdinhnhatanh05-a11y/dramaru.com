@@ -93,7 +93,6 @@ Google Play Console cũng có mục **App content → App access** cho người 
    Lần gửi duyệt sau: chạy lại lệnh trên và dán mật khẩu mới vào App Store Connect.
 2. Không mua xu / VIP bằng tiền thật cho tài khoản demo, không dùng nó làm tài khoản cá nhân.
 3. Muốn xoá hẳn: Studio → Authentication → Users → tìm email → Delete user (ví, VIP, lịch sử xem bị xoá theo).
-   Bình luận của người duyệt (nếu có) hiện tên `Зритель XXXXXX`, xoá trong Studio → Table Editor → `comments`.
 
 ## 5. Thử trên máy (Supabase chạy local)
 

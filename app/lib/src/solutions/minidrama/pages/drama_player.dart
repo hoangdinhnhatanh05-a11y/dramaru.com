@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
+import 'package:phim_ngan_ai/src/service/reminder_service.dart';
+import 'package:phim_ngan_ai/src/service/reminder_plan.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/constants/api.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/horizontal_player.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/vertical_player.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_pay_modal.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/single_unlock_modal.dart';
@@ -47,8 +47,6 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
 
   late DramaService dramaService;
 
-  late int dramaVideoOrientation;
-
   late Future<Null> ready;
 
   late Future<void> initFuture;
@@ -59,6 +57,8 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   double startTime = 0;
 
   bool _resume = false;
+  bool _playbackFinished = false;
+  bool _openingDrama = false;
 
   Timer? _progressTimer;
   int? _savedOrder;
@@ -86,7 +86,6 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       defaultOrder = (dramaInfo['order'] ?? 1) as int;
       startTime = double.tryParse('${dramaInfo['currentTime'] ?? 0}') ?? 0;
       _resume = dramaInfo['resume'] == true;
-      dramaVideoOrientation = dramaMeta.dramaVideoOrientation!;
       playerController = PlayerController();
       dramaService = DramaService(dramaId: dramaMeta.dramaId!);
     });
@@ -95,6 +94,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
 
   Future<void> _init() async {
     await ready;
+    if (!mounted) return;
     if (!await _confirmAdult(dramaMeta)) {
       if (mounted) {
         Navigator.of(context).pop();
@@ -105,20 +105,16 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
         ? library.progress(dramaMeta).catchError((_) => null)
         : Future<ContinueItem?>.value(null);
     final seasonList = _loadSeasons();
-    // 竖屏
-    if (dramaMeta.dramaVideoOrientation == 0) {
-      await dramaService.loadDramaList();
-    } else {
-      await Future.wait([
-        SystemChrome.setPreferredOrientations(
-            [DeviceOrientation.landscapeLeft]),
-        dramaService.loadDramaList(),
-      ]);
+    await dramaService.loadDramaList();
+    if (dramaService.dramaList.isEmpty) {
+      throw StateError('No available episodes');
     }
     final loadedSeasons = await seasonList;
+    if (!mounted) return;
     seasons = loadedSeasons.length > 1 ? loadedSeasons : const [];
     // continue from the episode and second the viewer left off
     final last = await progress;
+    if (!mounted) return;
     if (last != null && last.episodeNumber <= dramaService.dramaList.length) {
       defaultOrder = last.episodeNumber;
       startTime = last.positionSeconds.toDouble();
@@ -176,50 +172,64 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     }
   }
 
-  // Another season of the franchise: its episode 1 plays in this same player
+  // A related drama or another season starts in this same player
   // route (back still goes to where the viewer came from). The route is not
   // replaced: that would complete the push future of the page below (the
   // feed resumes its own video on it) and dispose this player only after the
   // new one is shown (its WakelockPlus.disable() would come last).
-  Future<void> _openSeason(DramaMeta season) async {
-    if (season.dramaId == dramaMeta.dramaId) {
+  Future<void> _openDrama(DramaMeta season) async {
+    if (_openingDrama || season.dramaId == dramaMeta.dramaId) {
       return;
     }
+    _openingDrama = true;
+    try {
+      _saveProgress();
+      playerController.pauseCurrentVideo();
+      if (!await _confirmAdult(season)) {
+        // stays on the season on screen
+        if (!_playbackFinished) {
+          playerController.getCurrentVideoController()?.play();
+        }
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
+      final oldPlayer = playerController;
+      final oldService = dramaService;
+      setState(() {
+        dramaMeta = season;
+        defaultOrder = 1;
+        startTime = 0;
+        _resume = false;
+        _playbackFinished = false;
+        seasons = const [];
+        _savedOrder = null;
+        _savedSeconds = -1;
+        playerController = PlayerController();
+        dramaService = DramaService(dramaId: season.dramaId!);
+        initFuture = _init();
+      });
+      // the old season's player widgets are gone after this frame
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        oldPlayer.dispose();
+        oldService.dispose();
+      });
+      try {
+        await initFuture;
+      } catch (_) {
+        // The player FutureBuilder presents a retry/close action.
+      }
+    } finally {
+      _openingDrama = false;
+    }
+  }
+
+  void _onFinished() {
+    _playbackFinished = true;
     _saveProgress();
-    playerController.pauseCurrentVideo();
-    if (!await _confirmAdult(season)) {
-      // stays on the season on screen
-      playerController.getCurrentVideoController()?.play();
-      return;
-    }
-    if (dramaMeta.dramaVideoOrientation == 1 &&
-        season.dramaVideoOrientation != 1) {
-      await SystemChrome.setPreferredOrientations(
-          [DeviceOrientation.portraitUp]);
-    }
-    if (!mounted) {
-      return;
-    }
-    final oldPlayer = playerController;
-    final oldService = dramaService;
-    setState(() {
-      dramaMeta = season;
-      dramaVideoOrientation = season.dramaVideoOrientation!;
-      defaultOrder = 1;
-      startTime = 0;
-      _resume = false;
-      seasons = const [];
-      _savedOrder = null;
-      _savedSeconds = -1;
-      playerController = PlayerController();
-      dramaService = DramaService(dramaId: season.dramaId!);
-      initFuture = _init();
-    });
-    // the old season's player widgets are gone after this frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      oldPlayer.dispose();
-      oldService.dispose();
-    });
+    // A completed drama should not generate a "continue watching" reminder.
+    unawaited(reminders.recordWatch(account.userId, null));
   }
 
   void _saveProgress() {
@@ -229,47 +239,62 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     }
     final order = controller.videoMeta.order ?? 1;
     final seconds = controller.position.inSeconds;
-    if (order == _savedOrder && (seconds - _savedSeconds).abs() < 5) {
+    final duration = controller.duration.inSeconds;
+    if (order == _savedOrder &&
+        (seconds - _savedSeconds).abs() < 5 &&
+        !(duration > 0 && seconds >= duration - 3)) {
       return;
+    }
+    if (seconds >= 5) {
+      final finished = order >= dramaService.dramaList.length &&
+          duration > 0 &&
+          seconds >= duration - 3;
+      unawaited(reminders.recordWatch(
+          account.userId,
+          finished
+              ? null
+              : WatchReminder(
+                  dramaId: dramaMeta.dramaId!,
+                  episode: order,
+                  seconds: seconds,
+                  watchedAt: DateTime.now())));
     }
     _savedOrder = order;
     _savedSeconds = seconds;
-    library
-        .saveProgress(dramaMeta.dramaId!, order, seconds)
-        .catchError((_) {});
+    library.saveProgress(dramaMeta.dramaId!, order, seconds).catchError((_) {});
   }
 
   initAppLifecycleListener() {
-    _lifecycleListener = AppLifecycleListener(
-      onResume: () {
-        changePlayerState(false);
-      },
-      onInactive: () {
-       changePlayerState(true);
-      },
-      onHide: () {
-        changePlayerState(true);
-      },
-      onShow: () {
-        changePlayerState(false);
-      },
-      onDetach: () {
-        changePlayerState(true);
-      });
+    _lifecycleListener = AppLifecycleListener(onResume: () {
+      changePlayerState(false);
+    }, onInactive: () {
+      changePlayerState(true);
+    }, onHide: () {
+      changePlayerState(true);
+    }, onShow: () {
+      changePlayerState(false);
+    }, onDetach: () {
+      changePlayerState(true);
+    });
   }
 
-  changePlayerState(isNeedPause){
+  changePlayerState(isNeedPause) {
     if (!mounted) {
       return;
     }
     final currentPlaybackController =
         playerController.getCurrentVideoController();
-    if(isNeedPause){
+    if (isNeedPause) {
+      try {
+        _saveProgress();
+      } catch (_) {/* player may still be loading */}
       currentPlaybackController?.pause();
-    }else{
-      if(ModalRoute.of(context)?.isCurrent == true){
-         currentPlaybackController?.play();
-      }else{
+    } else {
+      if (!_playbackFinished &&
+          _adultGate == null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        currentPlaybackController?.play();
+      } else {
         currentPlaybackController?.pause();
       }
     }
@@ -344,7 +369,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
 
   // Opens "Монеты и VIP"; then asks again with the new balance.
   Future<void> _topUp(int? order) async {
-    if (readerMode) {
+    if (!purchasesEnabled) {
       return;
     }
     await Navigator.pushNamed(context, '/store', arguments: 'unlock');
@@ -400,15 +425,10 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   Future<void> unLockAll(UnlockQuote quote) async {
     final result = await showModalBottomSheet<UnlockType>(
         context: context,
-        scrollControlDisabledMaxHeightRatio:
-            dramaMeta.dramaVideoOrientation == 0 ? 0.5 : 0.9,
+        scrollControlDisabledMaxHeightRatio: 0.5,
         builder: (builder) {
-          final modal = SeriesPayModal(
+          return SeriesPayModal(
               dramaMeta: dramaMeta, dramaService: dramaService, quote: quote);
-          if (dramaMeta.dramaVideoOrientation == 0) {
-            return modal;
-          }
-          return FractionallySizedBox(widthFactor: 0.7, child: modal);
         });
     if (result == null) {
       return;
@@ -469,7 +489,6 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
 
   @override
   Widget build(BuildContext context) {
-
     final currentTime = startTime;
 
     return Scaffold(
@@ -493,55 +512,47 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
 
   Widget _player(double currentTime) {
     return FutureBuilder(
-        future: initFuture,
-        builder: (context, snapshot) {
-          if (snapshot.error is _AdultDeclined) {
-            return const SizedBox.shrink();
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(context.l10n.loadFailed,
-                      style: const TextStyle(fontSize: 18, color: Colors.white)),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                      onPressed: reload, child: Text(context.l10n.retry)),
-                ],
-              ),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.done) {
-            if (dramaMeta.dramaVideoOrientation == 1) {
-              return HorizontalPlayer(
-                key: ValueKey(dramaMeta.dramaId),
-                playerController: playerController,
-                dramaService: dramaService,
-                defaultOrder: defaultOrder,
-                dramaMeta: dramaMeta,
-                currentTime: currentTime,
-                doUnlock: doUnlock,
-                seasons: seasons,
-                onOpenSeason: _openSeason,
-              );
-            }
-            return VerticalPlayer(
-              key: ValueKey(dramaMeta.dramaId),
-              playerController: playerController,
-              dramaService: dramaService,
-              defaultOrder: defaultOrder,
-              dramaMeta: dramaMeta,
-              currentTime: currentTime,
-              doUnlock: doUnlock,
-              seasons: seasons,
-              onOpenSeason: _openSeason,
-            );
-          }
-          return const Center(
-            child: CircularProgressIndicator(),
+      future: initFuture,
+      builder: (context, snapshot) {
+        if (snapshot.error is _AdultDeclined) {
+          return const SizedBox.shrink();
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(context.l10n.loadFailed,
+                    style: const TextStyle(fontSize: 18, color: Colors.white)),
+                const SizedBox(height: 12),
+                FilledButton(
+                    onPressed: reload, child: Text(context.l10n.retry)),
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(context.l10n.close)),
+              ],
+            ),
           );
-        },
-      );
+        }
+        if (snapshot.connectionState == ConnectionState.done) {
+          return VerticalPlayer(
+            key: ValueKey(dramaMeta.dramaId),
+            playerController: playerController,
+            dramaService: dramaService,
+            defaultOrder: defaultOrder,
+            dramaMeta: dramaMeta,
+            currentTime: currentTime,
+            doUnlock: doUnlock,
+            seasons: seasons,
+            onOpenDrama: _openDrama,
+            onFinished: _onFinished,
+            onPlaybackResumed: () => _playbackFinished = false,
+          );
+        }
+        return const Center(
+          child: CircularProgressIndicator(),
+        );
+      },
+    );
   }
 }

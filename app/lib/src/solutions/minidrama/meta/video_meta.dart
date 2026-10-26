@@ -1,24 +1,23 @@
 import 'package:collection/collection.dart';
 
 class VideoMeta {
-  String? vid; 
-  int? order; 
-  bool? vip; 
-  String? caption; 
-  double? duration; 
-  String? coverUrl; 
-  int? playTimes; 
-  int? height; 
-  int? width; 
-  int? like; 
-  int? comment; 
-  String? playAuthToken; 
-  String? subtitleAuthToken; 
-  String? videoModel; 
-  int? uid; 
-  int? displayType; 
-  String? name; 
-  String? subtitle; 
+  String? vid;
+  int? order;
+  bool? vip;
+  String? caption;
+  double? duration;
+  String? coverUrl;
+  int? playTimes;
+  int? height;
+  int? width;
+  int? like;
+  String? playAuthToken;
+  String? subtitleAuthToken;
+  String? videoModel;
+  int? uid;
+  int? displayType;
+  String? name;
+  String? subtitle;
   // playback link, only once the episode is unlocked
   String? playUrl;
   // price to unlock the episode (coins)
@@ -35,7 +34,6 @@ class VideoMeta {
       this.height,
       this.width,
       this.like,
-      this.comment,
       this.playAuthToken,
       this.subtitleAuthToken,
       this.videoModel,
@@ -57,7 +55,6 @@ class VideoMeta {
         height: json['height'] as int?,
         width: json['width'] as int?,
         like: json['like'] as int?,
-        comment: json['comment'] as int?,
         playAuthToken: json['play_auth_token'] as String?,
         subtitleAuthToken: json['subtitle_auth_token'] as String?,
         videoModel: json['video_model'] as String?,
@@ -80,7 +77,6 @@ class VideoMeta {
         'height': height,
         'width': width,
         'like': like,
-        'comment': comment,
         'play_auth_token': playAuthToken,
         'subtitle_auth_token': subtitleAuthToken,
         'video_model': videoModel,
@@ -112,7 +108,6 @@ class VideoMeta {
       height.hashCode ^
       width.hashCode ^
       like.hashCode ^
-      comment.hashCode ^
       playAuthToken.hashCode ^
       subtitleAuthToken.hashCode ^
       videoModel.hashCode ^

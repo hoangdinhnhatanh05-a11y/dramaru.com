@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/video_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/constants/common.dart';
+import 'package:phim_ngan_ai/src/service/screen_protection_service.dart';
 
 Logger _logger = Logger();
 
@@ -62,7 +63,19 @@ class VideoController extends ChangeNotifier {
   VoidCallback? onCompleted;
 
   VideoController(
-      {required this.videoMeta, required this.dramaMeta, this.source});
+      {required this.videoMeta,
+      required this.dramaMeta,
+      this.source,
+      ScreenProtectionService? protection})
+      : _protection = protection ?? screenProtection {
+    _protection.addListener(_onProtectionChanged);
+  }
+
+  final ScreenProtectionService _protection;
+
+  void _onProtectionChanged() {
+    if (_protection.blocked) pause();
+  }
 
   get didStartToPlay => _didStartToPlay;
 
@@ -133,7 +146,7 @@ class VideoController extends ChangeNotifier {
   }
 
   Future<void> play() async {
-    if (source == null) {
+    if (source == null || _disposed || _protection.blocked) {
       return;
     }
     _wantPlay = true;
@@ -143,11 +156,16 @@ class VideoController extends ChangeNotifier {
     }
     await init();
     final player = _player;
-    if (!_wantPlay || player == null || !player.value.isInitialized) {
+    if (!_wantPlay ||
+        _protection.blocked ||
+        player == null ||
+        !player.value.isInitialized) {
       return;
     }
     _completedNotified = false;
     await player.play();
+    // Capture can begin while the platform play call is in flight.
+    if (_protection.blocked || !_wantPlay || _disposed) await player.pause();
   }
 
   pause() {
@@ -161,6 +179,9 @@ class VideoController extends ChangeNotifier {
       return;
     }
     final value = player.value;
+    if (_protection.blocked && value.isPlaying) {
+      pause();
+    }
     if (value.hasError) {
       _logger.e('video error: ${value.errorDescription}');
       _playStatus = PlaybackState.error;
@@ -168,7 +189,9 @@ class VideoController extends ChangeNotifier {
     } else {
       _playStatus = value.isPlaying
           ? PlaybackState.playing
-          : (value.isInitialized ? PlaybackState.paused : PlaybackState.stopped);
+          : (value.isInitialized
+              ? PlaybackState.paused
+              : PlaybackState.stopped);
       _loadStatus = value.isBuffering && _wantPlay
           ? LoadState.stalled
           : (value.isInitialized ? LoadState.playable : LoadState.unknown);
@@ -176,7 +199,10 @@ class VideoController extends ChangeNotifier {
     position = value.position;
     positionDuration =
         value.buffered.isEmpty ? Duration.zero : value.buffered.last.end;
-    if (!_looping && value.isCompleted && !_completedNotified) {
+    if (!_protection.blocked &&
+        !_looping &&
+        value.isCompleted &&
+        !_completedNotified) {
       _completedNotified = true;
       onCompleted?.call();
     }
@@ -263,6 +289,7 @@ class VideoController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _protection.removeListener(_onProtectionChanged);
     final player = _player;
     _player = null;
     player?.removeListener(_onPlayerValue);

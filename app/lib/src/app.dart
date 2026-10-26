@@ -10,6 +10,8 @@ import 'theme.dart';
 import 'pages/store_page.dart';
 import 'pages/search_page.dart';
 import 'pages/transactions_page.dart';
+import 'pages/notifications_page.dart';
+import 'widgets/screen_protection_boundary.dart';
 
 /// The Widget that configures your application.
 class MyApp extends StatelessWidget {
@@ -38,6 +40,8 @@ class MyApp extends StatelessWidget {
                 return GlobalLoaderOverlay(
                   overlayColor: Colors.transparent,
                   child: MaterialApp(
+                    builder: (context, child) => ScreenProtectionBoundary(
+                        child: child ?? const SizedBox.shrink()),
                     // Providing a restorationScopeId allows the Navigator built by the
                     // MaterialApp to restore the navigation stack when a user leaves and
                     // returns to the app after it has been killed while running in the
@@ -71,14 +75,16 @@ class MyApp extends StatelessWidget {
                       return MaterialPageRoute<void>(
                         settings: routeSettings,
                         builder: (BuildContext context) {
-                          // reader mode (iOS) has no store or coin history:
-                          // those names open home
+                          // Disabled features cannot be opened through a route name.
                           switch (routeSettings.name) {
-                            case StorePage.routeName when !readerMode:
+                            case NotificationsPage.routeName:
+                              return const NotificationsPage();
+                            case StorePage.routeName when purchasesEnabled:
                               return const StorePage();
                             case SearchPage.routeName:
                               return const SearchPage();
-                            case TransactionsPage.routeName when !readerMode:
+                            case TransactionsPage.routeName
+                                when coinWalletEnabled:
                               return const TransactionsPage();
                             case DramaPlayerView.routeName:
                               return const DramaPlayerView();

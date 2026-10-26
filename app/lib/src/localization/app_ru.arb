@@ -1,11 +1,9 @@
 {
   "@@locale": "ru",
-
   "appTitle": "DramaRU",
   "@appTitle": {
     "description": "The title of the application (brand name, a registered trademark: stays in Latin letters)"
   },
-
   "cancel": "Отмена",
   "close": "Закрыть",
   "delete": "Удалить",
@@ -24,63 +22,80 @@
   "@offer": {
     "description": "Link to the public offer (contract) shown under ruble prices"
   },
-
   "shortDate": "{date}",
   "@shortDate": {
     "description": "A date such as 23.10.2026",
     "placeholders": {
-      "date": {"type": "DateTime", "format": "yMd"}
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
     }
   },
   "coins": "{count, plural, one{{count} монета} few{{count} монеты} many{{count} монет} other{{count} монеты}}",
   "@coins": {
     "description": "An amount of coins (the app currency)",
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "coinsWord": "{count, plural, one{монета} few{монеты} many{монет} other{монеты}}",
   "@coinsWord": {
     "description": "Only the word for coins, after a big number shown separately",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "episodeNumber": "Серия {number}",
   "@episodeNumber": {
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "episodeProgress": "Серия {number}/{total}",
   "@episodeProgress": {
     "description": "Continue watching: episode reached / episodes in the drama",
     "placeholders": {
-      "number": {"type": "int"},
-      "total": {"type": "String"}
+      "number": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
     }
   },
   "episodeWithText": "Серия {number} · {text}",
   "@episodeWithText": {
     "description": "Feed caption: episode number and the drama description",
     "placeholders": {
-      "number": {"type": "int"},
-      "text": {"type": "String"}
+      "number": {
+        "type": "int"
+      },
+      "text": {
+        "type": "String"
+      }
     }
   },
   "episodesCount": "{count, plural, one{{count} серия} few{{count} серии} many{{count} серий} other{{count} серии}}",
   "@episodesCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-
   "tabHome": "Главная",
   "tabFeed": "Рекомендации",
   "tabMyList": "Мой список",
   "tabProfile": "Профиль",
   "searchTooltip": "Поиск",
-
   "homeTabPopular": "Популярное",
   "homeTabNew": "Новинки",
   "homeTabTop": "Топ",
@@ -91,13 +106,15 @@
   "homeGenresTitle": "Жанры",
   "homeGenresAll": "Все сериалы",
   "showAdultTitle": "Показывать сериалы 18+",
-  "showAdultSubtitle": "Только для зрителей старше 18\u00a0лет",
+  "showAdultSubtitle": "Только для зрителей старше 18 лет",
   "homeLoadFailed": "Не удалось загрузить подборки",
   "badgeTop": "ТОП-{rank}",
   "@badgeTop": {
     "description": "Badge on the three most watched dramas",
     "placeholders": {
-      "rank": {"type": "int"}
+      "rank": {
+        "type": "int"
+      }
     }
   },
   "badgeNew": "Новинка",
@@ -106,18 +123,15 @@
   "@shortDramaTag": {
     "description": "Tag in front of the drama title in the feed"
   },
-
   "searchHint": "Название сериала или жанр…",
   "searchPrompt": "Введите название сериала или жанр",
   "searchNoResults": "Ничего не найдено",
-
   "myListTitle": "Мой список",
   "myListReload": "Обновить список",
   "myListWatching": "Продолжить просмотр",
   "myListWatchingEmpty": "Здесь появятся сериалы, которые вы начали смотреть",
   "myListSaved": "Сохранённые",
   "myListSavedEmpty": "Нажмите ♡ «В список» во время просмотра, чтобы сохранить сериал здесь",
-
   "favoriteAdd": "В список",
   "@favoriteAdd": {
     "description": "Button on the player: add the drama to My list"
@@ -128,28 +142,32 @@
   },
   "favoriteAddedToast": "Добавлено в «Мой список»",
   "favoriteRemovedToast": "Удалено из «Моего списка»",
-
   "networkLost": "Нет подключения к интернету",
   "networkRestored": "Подключение восстановлено",
-
   "episodeList": "Список серий",
   "episodeListWithTotal": "Список серий · всего {count}",
   "@episodeListWithTotal": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "wholeSeries": "Весь сериал · {count, plural, one{{count} серия} few{{count} серии} many{{count} серий} other{{count} серии}}",
   "@wholeSeries": {
     "description": "Bar under a feed video that opens the episode list",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "seriesTotal": "{count, plural, one{Всего {count} серия} few{Всего {count} серии} many{Всего {count} серий} other{Всего {count} серии}}",
   "@seriesTotal": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "fullScreen": "Во весь экран",
@@ -159,18 +177,22 @@
   "@playbackSpeedValue": {
     "description": "Playback speed: 0,5×, 1×, 1,5×",
     "placeholders": {
-      "speed": {"type": "double", "format": "decimalPattern"}
+      "speed": {
+        "type": "double",
+        "format": "decimalPattern"
+      }
     }
   },
   "videoQuality": "Качество",
   "videoQualityAuto": "Авто",
-
   "unlockAllSeries": "Открыть все",
   "unlockQuoteFailed": "Не удалось загрузить стоимость серий",
   "unlockSuccess": "{count, plural, one{Открыта {count} серия} few{Открыты {count} серии} many{Открыто {count} серий} other{Открыто {count} серии}}",
   "@unlockSuccess": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "unlockNotEnoughCoins": "Недостаточно монет — пополните баланс",
@@ -178,19 +200,26 @@
   "unlockEpisodeTitle": "Открыть серию {number}",
   "@unlockEpisodeTitle": {
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "unlockBalance": "Баланс: {count, plural, one{{count} монета} few{{count} монеты} many{{count} монет} other{{count} монеты}}",
   "@unlockBalance": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "unlockThisEpisode": "Открыть серию · {price, plural, one{{price} монета} few{{price} монеты} many{{price} монет} other{{price} монеты}}",
   "@unlockThisEpisode": {
     "placeholders": {
-      "price": {"type": "int"}
+      "price": {
+        "type": "int"
+      }
     }
   },
   "unlockTopUp": "Пополнить и открыть",
@@ -202,7 +231,9 @@
   "unlockNextEpisodes": "{count, plural, one{Следующая {count} серия} few{Следующие {count} серии} many{Следующие {count} серий} other{Следующие {count} серии}}",
   "@unlockNextEpisodes": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "unlockWholeSeries": "Весь сериал",
@@ -210,48 +241,48 @@
   "@unlockPay": {
     "description": "Pay button of the bulk unlock sheet; balance is a plain number",
     "placeholders": {
-      "price": {"type": "int", "format": "decimalPattern"},
-      "balance": {"type": "int", "format": "decimalPattern"}
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "balance": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "unlockNeedTopUp": "Пополнить: нужно {price}, у вас {balance}",
   "@unlockNeedTopUp": {
     "placeholders": {
-      "price": {"type": "int", "format": "decimalPattern"},
-      "balance": {"type": "int", "format": "decimalPattern"}
+      "price": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "balance": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "discountPercent": "−{percent}%",
   "@discountPercent": {
     "placeholders": {
-      "percent": {"type": "int"}
+      "percent": {
+        "type": "int"
+      }
     }
   },
-
-  "commentsCount": "{count, plural, one{{count} комментарий} few{{count} комментария} many{{count} комментариев} other{{count} комментария}}",
-  "@commentsCount": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "commentRulesTitle": "Правила комментариев",
-  "commentRulesBody": "Ваш комментарий увидят все, кто смотрит эту серию. Будьте вежливы, не рассылайте спам и не публикуйте личные данные.",
-  "commentDeleteTitle": "Удалить комментарий?",
-  "commentDeleteBody": "Удалённый комментарий нельзя восстановить.",
-  "commentHint": "Напишите комментарий…",
-  "commentSendFailed": "Не удалось отправить комментарий",
-  "commentAuthorYou": "Вы",
-
   "vipOnlyEpisode": "Эта серия доступна с ВИП‑доступом",
   "vipOnlySignInHint": "Уже есть ВИП‑доступ? Войдите в свой аккаунт.",
-
   "profileGuest": "Гость",
   "profileNotSaved": "Аккаунт не сохранён",
   "profileNotSavedCoins": "Аккаунт не сохранён: монеты и ВИП только на этом устройстве",
   "profileId": "ID {id}",
   "@profileId": {
     "placeholders": {
-      "id": {"type": "String"}
+      "id": {
+        "type": "String"
+      }
     }
   },
   "profileSave": "Сохранить",
@@ -260,7 +291,10 @@
   "vipUntil": "до {date}",
   "@vipUntil": {
     "placeholders": {
-      "date": {"type": "DateTime", "format": "yMd"}
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
     }
   },
   "vipFreeEpisodesHint": "Бесплатные серии доступны без ВИП",
@@ -280,7 +314,9 @@
   "signOutBody": "Вы сможете снова войти, указав почту {email}.",
   "@signOutBody": {
     "placeholders": {
-      "email": {"type": "String"}
+      "email": {
+        "type": "String"
+      }
     }
   },
   "signedOut": "Вы вышли из аккаунта",
@@ -290,48 +326,60 @@
   "deleteAccountGuestWarning": "Все данные гостевого аккаунта на этом устройстве ({data}) будут удалены безвозвратно.",
   "@deleteAccountGuestWarning": {
     "placeholders": {
-      "data": {"type": "String"}
+      "data": {
+        "type": "String"
+      }
     }
   },
   "deleteAccountWarning": "Аккаунт {email} и все его данные ({data}) будут удалены безвозвратно.",
   "@deleteAccountWarning": {
     "placeholders": {
-      "email": {"type": "String"},
-      "data": {"type": "String"}
+      "email": {
+        "type": "String"
+      },
+      "data": {
+        "type": "String"
+      }
     }
   },
   "deleteAccountStoreNote": "Подписку ВИП в App Store / Google Play нужно отменить отдельно в настройках магазина.",
   "deleteForever": "Удалить навсегда",
   "accountDeleted": "Аккаунт удалён",
-
   "checkinTitle": "Ежедневный бонус",
   "checkinStreak": "{days, plural, one{{days} день подряд} few{{days} дня подряд} many{{days} дней подряд} other{{days} дня подряд}}",
   "@checkinStreak": {
     "placeholders": {
-      "days": {"type": "int"}
+      "days": {
+        "type": "int"
+      }
     }
   },
   "checkinDay": "День {day}",
   "@checkinDay": {
     "placeholders": {
-      "day": {"type": "int"}
+      "day": {
+        "type": "int"
+      }
     }
   },
   "checkinClaim": "Забрать +{count, plural, one{{count} монету} few{{count} монеты} many{{count} монет} other{{count} монеты}}",
   "@checkinClaim": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "checkinDone": "Бонус получен, возвращайтесь завтра",
   "checkinClaimed": "Бонус получен: +{count, plural, one{{count} монета} few{{count} монеты} many{{count} монет} other{{count} монеты}}",
   "@checkinClaimed": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "checkinAlreadyClaimed": "Сегодня бонус уже получен",
-
   "transactionsTitle": "История монет",
   "transactionsLoadFailed": "Не удалось загрузить историю",
   "transactionsEmpty": "Операций пока нет",
@@ -343,23 +391,34 @@
   "@transactionAmount": {
     "description": "Coins added (+) or spent (−)",
     "placeholders": {
-      "sign": {"type": "String"},
-      "count": {"type": "int", "format": "decimalPattern"}
+      "sign": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "transactionTime": "{date}",
   "@transactionTime": {
     "placeholders": {
-      "date": {"type": "DateTime", "format": "dd.MM.yyyy, HH:mm", "isCustomDateFormat": "true"}
+      "date": {
+        "type": "DateTime",
+        "format": "dd.MM.yyyy, HH:mm",
+        "isCustomDateFormat": "true"
+      }
     }
   },
-
   "storeTitle": "Монеты и ВИП",
   "storeBalance": "Баланс",
   "storeVipUntil": "ВИП до {date}",
   "@storeVipUntil": {
     "placeholders": {
-      "date": {"type": "DateTime", "format": "yMd"}
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
     }
   },
   "storeNoVip": "Нет ВИП",
@@ -372,7 +431,10 @@
   "storeBonusCoins": "+{count, plural, one{{count} монета} few{{count} монеты} many{{count} монет} other{{count} монеты}} в подарок",
   "@storeBonusCoins": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "storeSaveAccountReason": "Чтобы оплатить, сохраните аккаунт: на эту почту придёт электронный чек, а покупки сохранятся при смене телефона.",
@@ -380,13 +442,18 @@
   "purchaseVipActivated": "ВИП‑доступ активирован: {plan}",
   "@purchaseVipActivated": {
     "placeholders": {
-      "plan": {"type": "String"}
+      "plan": {
+        "type": "String"
+      }
     }
   },
   "purchaseCoinsCredited": "{count, plural, one{Начислена {count} монета} few{Начислено {count} монеты} many{Начислено {count} монет} other{Начислено {count} монеты}}",
   "@purchaseCoinsCredited": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "purchasePending": "Ожидаем подтверждение оплаты. Монеты или ВИП‑доступ начислятся автоматически, как только платёж подтвердится.",
@@ -404,7 +471,6 @@
   "paymentWaitingTitle": "Ожидаем оплату",
   "paymentWaitingBody": "Завершите оплату на странице Т-Банка. Монеты или ВИП‑доступ начислятся сразу после подтверждения банка.",
   "paymentCheck": "Проверить оплату",
-
   "accountSheetTitleSave": "Сохранить аккаунт",
   "accountSheetTitleLogin": "Вход",
   "accountSheetTitlePassword": "Вход с паролем",
@@ -418,7 +484,9 @@
   "accountCodeSentTo": "Отправили на {email}",
   "@accountCodeSentTo": {
     "placeholders": {
-      "email": {"type": "String"}
+      "email": {
+        "type": "String"
+      }
     }
   },
   "accountSendCode": "Отправить код",
@@ -426,7 +494,9 @@
   "accountResendIn": "Отправить ещё раз через {seconds} с",
   "@accountResendIn": {
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "accountResend": "Отправить код ещё раз",
@@ -439,7 +509,7 @@
   "accountEmailTakenReader": "Эта почта уже привязана к другому аккаунту. Нажмите «Отправить код», чтобы войти в него. Данные гостевого аккаунта на этом устройстве не перенесутся.",
   "accountEnterCode": "Введите 6 цифр из письма",
   "accountEnterPassword": "Введите пароль",
-  "ageConfirm16": "Продолжая, вы подтверждаете, что вам исполнилось 16\u00a0лет",
+  "ageConfirm16": "Продолжая, вы подтверждаете, что вам исполнилось 16 лет",
   "@ageConfirm16": {
     "description": "Age statement on the consent screen and the account sheet (the service is rated 16+)"
   },
@@ -452,7 +522,6 @@
   "authErrorRateLimit": "Слишком много запросов. Подождите минуту и попробуйте снова.",
   "authErrorSendFailed": "Не удалось отправить код. Попробуйте позже.",
   "authErrorSignInFailed": "Не удалось войти. Попробуйте позже.",
-
   "consentWelcome": "Добро пожаловать!",
   "consentIntro": "Чтобы начать просмотр, мы создадим для вас гостевой аккаунт: в нём хранятся «Мой список» и история просмотра. Для этого нужно ваше согласие на обработку персональных данных.",
   "consentPd": "Я даю согласие на обработку персональных данных",
@@ -483,24 +552,29 @@
   "withdrawConsentBody": "Без согласия на обработку персональных данных сервис не может работать. Аккаунт и все его данные ({data}) будут удалены безвозвратно, а приложение вернётся к экрану согласия.",
   "@withdrawConsentBody": {
     "placeholders": {
-      "data": {"type": "String"}
+      "data": {
+        "type": "String"
+      }
     }
   },
   "withdrawConsentAction": "Отозвать и удалить",
   "consentWithdrawn": "Согласие отозвано, аккаунт удалён",
-
   "seasonNumber": "Сезон {number}",
   "@seasonNumber": {
     "description": "Season badge on drama covers and the season switcher in the player",
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "seasonFinished": "Сезон {number} просмотрен",
   "@seasonFinished": {
     "description": "Shown when the last episode of a season has finished",
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "nextSeason": "Следующий сезон",
@@ -508,27 +582,92 @@
   "@episodeOfTotal": {
     "description": "Paused player info: the episode on screen and the episode count",
     "placeholders": {
-      "number": {"type": "int"},
-      "total": {"type": "int"}
+      "number": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "relatedDramas": "Похожие сериалы",
   "dramaDetails": "Подробнее",
-
   "ageRatingMark": "{age}+",
   "@ageRatingMark": {
     "description": "Age mark of 436-FZ on drama covers and in the player corner",
     "placeholders": {
-      "age": {"type": "int"}
+      "age": {
+        "type": "int"
+      }
     }
   },
   "adultGateTitle": "Сериал для взрослых",
-  "adultGateBody": "Этот сериал предназначен только для зрителей старше 18\u00a0лет. Подтвердите, что вам исполнилось 18\u00a0лет.",
-  "adultGateConfirm": "Мне исполнилось 18\u00a0лет",
+  "adultGateBody": "Этот сериал предназначен только для зрителей старше 18 лет. Подтвердите, что вам исполнилось 18 лет.",
+  "adultGateConfirm": "Мне исполнилось 18 лет",
   "adultGateBack": "Назад",
-
   "settingsTitle": "Настройки",
   "themeSystem": "Как в системе",
   "themeLight": "Светлая тема",
-  "themeDark": "Тёмная тема"
+  "themeDark": "Тёмная тема",
+  "walletFreeEpisodes": "Бесплатные серии",
+  "insufficientCoins": "Недостаточно монет",
+  "earnDailyCoinsHint": "Получайте монеты за ежедневные бонусы в профиле.",
+  "reportEpisode": "Сообщить о проблеме",
+  "reportKind": "Что случилось?",
+  "reportPlayback": "Видео не воспроизводится",
+  "reportAudio": "Проблема со звуком",
+  "reportSubtitles": "Проблема с субтитрами",
+  "reportWrongEpisode": "Не та серия",
+  "reportOther": "Другая проблема",
+  "reportDetails": "Описание",
+  "reportDetailsHint": "Что произошло? Для других проблем описание обязательно.",
+  "reportPrivacyHint": "Сообщение увидит только поддержка. Не указывайте пароли и личные данные.",
+  "reportOtherRequired": "Кратко опишите проблему (до 1000 символов).",
+  "reportSend": "Отправить",
+  "reportSending": "Отправляем…",
+  "reportSentTitle": "Сообщение отправлено",
+  "reportSentBody": "Спасибо! Мы проверим эту серию.",
+  "reportFailed": "Не удалось отправить сообщение. Проверьте интернет и попробуйте ещё раз.",
+  "reportRateLimited": "Вы уже отправили несколько сообщений. Попробуйте позже.",
+  "reportEpisodeGone": "Эта серия больше недоступна.",
+  "reportPosition": "Момент в серии: {position}",
+  "@reportPosition": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationsTitle": "Уведомления",
+  "notificationsHeading": "Возвращайтесь за хорошим",
+  "notificationsIntro": "Подарки и любимые истории — в удобное для вас время. Выберите, о чём напоминать.",
+  "notificationsRewards": "Ежедневные подарки",
+  "notificationsRewardsHint": "Напомним забрать бонус. Если вы уже получили его в приложении, в этот день напоминания не будет.",
+  "notificationsRewardTime": "Время напоминания",
+  "notificationsLocalTime": "По времени вашего телефона",
+  "notificationsContinue": "Продолжить просмотр",
+  "notificationsContinueHint": "Одно напоминание через сутки после просмотра незаконченного сериала. Ночью не беспокоим: с 21:00 до 10:00.",
+  "notificationsPermissionHint": "Разрешите уведомления при включении напоминания. Если доступ уже запрещён, измените его в настройках телефона.",
+  "notificationsSystemSettings": "Настройки телефона",
+  "notificationsPrivacy": "Напоминания работают на этом устройстве. Оба типа можно отключить в любое время. Они не включают рекламную рассылку.",
+  "notificationsPreview": "Проверить уведомления",
+  "notificationsPreviewSent": "Сверните приложение: тестовое уведомление придёт примерно через 10 секунд.",
+  "notificationsError": "Не удалось настроить напоминания. Попробуйте ещё раз или перезапустите приложение.",
+  "notificationsRewardAction": "Напоминать о подарках",
+  "notificationsOpenFailed": "Не удалось открыть сериал. Проверьте интернет или найдите его на главной странице.",
+  "notificationRewardTitle": "Ваш ежедневный подарок 🎁",
+  "notificationRewardBody": "Загляните в DramaRU и заберите бонус, если ещё не получили его сегодня.",
+  "notificationContinueTitle": "Продолжим историю? ▶",
+  "notificationContinueBody": "Вернитесь к сериалу — мы сохранили место, где вы остановились.",
+  "notificationPreviewTitle": "Уведомления работают 🔔",
+  "notificationPreviewBody": "Здесь будут появляться выбранные вами напоминания DramaRU.",
+  "captureBlockedTitle": "Просмотр приостановлен",
+  "captureBlockedBody": "Остановите запись или трансляцию экрана, чтобы продолжить.",
+  "captureCheckingTitle": "Защита экрана",
+  "captureUnavailable": "Не удалось включить защиту экрана. Повторите попытку.",
+  "dramaFinished": "Вы посмотрели все серии!",
+  "dramaReplay": "Смотреть сначала",
+  "relatedDramas": "Вам может понравиться",
+  "relatedDramasEmpty": "Других доступных сериалов пока нет.",
+  "relatedDramasFailed": "Не удалось загрузить рекомендации."
 }

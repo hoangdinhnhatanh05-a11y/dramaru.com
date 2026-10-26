@@ -1,0 +1,10 @@
+{
+  "SUPABASE_URL": "https://api.<ten-mien-cua-ban>",
+  "SUPABASE_ANON_KEY": "<ANON_KEY trong deploy/.env, do deploy/scripts/generate-keys.sh in ra>",
+  "PAYMENT_PROVIDER": "tkassa",
+  "SITE_URL": "https://<ten-mien-cua-ban>",
+  "SUPPORT_EMAIL": "support@<ten-mien-cua-ban>",
+  "ENABLE_DAILY_REWARDS": "true",
+  "ENABLE_COIN_WALLET": "true",
+  "ENABLE_PURCHASES": "true"
+}

@@ -13,8 +13,6 @@ const GET_DRAMA_SEASONS = 'get_drama_seasons';
 const GET_UNLOCK_QUOTE = 'get_unlock_quote';
 const UNLOCK_EPISODES = 'unlock_episodes';
 
-const GET_VIDEO_COMMENT = 'get_video_comments';
-const ADD_COMMENT = 'add_comment';
 const RECORD_PLAY = 'record_play';
 
 const GET_MY_WALLET = 'get_my_wallet';

@@ -8,6 +8,8 @@
 
 import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETWORK_TEXT } from './core.js';
 
+import { initReports, loadReports } from './admin-reports.js';
+
 const MAX_BYTES = 5 * 1024 ** 3;
 
 const errorText = (e) => {
@@ -63,10 +65,12 @@ function denied(text) {
 // ---------------------------------------------------------------- вкладки
 
 function wire() {
+  initReports();
   const tabs = document.querySelectorAll('.admin-tab');
   tabs.forEach((tab) => tab.addEventListener('click', () => {
     tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
-    for (const view of ['dramas', 'settings']) $(`#view-${view}`).hidden = view !== tab.dataset.view;
+    for (const view of ['dramas', 'reports', 'settings']) $(`#view-${view}`).hidden = view !== tab.dataset.view;
+    if (tab.dataset.view === 'reports') loadReports();
   }));
 
   $('#drama-new').addEventListener('click', () => openDramaDialog(null));

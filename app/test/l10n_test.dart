@@ -35,7 +35,6 @@ void main() {
     expect(l10n.seriesTotal(24), 'Всего 24 серии');
     expect(l10n.unlockNextEpisodes(10), 'Следующие 10 серий');
     expect(l10n.unlockSuccess(1), 'Открыта 1 серия');
-    expect(l10n.commentsCount(3), '3 комментария');
     expect(l10n.checkinStreak(5), '5 дней подряд');
   });
 

@@ -11,6 +11,11 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/common/keep_alive_w
 import 'package:flutter/services.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/checkin.dart';
+import 'package:phim_ngan_ai/src/service/reminder_service.dart';
+import 'package:phim_ngan_ai/src/service/reminder_plan.dart';
+import 'package:phim_ngan_ai/src/service/consent_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 
 // Root screen: Главная · Рекомендации · Мой список · Профиль
 class DramaChannelView extends StatefulWidget {
@@ -31,10 +36,12 @@ class _DramaChannelViewState extends State<DramaChannelView>
   int _curIndex = 0;
 
   AppLifecycleListener? _lifecycleListener;
+  bool _openingReminder = false;
 
   @override
   void initState() {
     super.initState();
+    reminders.pendingTap.addListener(_onReminderTap);
     _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(() {
       _curIndex = _tabController.index;
@@ -57,11 +64,74 @@ class _DramaChannelViewState extends State<DramaChannelView>
       if (account.vipLapsed) {
         await store.syncSubscription();
       }
-      // reader mode (iOS) has no coins, so no check-in either
-      if (mounted && !readerMode) {
+      if (mounted && reminders.pendingTap.value != null) {
+        _onReminderTap();
+      } else if (mounted && dailyRewardsEnabled) {
         await showCheckinPopupIfNeeded(context);
       }
     });
+  }
+
+  void _onReminderTap() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openReminder());
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _openReminder() async {
+    final target = reminders.pendingTap.value;
+    if (!mounted || _openingReminder || target == null) return;
+    reminders.pendingTap.value = null;
+    if (target.userId != account.userId ||
+        consent.status != ConsentStatus.given) {
+      return;
+    }
+    _openingReminder = true;
+    try {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      if (target.kind == ReminderKind.preview) {
+        Navigator.pushNamed(context, '/notifications');
+      } else if (target.kind == ReminderKind.reward && dailyRewardsEnabled) {
+        updateSelectedIndex(3);
+        await showDialog<void>(
+            context: context,
+            builder: (context) => Dialog(
+                backgroundColor: Colors.transparent,
+                insetPadding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SingleChildScrollView(
+                    child:
+                        CheckinCard(onClaimed: () => Navigator.pop(context)))));
+      } else if (target.kind == ReminderKind.continueWatching) {
+        // Deactivate a playing recommendation feed before opening a player.
+        updateSelectedIndex(0);
+        final json = await Request.rpc(
+                'get_reminder_drama', {'p_drama_id': target.dramaId})
+            .timeout(const Duration(seconds: 15));
+        if (!mounted ||
+            account.userId != target.userId ||
+            consent.status != ConsentStatus.given) {
+          return;
+        }
+        if (json is! Map<String, dynamic>) {
+          throw StateError('Unavailable drama');
+        }
+        final saved = reminders.watch;
+        Navigator.pushNamed(context, '/drama_player', arguments: {
+          'dramaMeta': DramaMeta.fromJson(json),
+          'resume': true,
+          'order': saved?.dramaId == target.dramaId ? saved?.episode : null,
+          'currentTime':
+              saved?.dramaId == target.dramaId ? saved?.seconds : null,
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.notificationsOpenFailed)));
+      }
+    } finally {
+      _openingReminder = false;
+      if (mounted && reminders.pendingTap.value != null) _onReminderTap();
+    }
   }
 
   updateSelectedIndex(int index) {
@@ -72,6 +142,7 @@ class _DramaChannelViewState extends State<DramaChannelView>
 
   @override
   void dispose() {
+    reminders.pendingTap.removeListener(_onReminderTap);
     _lifecycleListener?.dispose();
     _tabController.dispose();
     super.dispose();
@@ -104,10 +175,8 @@ class _DramaChannelViewState extends State<DramaChannelView>
                       active: _curIndex == _feedTab,
                     ),
                   ),
-                  const KeepAliveWrapper(
-                      keepAlive: true, child: MyListPage()),
-                  const KeepAliveWrapper(
-                      keepAlive: true, child: ProfilePage()),
+                  const KeepAliveWrapper(keepAlive: true, child: MyListPage()),
+                  const KeepAliveWrapper(keepAlive: true, child: ProfilePage()),
                 ]),
             bottomNavigationBar: BottomNavigationBar(
               type: BottomNavigationBarType.fixed,

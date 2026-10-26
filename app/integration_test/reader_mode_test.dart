@@ -55,6 +55,13 @@ void main() {
       debugReaderModeOverride = true;
       debugPrint('reader mode forced by the test');
     }
+    // Strict reader configuration hides free features explicitly.
+    debugFeatureOptionsOverride =
+        const AppFeatureOptions(dailyRewards: false, coinWallet: false);
+    addTearDown(() {
+      debugFeatureOptionsOverride = null;
+      debugReaderModeOverride = null;
+    });
     expect(readerMode, isTrue);
     expect(_vipNotice, 'Эта серия доступна с ВИП\u2011доступом');
 
@@ -103,8 +110,7 @@ void main() {
     await pumpUntil(tester, () => visible(find.text(l10n.deleteForever)),
         reason: 'delete dialog');
     expect(
-        find.text(
-            l10n.deleteAccountGuestWarning(l10n.deleteAccountDataReader)),
+        find.text(l10n.deleteAccountGuestWarning(l10n.deleteAccountDataReader)),
         findsOneWidget);
     expectNoCommerceWidgets('delete account dialog');
     await tapText(tester, l10n.cancel);

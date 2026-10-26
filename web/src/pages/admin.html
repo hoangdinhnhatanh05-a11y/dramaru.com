@@ -18,6 +18,7 @@
     <div id="admin-app" hidden>
       <nav class="admin-tabs" role="tablist">
         <button type="button" class="btn btn-secondary admin-tab" data-view="dramas" aria-selected="true">Сериалы</button>
+        <button type="button" class="btn btn-secondary admin-tab" data-view="reports" aria-selected="false">Сообщения о проблемах</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="settings" aria-selected="false">Настройки видео</button>
       </nav>
 
@@ -79,6 +80,28 @@
       </div>
 
       <!-- ================================ настройки -->
+      <div id="view-reports" role="tabpanel" hidden>
+        <div class="admin-toolbar">
+          <label>Статус
+            <select id="reports-filter">
+              <option value="new">Новые</option>
+              <option value="in_progress">В работе</option>
+              <option value="resolved">Решённые</option>
+              <option value="all">Все</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-secondary" id="reports-refresh">Обновить</button>
+        </div>
+        <p id="reports-count" class="muted" role="status"></p>
+        <div id="reports-error" class="alert error" role="alert" hidden></div>
+        <div id="reports-saved" class="alert success" role="status" hidden>Сохранено.</div>
+        <div id="reports-list" class="admin-reports-list"></div>
+        <div class="admin-toolbar">
+          <button type="button" class="btn btn-secondary" id="reports-prev" disabled>Назад</button>
+          <button type="button" class="btn btn-secondary" id="reports-next" disabled>Далее</button>
+        </div>
+      </div>
+
       <div id="view-settings" role="tabpanel" hidden>
         <form class="card admin-form" id="cdn-form">
           <h3 class="card-title">Видео через Yandex Cloud CDN</h3>

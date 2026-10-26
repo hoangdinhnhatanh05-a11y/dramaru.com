@@ -14,7 +14,7 @@ extension AppLocalizationsContext on BuildContext {
 }
 
 extension AppLocalizationsFormat on AppLocalizations {
-  // Play, like and comment counters: 950, "1,2 тыс.", "12,3 тыс.",
+  // Play and like counters: 950, "1,2 тыс.", "12,3 тыс.",
   // "125 тыс.", "3,4 млн": three significant digits, at most one decimal, so
   // they fit under the icons. (The order matters: significantDigits last.)
   String compactCount(int value) => (NumberFormat.compact(locale: localeName)

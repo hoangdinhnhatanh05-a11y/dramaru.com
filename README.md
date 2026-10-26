@@ -28,20 +28,30 @@ Người xem ở Nga
   (T-Bank, ИП của bạn). Server tự tính giá và cộng ВИП/xu khi T-Bank báo đã trả; app không tự cộng được.
 - **iOS là app "reader"** (App Store Guideline 3.1.3(a)): không có xu, giá, cửa hàng, nút hay link mua.
   Tập bị khóa chỉ hiện «Эта серия доступна с ВИП‑доступом». Người xem mua ВИП trên trang web rồi
-  đăng nhập vào app bằng cùng email.
-- **Android** có xu mở từng tập, ВИП, điểm danh, mua bằng T-Kassa (chưa build thử: máy này chưa có Android SDK).
+  đăng nhập vào app bằng cùng email. Mẫu phát hành giữ chế độ này; thưởng hằng ngày và ví xu
+  nay có công tắc riêng (`ENABLE_DAILY_REWARDS`, `ENABLE_COIN_WALLET`, `ENABLE_PURCHASES`).
+- **Android** có cùng các thay đổi giao diện, thưởng, báo lỗi và thông báo với iPhone;
+  đã build và kiểm tra tích hợp trên máy ảo. [Cấu hình, APK và cách kiểm tra](docs/android.md).
 
 ## Tính năng
 
-- **Trang chủ** kiểu ReelShort: logo + ô tìm kiếm trên một hàng; tab «Популярное · Новинки · Топ · thể loại»;
+- **Thông báo:** nhắc nhận quà theo giờ tự chọn và xem tiếp phim đang dở; bật/tắt riêng trong Hồ sơ. [Cách hoạt động và kiểm tra](docs/notifications.md).
+
+- **Trang chủ** kiểu ReelShort: logo + ô tìm kiếm trên một hàng; tab «Популярное · Новинки · Топ», chọn thể loại trong bộ lọc;
   lưới 3 cột ảnh bìa (nhãn «ТОП‑N» / «Новинка» / «Сезон N», nhãn tuổi, lượt xem); thẻ nổi **«Продолжить»**
   để xem tiếp phim đang dở.
 - **«Рекомендации»**: lướt dọc tập 1 của các phim, tự phát (phim 18+ không có ở đây).
-- **Trình phát dọc** (và ngang): vuốt chuyển tập, tự sang tập sau, tốc độ phát, bình luận, «Мой список»,
+- **Trình phát chỉ dọc**: vuốt chuyển tập, tự sang tập sau, tốc độ phát, «Мой список»,
   nhớ tập và giây đang xem.
 - **Phim nhiều phần**: nhãn «Сезон 2» trên bìa, nút chọn phần trong trình phát, «Следующий сезон» khi xem hết.
+- **Hết phim**: sau tập cuối hiện «Вы посмотрели все серии!», nút xem lại từ đầu và tối đa 6 phim khác;
+  ưu tiên tag chung rồi lượt xem, loại bộ vừa xem/các mùa cùng bộ, phim ẩn và phim chưa có tập.
+  Gợi ý 18+ tuân theo lựa chọn hiển thị của người xem. Nếu không có phim khác, hiện thông báo trống;
+  lỗi tải gợi ý có nút thử lại. Bộ có mùa tiếp theo vẫn dùng nút «Следующий сезон».
 - **Nhãn tuổi** (436-ФЗ): «0+ / 6+ / 12+ / 16+ / 18+» trên bìa phim và ở góc video trong 5 giây đầu mỗi tập.
   Phim 18+ hỏi «Мне исполнилось 18 лет» một lần trên mỗi máy trước khi phát.
+- **Báo lỗi tập phim**: nút cờ trong trình phát/đề xuất, chọn loại lỗi và thêm mô tả; tự gắn phim,
+  số tập và vị trí xem. Chỉ admin xem và xử lý, không hiển thị công khai.
 - **Tài khoản**: mở app là có tài khoản khách, sau khi đồng ý xử lý dữ liệu. Lưu tài khoản / đăng nhập bằng
   **email + mã 6 số** (không SMS, không mật khẩu). Đăng xuất, **xóa tài khoản** (Apple bắt buộc).
 - **Đồng ý theo 152-ФЗ**: màn hình đầu tiên có ô đồng ý bắt buộc, ô nhận tin (tùy chọn), link Соглашение,
@@ -137,4 +147,4 @@ nằm trong bảng `store_products`.
   Entitlement trước (xem `app/env/README.md`).
 - Đổi Bundle ID `com.phimnganai.phimNganAi` và icon tạm trước lần tải lên App Store đầu tiên.
 - Luật sư xem lại văn bản pháp lý và việc đăng nhập bằng email theo 149-ФЗ (`docs/legal/`).
-- Báo cáo / ẩn bình luận xấu, thông báo đẩy khi có tập mới, thống kê lượt xem và doanh thu.
+- Thông báo đẩy khi có tập mới, thống kê lượt xem và doanh thu.

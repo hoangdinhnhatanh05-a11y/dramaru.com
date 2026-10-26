@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phim_ngan_ai/src/config.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
@@ -62,41 +63,47 @@ class _CheckinCardState extends State<CheckinCard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-        Row(children: [
-          Expanded(
-            child: Text(l10n.checkinTitle,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-          if (status != null && status.streak > 0)
-            Text(l10n.checkinStreak(status.streak),
-                style: const TextStyle(color: kMuted, fontSize: 12)),
-        ]),
-        const SizedBox(height: 12),
-        if (status == null)
-          const SizedBox(
-              height: 64, child: Center(child: CircularProgressIndicator()))
-        else
-          Row(children: [
-            for (var i = 0; i < status.rewards.length; i++)
-              Expanded(child: _day(status, i)),
+            Row(children: [
+              Expanded(
+                child: Text(l10n.checkinTitle,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+              if (status != null && status.streak > 0)
+                Text(l10n.checkinStreak(status.streak),
+                    style: const TextStyle(color: kMuted, fontSize: 12)),
+            ]),
+            const SizedBox(height: 12),
+            if (status == null)
+              const SizedBox(
+                  height: 64, child: Center(child: CircularProgressIndicator()))
+            else
+              Row(children: [
+                for (var i = 0; i < status.rewards.length; i++)
+                  Expanded(child: _day(status, i)),
+              ]),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const Key('checkin-claim'),
+                onPressed: status == null || status.claimedToday || _claiming
+                    ? null
+                    : _claim,
+                child: Text(status == null
+                    ? l10n.loading
+                    : status.claimedToday
+                        ? l10n.checkinDone
+                        : l10n.checkinClaim(status.nextReward)),
+              ),
+            ),
+            Center(
+                child: TextButton.icon(
+                    onPressed: () =>
+                        Navigator.pushNamed(context, '/notifications'),
+                    icon: const Icon(Icons.notifications_outlined, size: 18),
+                    label: Text(l10n.notificationsRewardAction))),
           ]),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            key: const Key('checkin-claim'),
-            onPressed: status == null || status.claimedToday || _claiming
-                ? null
-                : _claim,
-            child: Text(status == null
-                ? l10n.loading
-                : status.claimedToday
-                    ? l10n.checkinDone
-                    : l10n.checkinClaim(status.nextReward)),
-          ),
-        ),
-      ]),
     );
   }
 
@@ -137,9 +144,12 @@ class _CheckinCardState extends State<CheckinCard> {
 
 // Shown once per launch when today's reward is still waiting.
 Future<void> showCheckinPopupIfNeeded(BuildContext context) async {
+  if (!dailyRewardsEnabled) return;
   try {
     final status = await library.checkinStatus();
-    if (status.claimedToday || !context.mounted) {
+    if (status.claimedToday ||
+        !context.mounted ||
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
     await showDialog<void>(

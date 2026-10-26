@@ -28,9 +28,8 @@ final PaymentProvider paymentProvider = PaymentProvider.values
   return PaymentProvider.tkassa;
 });
 
-// iOS ships as a "reader" app (App Store guideline 3.1.3(a)): no coins and
-// no commerce at all. VIP passes are sold on the website and reach the app
-// through the same email login.
+// Reader mode restricts in-app purchases and coin unlocking. Rewards and
+// wallet visibility are configured separately below.
 const iosReaderMode =
     bool.fromEnvironment('IOS_READER_MODE', defaultValue: true);
 
@@ -48,10 +47,42 @@ const iosAccountLinkUrl = String.fromEnvironment('IOS_ACCOUNT_LINK_URL');
 @visibleForTesting
 bool? debugReaderModeOverride;
 
-// The single switch for everything commerce-related: coin balance, check-in,
-// store, prices and unlocking with coins are hidden while it is true.
+// Existing access model for locked episodes; independent of free rewards.
 bool get readerMode =>
     debugReaderModeOverride ?? (Platform.isIOS && iosReaderMode);
+
+// Independent display/engagement options. The reader restriction remains a
+// hard ceiling for purchases even when ENABLE_PURCHASES is true.
+@immutable
+class AppFeatureOptions {
+  const AppFeatureOptions({
+    this.dailyRewards = true,
+    this.coinWallet = true,
+    this.purchases = true,
+  });
+
+  final bool dailyRewards;
+  final bool coinWallet;
+  final bool purchases;
+}
+
+const _buildFeatureOptions = AppFeatureOptions(
+  dailyRewards:
+      bool.fromEnvironment('ENABLE_DAILY_REWARDS', defaultValue: true),
+  coinWallet: bool.fromEnvironment('ENABLE_COIN_WALLET', defaultValue: true),
+  purchases: bool.fromEnvironment('ENABLE_PURCHASES', defaultValue: true),
+);
+
+@visibleForTesting
+AppFeatureOptions? debugFeatureOptionsOverride;
+
+AppFeatureOptions get featureOptions =>
+    debugFeatureOptionsOverride ?? _buildFeatureOptions;
+bool get dailyRewardsEnabled => featureOptions.dailyRewards;
+bool get coinWalletEnabled => featureOptions.coinWallet;
+bool get purchasesEnabled => featureOptions.purchases && !readerMode;
+bool get hasCoinFeatures =>
+    coinWalletEnabled || dailyRewardsEnabled || !readerMode;
 
 // The website (another project in this repo) serves the legal documents
 // and /legal-versions.json. Pages for apps live under /doc/: no site
@@ -64,12 +95,10 @@ const siteUrl =
 const _termsUrlOverride = String.fromEnvironment('TERMS_URL');
 const _privacyUrlOverride = String.fromEnvironment('PRIVACY_URL');
 
-const termsUrl = _termsUrlOverride == ''
-    ? '$siteUrl/doc/terms/'
-    : _termsUrlOverride;
-const privacyUrl = _privacyUrlOverride == ''
-    ? '$siteUrl/doc/privacy/'
-    : _privacyUrlOverride;
+const termsUrl =
+    _termsUrlOverride == '' ? '$siteUrl/doc/terms/' : _termsUrlOverride;
+const privacyUrl =
+    _privacyUrlOverride == '' ? '$siteUrl/doc/privacy/' : _privacyUrlOverride;
 // consent to personal data processing (152-FZ art. 9)
 const consentUrl = '$siteUrl/doc/consent/';
 const supportUrl = '$siteUrl/doc/support/';

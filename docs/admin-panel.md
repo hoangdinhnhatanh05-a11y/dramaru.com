@@ -93,3 +93,22 @@ cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
   lên bucket thật). Ảnh bìa/poster trả thêm `publicUrl` công khai.
 - Trang: `web/src/pages/admin.html` + `web/src/assets/js/admin.js` (tiến độ qua XHR, ảnh bìa vẽ từ
   `<video>` lên canvas), không dùng innerHTML, dữ liệu chỉ qua `textContent` như các trang khác.
+
+## Báo lỗi tập phim
+
+Tab **«Сообщения о проблемах»** nhận báo lỗi từ nút cờ trên app iOS/Android.
+Mỗi mục có tên phim, số tập, vị trí đang xem, loại lỗi, mô tả, thời gian, nền tảng và tài khoản gửi.
+Các loại lỗi: video không chạy, âm thanh, phụ đề, sai tập, vấn đề khác (cần mô tả).
+
+- Lọc theo **Новые / В работе / Решённые / Все**; mỗi trang 20 mục.
+- Chọn trạng thái **Новое → В работе → Решено**, thêm ghi chú cho đội xử lý rồi bấm **Сохранить**.
+- Link **Открыть серию** mở đúng phim/tập để kiểm tra.
+- Chỉ tài khoản có quyền admin đọc/cập nhật được. Người xem chỉ gửi báo lỗi cho tập đã công bố;
+  không đọc được danh sách báo lỗi hay ghi chú nội bộ.
+- Mô tả/ghi chú tối đa 1000 ký tự, tối đa 10 báo lỗi/giờ/tài khoản. Gửi lại cùng tập, loại lỗi và
+  nội dung trong 5 phút trả về cùng báo lỗi, giúp tránh trùng khi mạng chập chờn.
+- Không thu link video có chữ ký, token đăng nhập hoặc ảnh màn hình. Nội dung báo lỗi là thông tin
+  hỗ trợ riêng tư. Xóa tập không xóa báo lỗi: tên phim/số tập được giữ để xử lý lịch sử.
+
+Migration: `20261026000200_episode_reports.sql`. Kiểm tra trên Supabase local bằng
+`cd backend && npm run test:episode-reports`; bài kiểm tra tự dọn dữ liệu thử do nó tạo.

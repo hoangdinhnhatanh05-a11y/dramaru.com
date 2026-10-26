@@ -1,5 +1,5 @@
 // The home page in the ReelShort layout: header with search, tabs
-// «Популярное · Новинки · Топ · genres», 3-column poster grid and the
+// «Популярное · Новинки · Топ», a genre filter, 3-column poster grid and the
 // floating «Продолжить» card.
 //   flutter test integration_test/home_test.dart -d <simulator> \
 //     --dart-define-from-file=env/local.json \
@@ -26,14 +26,14 @@ void main() {
     for (final label in [l10n.homeTabPopular, l10n.homeTabNew, l10n.homeTabTop]) {
       expect(find.descendant(of: tabs, matching: find.text(label)), findsOneWidget);
     }
-    // genre tabs come from get_drama_genres
+    // Genres are available only in the filter, never as extra sorting tabs.
     final genres = await adminRpc('get_drama_genres', {'p_limit': 12}) as List;
     expect(genres, isNotEmpty);
-    await pumpUntil(
-        tester,
-        () => visible(find.descendant(
-            of: tabs, matching: find.text(genres.first as String))),
-        reason: 'genre tabs');
+    expect(tester.widget<TabBar>(tabs).tabs.length, 3);
+    for (final genre in genres) {
+      expect(find.descendant(of: tabs, matching: find.text(genre as String)),
+          findsNothing);
+    }
     // three posters per row
     final posters = homePosters.hitTestable();
     final tops = posters
@@ -80,16 +80,14 @@ void main() {
     await tester.tap(find.byKey(Key('genre-$genre')));
     await pumpUntil(tester, () => !visible(find.byKey(const Key('genre-sheet'))),
         reason: 'sheet closed');
-    // that genre's tab is selected and every poster on screen has the genre
+    // Applying a filter retains the sort and never adds a genre tab.
+    expect(tester.widget<TabBar>(tabs).tabs.length, 3);
+    expect(find.descendant(of: tabs, matching: find.text(genre)), findsNothing);
     await pumpUntil(tester, () {
       final shown = homePosters.hitTestable().evaluate();
       return shown.isNotEmpty &&
-          tester.widget<TabBar>(tabs).controller!.index ==
-              tester
-                  .widget<TabBar>(tabs)
-                  .tabs
-                  .indexWhere((t) => (t as Tab).text == genre);
-    }, reason: 'genre tab selected');
+          tester.widget<TabBar>(tabs).controller!.index == 2;
+    }, reason: 'filtered top tab loaded');
     final tagged = await adminRpc(
         'get_drama_catalog', {'p_tag': genre, 'p_page_size': 60}) as List;
     final taggedIds = {for (final d in tagged) d['drama_id'] as String};
@@ -99,14 +97,15 @@ void main() {
           .substring('home-poster-'.length);
       expect(taggedIds, contains(id), reason: 'poster of genre $genre');
     }
-    // «Все сериалы» goes back to «Популярное»
+    // «Все сериалы» clears the filter without changing the sort.
     await tester.tap(find.byKey(const Key('home-filter')));
     await pumpUntil(tester, () => visible(find.byKey(const Key('genre-all'))),
         reason: 'genre sheet again');
     await tester.tap(find.byKey(const Key('genre-all')));
     await pumpUntil(
-        tester, () => tester.widget<TabBar>(tabs).controller!.index == 0,
-        reason: 'back to Популярное');
+        tester, () => !visible(find.byKey(const Key('genre-sheet'))),
+        reason: 'genre filter cleared');
+    expect(tester.widget<TabBar>(tabs).controller!.index, 2);
     await tester.pump(const Duration(seconds: 1));
 
     // a poster opens the player; back on home the card offers to continue

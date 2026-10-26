@@ -13,9 +13,8 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/utils/avatar.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/checkin.dart';
 
-// "Профиль" tab: account, wallet, VIP, check-in, consents and settings. In
-// reader mode (iOS) only the account, the VIP status, the consents and the
-// documents: no coins, check-in, store or purchase links.
+// "Профиль": account, wallet, VIP, check-in, consents and settings.
+// Rewards, wallet and purchase links follow their own feature switches.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
@@ -132,16 +131,15 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _deleteAccount() async {
     final l10n = context.l10n;
     final data =
-        readerMode ? l10n.deleteAccountDataReader : l10n.deleteAccountData;
+        hasCoinFeatures ? l10n.deleteAccountData : l10n.deleteAccountDataReader;
     final warning = account.isAnonymous
         ? l10n.deleteAccountGuestWarning(data)
         : [
             l10n.deleteAccountWarning(account.email ?? '', data),
-            if (store.usesStoreBilling && !readerMode)
+            if (store.usesStoreBilling && purchasesEnabled)
               l10n.deleteAccountStoreNote,
           ].join(' ');
-    if (await _confirm(
-        l10n.deleteAccountTitle, warning, l10n.deleteForever)) {
+    if (await _confirm(l10n.deleteAccountTitle, warning, l10n.deleteForever)) {
       await _run(account.deleteAccount, l10n.accountDeleted);
     }
   }
@@ -152,7 +150,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _withdrawConsent() async {
     final l10n = context.l10n;
     final data =
-        readerMode ? l10n.deleteAccountDataReader : l10n.deleteAccountData;
+        hasCoinFeatures ? l10n.deleteAccountData : l10n.deleteAccountDataReader;
     if (!await _confirm(l10n.withdrawConsentTitle,
         l10n.withdrawConsentBody(data), l10n.withdrawConsentAction)) {
       return;
@@ -197,8 +195,8 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               _header(),
               const SizedBox(height: 16),
-              if (readerMode) _vipCard() else _walletRow(),
-              if (!readerMode) ...[
+              if (coinWalletEnabled) _walletRow() else _vipCard(),
+              if (dailyRewardsEnabled) ...[
                 const SizedBox(height: 16),
                 CheckinCard(key: ValueKey(_generation)),
               ],
@@ -239,9 +237,9 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 2),
           Text(
             account.isAnonymous
-                ? (readerMode
-                    ? l10n.profileNotSaved
-                    : l10n.profileNotSavedCoins)
+                ? (hasCoinFeatures
+                    ? l10n.profileNotSavedCoins
+                    : l10n.profileNotSaved)
                 : l10n.profileId((account.userId ?? '').substring(0, 8)),
             style: const TextStyle(color: kMuted, fontSize: 12),
           ),
@@ -255,7 +253,7 @@ class _ProfilePageState extends State<ProfilePage> {
     ]);
   }
 
-  // reader mode: VIP status only, nothing to tap
+  // VIP remains visible when the coin wallet is hidden.
   Widget _vipCard() {
     final l10n = context.l10n;
     return _WalletCard(
@@ -265,7 +263,10 @@ class _ProfilePageState extends State<ProfilePage> {
       title: account.isVip ? l10n.vipActive : l10n.vipInactive,
       subtitle: account.isVip
           ? l10n.vipUntil(account.vipUntil!)
-          : l10n.vipFreeEpisodesHint,
+          : (purchasesEnabled ? l10n.walletVipHint : l10n.vipFreeEpisodesHint),
+      onTap: purchasesEnabled
+          ? () => Navigator.pushNamed(context, '/store')
+          : null,
     );
   }
 
@@ -278,8 +279,9 @@ class _ProfilePageState extends State<ProfilePage> {
           icon: Icons.monetization_on,
           color: kGold,
           title: l10n.coins(account.coins),
-          subtitle: l10n.walletTopUp,
-          onTap: () => Navigator.pushNamed(context, '/store'),
+          subtitle: purchasesEnabled ? l10n.walletTopUp : l10n.menuCoinHistory,
+          onTap: () => Navigator.pushNamed(
+              context, purchasesEnabled ? '/store' : '/transactions'),
         ),
       ),
       const SizedBox(width: 12),
@@ -290,8 +292,12 @@ class _ProfilePageState extends State<ProfilePage> {
           title: account.isVip ? l10n.walletVip : l10n.walletNoVip,
           subtitle: account.isVip
               ? l10n.vipUntil(account.vipUntil!)
-              : l10n.walletVipHint,
-          onTap: () => Navigator.pushNamed(context, '/store'),
+              : (purchasesEnabled
+                  ? l10n.walletVipHint
+                  : l10n.walletFreeEpisodes),
+          onTap: purchasesEnabled
+              ? () => Navigator.pushNamed(context, '/store')
+              : null,
         ),
       ),
     ]);
@@ -314,10 +320,12 @@ class _ProfilePageState extends State<ProfilePage> {
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
-        if (!readerMode)
+        item(Icons.notifications_outlined, l10n.notificationsTitle,
+            () => Navigator.pushNamed(context, '/notifications')),
+        if (coinWalletEnabled)
           item(Icons.receipt_long, l10n.menuCoinHistory,
               () => Navigator.pushNamed(context, '/transactions')),
-        if (!readerMode && store.usesStoreBilling)
+        if (purchasesEnabled && store.usesStoreBilling)
           item(Icons.restore, l10n.menuRestorePurchases,
               () => _run(store.restore, l10n.purchasesRestored)),
         if (account.isAnonymous)

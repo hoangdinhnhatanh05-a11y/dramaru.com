@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
@@ -79,9 +80,11 @@ class SingleUnLockModal extends StatelessWidget {
                   width: double.infinity,
                   child: TextButton(
                       key: const Key('unlock-single'),
-                      onPressed: () => Navigator.of(context).pop(enoughForOne
-                          ? LockSelect.unlockSingle
-                          : LockSelect.topUp),
+                      onPressed: enoughForOne || purchasesEnabled
+                          ? () => Navigator.of(context).pop(enoughForOne
+                              ? LockSelect.unlockSingle
+                              : LockSelect.topUp)
+                          : null,
                       style: ButtonStyle(
                         backgroundColor: WidgetStateProperty.all(
                             const Color.fromRGBO(254, 44, 85, 1)),
@@ -93,7 +96,9 @@ class SingleUnLockModal extends StatelessWidget {
                       child: Text(
                           enoughForOne
                               ? l10n.unlockThisEpisode(quote.episodePrice)
-                              : l10n.unlockTopUp,
+                              : (purchasesEnabled
+                                  ? l10n.unlockTopUp
+                                  : l10n.insufficientCoins),
                           style: const TextStyle(
                               fontWeight: FontWeight.w500,
                               fontSize: 14,
@@ -112,8 +117,8 @@ class SingleUnLockModal extends StatelessWidget {
                         style: ButtonStyle(
                             shape: WidgetStateProperty.all(
                                 const RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.all(
-                                        Radius.circular(50)))),
+                                    borderRadius:
+                                        BorderRadius.all(Radius.circular(50)))),
                             side: WidgetStateProperty.all(const BorderSide(
                                 color: Color.fromRGBO(254, 44, 85, 1),
                                 width: 1))),
@@ -123,13 +128,22 @@ class SingleUnLockModal extends StatelessWidget {
                                 fontSize: 14,
                                 color: Color.fromRGBO(254, 44, 85, 1)))),
                   ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(LockSelect.topUp),
-                  child: Text(l10n.unlockVipHint,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 12, color: Color.fromRGBO(81, 32, 12, 1))),
-                ),
+                if (!enoughForOne && !purchasesEnabled && dailyRewardsEnabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(l10n.earnDailyCoinsHint,
+                        textAlign: TextAlign.center),
+                  ),
+                if (purchasesEnabled)
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).pop(LockSelect.topUp),
+                    child: Text(l10n.unlockVipHint,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 12,
+                            color: Color.fromRGBO(81, 32, 12, 1))),
+                  ),
               ],
             ),
             Positioned(

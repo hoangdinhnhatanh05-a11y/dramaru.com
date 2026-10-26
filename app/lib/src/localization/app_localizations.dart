@@ -604,54 +604,6 @@ abstract class AppLocalizations {
   /// **'−{percent}%'**
   String discountPercent(int percent);
 
-  /// No description provided for @commentsCount.
-  ///
-  /// In ru, this message translates to:
-  /// **'{count, plural, one{{count} комментарий} few{{count} комментария} many{{count} комментариев} other{{count} комментария}}'**
-  String commentsCount(int count);
-
-  /// No description provided for @commentRulesTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Правила комментариев'**
-  String get commentRulesTitle;
-
-  /// No description provided for @commentRulesBody.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ваш комментарий увидят все, кто смотрит эту серию. Будьте вежливы, не рассылайте спам и не публикуйте личные данные.'**
-  String get commentRulesBody;
-
-  /// No description provided for @commentDeleteTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Удалить комментарий?'**
-  String get commentDeleteTitle;
-
-  /// No description provided for @commentDeleteBody.
-  ///
-  /// In ru, this message translates to:
-  /// **'Удалённый комментарий нельзя восстановить.'**
-  String get commentDeleteBody;
-
-  /// No description provided for @commentHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Напишите комментарий…'**
-  String get commentHint;
-
-  /// No description provided for @commentSendFailed.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не удалось отправить комментарий'**
-  String get commentSendFailed;
-
-  /// No description provided for @commentAuthorYou.
-  ///
-  /// In ru, this message translates to:
-  /// **'Вы'**
-  String get commentAuthorYou;
-
   /// No description provided for @vipOnlyEpisode.
   ///
   /// In ru, this message translates to:
@@ -1417,7 +1369,7 @@ abstract class AppLocalizations {
   /// No description provided for @relatedDramas.
   ///
   /// In ru, this message translates to:
-  /// **'Похожие сериалы'**
+  /// **'Вам может понравиться'**
   String get relatedDramas;
 
   /// No description provided for @dramaDetails.
@@ -1479,6 +1431,324 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Тёмная тема'**
   String get themeDark;
+
+  /// No description provided for @walletFreeEpisodes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Бесплатные серии'**
+  String get walletFreeEpisodes;
+
+  /// No description provided for @insufficientCoins.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недостаточно монет'**
+  String get insufficientCoins;
+
+  /// No description provided for @earnDailyCoinsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получайте монеты за ежедневные бонусы в профиле.'**
+  String get earnDailyCoinsHint;
+
+  /// No description provided for @reportEpisode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщить о проблеме'**
+  String get reportEpisode;
+
+  /// No description provided for @reportKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что случилось?'**
+  String get reportKind;
+
+  /// No description provided for @reportPlayback.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео не воспроизводится'**
+  String get reportPlayback;
+
+  /// No description provided for @reportAudio.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проблема со звуком'**
+  String get reportAudio;
+
+  /// No description provided for @reportSubtitles.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проблема с субтитрами'**
+  String get reportSubtitles;
+
+  /// No description provided for @reportWrongEpisode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не та серия'**
+  String get reportWrongEpisode;
+
+  /// No description provided for @reportOther.
+  ///
+  /// In ru, this message translates to:
+  /// **'Другая проблема'**
+  String get reportOther;
+
+  /// No description provided for @reportDetails.
+  ///
+  /// In ru, this message translates to:
+  /// **'Описание'**
+  String get reportDetails;
+
+  /// No description provided for @reportDetailsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что произошло? Для других проблем описание обязательно.'**
+  String get reportDetailsHint;
+
+  /// No description provided for @reportPrivacyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение увидит только поддержка. Не указывайте пароли и личные данные.'**
+  String get reportPrivacyHint;
+
+  /// No description provided for @reportOtherRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кратко опишите проблему (до 1000 символов).'**
+  String get reportOtherRequired;
+
+  /// No description provided for @reportSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить'**
+  String get reportSend;
+
+  /// No description provided for @reportSending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправляем…'**
+  String get reportSending;
+
+  /// No description provided for @reportSentTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение отправлено'**
+  String get reportSentTitle;
+
+  /// No description provided for @reportSentBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спасибо! Мы проверим эту серию.'**
+  String get reportSentBody;
+
+  /// No description provided for @reportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось отправить сообщение. Проверьте интернет и попробуйте ещё раз.'**
+  String get reportFailed;
+
+  /// No description provided for @reportRateLimited.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы уже отправили несколько сообщений. Попробуйте позже.'**
+  String get reportRateLimited;
+
+  /// No description provided for @reportEpisodeGone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта серия больше недоступна.'**
+  String get reportEpisodeGone;
+
+  /// No description provided for @reportPosition.
+  ///
+  /// In ru, this message translates to:
+  /// **'Момент в серии: {position}'**
+  String reportPosition(String position);
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsHeading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Возвращайтесь за хорошим'**
+  String get notificationsHeading;
+
+  /// No description provided for @notificationsIntro.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подарки и любимые истории — в удобное для вас время. Выберите, о чём напоминать.'**
+  String get notificationsIntro;
+
+  /// No description provided for @notificationsRewards.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ежедневные подарки'**
+  String get notificationsRewards;
+
+  /// No description provided for @notificationsRewardsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напомним забрать бонус. Если вы уже получили его в приложении, в этот день напоминания не будет.'**
+  String get notificationsRewardsHint;
+
+  /// No description provided for @notificationsRewardTime.
+  ///
+  /// In ru, this message translates to:
+  /// **'Время напоминания'**
+  String get notificationsRewardTime;
+
+  /// No description provided for @notificationsLocalTime.
+  ///
+  /// In ru, this message translates to:
+  /// **'По времени вашего телефона'**
+  String get notificationsLocalTime;
+
+  /// No description provided for @notificationsContinue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить просмотр'**
+  String get notificationsContinue;
+
+  /// No description provided for @notificationsContinueHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одно напоминание через сутки после просмотра незаконченного сериала. Ночью не беспокоим: с 21:00 до 10:00.'**
+  String get notificationsContinueHint;
+
+  /// No description provided for @notificationsPermissionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешите уведомления при включении напоминания. Если доступ уже запрещён, измените его в настройках телефона.'**
+  String get notificationsPermissionHint;
+
+  /// No description provided for @notificationsSystemSettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки телефона'**
+  String get notificationsSystemSettings;
+
+  /// No description provided for @notificationsPrivacy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напоминания работают на этом устройстве. Оба типа можно отключить в любое время. Они не включают рекламную рассылку.'**
+  String get notificationsPrivacy;
+
+  /// No description provided for @notificationsPreview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить уведомления'**
+  String get notificationsPreview;
+
+  /// No description provided for @notificationsPreviewSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сверните приложение: тестовое уведомление придёт примерно через 10 секунд.'**
+  String get notificationsPreviewSent;
+
+  /// No description provided for @notificationsError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось настроить напоминания. Попробуйте ещё раз или перезапустите приложение.'**
+  String get notificationsError;
+
+  /// No description provided for @notificationsRewardAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напоминать о подарках'**
+  String get notificationsRewardAction;
+
+  /// No description provided for @notificationsOpenFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть сериал. Проверьте интернет или найдите его на главной странице.'**
+  String get notificationsOpenFailed;
+
+  /// No description provided for @notificationRewardTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваш ежедневный подарок 🎁'**
+  String get notificationRewardTitle;
+
+  /// No description provided for @notificationRewardBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загляните в DramaRU и заберите бонус, если ещё не получили его сегодня.'**
+  String get notificationRewardBody;
+
+  /// No description provided for @notificationContinueTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжим историю? ▶'**
+  String get notificationContinueTitle;
+
+  /// No description provided for @notificationContinueBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернитесь к сериалу — мы сохранили место, где вы остановились.'**
+  String get notificationContinueBody;
+
+  /// No description provided for @notificationPreviewTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления работают 🔔'**
+  String get notificationPreviewTitle;
+
+  /// No description provided for @notificationPreviewBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь будут появляться выбранные вами напоминания DramaRU.'**
+  String get notificationPreviewBody;
+
+  /// No description provided for @captureBlockedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Просмотр приостановлен'**
+  String get captureBlockedTitle;
+
+  /// No description provided for @captureBlockedBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остановите запись или трансляцию экрана, чтобы продолжить.'**
+  String get captureBlockedBody;
+
+  /// No description provided for @captureCheckingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита экрана'**
+  String get captureCheckingTitle;
+
+  /// No description provided for @captureUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось включить защиту экрана. Повторите попытку.'**
+  String get captureUnavailable;
+
+  /// No description provided for @dramaFinished.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы посмотрели все серии!'**
+  String get dramaFinished;
+
+  /// No description provided for @dramaReplay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смотреть сначала'**
+  String get dramaReplay;
+
+  /// No description provided for @relatedDramasEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Других доступных сериалов пока нет.'**
+  String get relatedDramasEmpty;
+
+  /// No description provided for @relatedDramasFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить рекомендации.'**
+  String get relatedDramasFailed;
 }
 
 class _AppLocalizationsDelegate

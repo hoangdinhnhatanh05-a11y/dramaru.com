@@ -10,11 +10,17 @@ import 'src/settings/settings_service.dart';
 import 'package:flutter/services.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
 import 'package:phim_ngan_ai/src/service/secure_session_storage.dart';
+import 'package:phim_ngan_ai/src/service/reminder_service.dart';
+import 'package:phim_ngan_ai/src/service/reminder_runtime.dart';
+import 'package:phim_ngan_ai/src/service/screen_protection_service.dart';
 
-void main() async {
+Future<void> main() async {
   // Set up the SettingsController, which will glue user settings to multiple
   // Flutter Widgets.
   WidgetsFlutterBinding.ensureInitialized();
+  // The whole app, including playback, stays upright in portrait.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await screenProtection.initialize();
   // dates and numbers formatted without an explicit locale are Russian too
   Intl.defaultLocale = appLocale.languageCode;
   await initializeDateFormatting(appLocale.languageCode);
@@ -37,6 +43,8 @@ void main() async {
   // no account is created here: the start screen asks for consent to the
   // processing of personal data first (see StartGate)
   await consent.load();
+  await reminders.initialize();
+  reminderRuntime.start();
 
   // Run the app and pass in the SettingsController. The app listens to the
   // SettingsController for changes, then passes it further down to the

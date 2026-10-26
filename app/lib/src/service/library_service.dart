@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:phim_ngan_ai/src/config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'reminder_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 
@@ -11,13 +13,15 @@ class CheckinStatus {
         streak = json['streak'] as int? ?? 0,
         rewards = (json['rewards'] as List? ?? const []).cast<int>(),
         nextIndex = json['next_index'] as int? ?? 0,
-        nextReward = json['next_reward'] as int? ?? 0;
+        nextReward = json['next_reward'] as int? ?? 0,
+        nextClaimAt = DateTime.tryParse(json['next_claim_at'] as String? ?? '');
 
   final bool claimedToday;
   final int streak;
   final List<int> rewards;
   final int nextIndex;
   final int nextReward;
+  final DateTime? nextClaimAt;
 }
 
 class ContinueItem {
@@ -45,6 +49,7 @@ class CoinTransaction {
 
 // Viewer library: check-in, favorites ("Мой список"), watch progress, search.
 class _Library {
+  int _checkinRevision = 0;
   // bumped whenever favorites or progress change, so lists can reload
   final ValueNotifier<int> changes = ValueNotifier(0);
 
@@ -52,12 +57,24 @@ class _Library {
       ? res.map((e) => DramaMeta.fromJson(e as Map<String, dynamic>)).toList()
       : [];
 
-  Future<CheckinStatus> checkinStatus() async =>
-      CheckinStatus.fromJson(await Request.rpc('get_checkin_status'));
+  Future<CheckinStatus> checkinStatus() async {
+    final owner = account.userId;
+    final revision = _checkinRevision;
+    final status =
+        CheckinStatus.fromJson(await Request.rpc('get_checkin_status'));
+    if (revision == _checkinRevision) {
+      await reminders.updateReward(owner, status.nextClaimAt);
+    }
+    return status;
+  }
 
   // returns the coins received
   Future<int> claimCheckin() async {
+    if (!dailyRewardsEnabled) throw StateError('Daily rewards are disabled');
+    final owner = account.userId;
     final res = await Request.rpc('claim_daily_checkin');
+    _checkinRevision++;
+    await reminders.rewardClaimed(owner);
     account.setCoins(res['coins'] as int);
     return res['reward'] as int;
   }
@@ -71,18 +88,21 @@ class _Library {
     return res['is_favorite'] == true;
   }
 
-  Future<List<DramaMeta>> myList() async => _dramas(await Request.rpc('get_my_list'));
+  Future<List<DramaMeta>> myList() async =>
+      _dramas(await Request.rpc('get_my_list'));
 
   Future<List<ContinueItem>> continueWatching() async {
     final res = await Request.rpc('get_continue_watching');
     return res is List
-        ? res.map((e) => ContinueItem.fromJson(e as Map<String, dynamic>)).toList()
+        ? res
+            .map((e) => ContinueItem.fromJson(e as Map<String, dynamic>))
+            .toList()
         : [];
   }
 
   Future<ContinueItem?> progress(DramaMeta dramaMeta) async {
-    final res =
-        await Request.rpc('get_drama_progress', {'p_drama_id': dramaMeta.dramaId});
+    final res = await Request.rpc(
+        'get_drama_progress', {'p_drama_id': dramaMeta.dramaId});
     if (res is! Map<String, dynamic>) {
       return null;
     }

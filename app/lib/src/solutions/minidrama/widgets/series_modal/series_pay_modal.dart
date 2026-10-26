@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_modal.dart';
@@ -63,6 +64,7 @@ class _SeriesPayModalState extends State<SeriesPayModal> {
 
   Future<void> onPayFor() async {
     if (widget.quote.coins < totalPrice) {
+      if (!purchasesEnabled) return;
       Navigator.of(context).pop(UnlockType.topUp);
       return;
     }
@@ -196,23 +198,23 @@ class _SeriesPayModalState extends State<SeriesPayModal> {
                 style: style,
               ),
               if (allPrice < originalPrice)
-              Container(
-                height: 16,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                margin: const EdgeInsets.only(left: 5),
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                    color: Color.fromRGBO(254, 44, 85, 1),
-                    borderRadius: BorderRadius.all(Radius.circular(4))),
-                child: Text(
-                  l10n.discountPercent(
-                      ((1 - widget.quote.discount) * 100).round()),
-                  style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white),
+                Container(
+                  height: 16,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  margin: const EdgeInsets.only(left: 5),
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                      color: Color.fromRGBO(254, 44, 85, 1),
+                      borderRadius: BorderRadius.all(Radius.circular(4))),
+                  child: Text(
+                    l10n.discountPercent(
+                        ((1 - widget.quote.discount) * 100).round()),
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white),
+                  ),
                 ),
-              ),
             ]),
             Row(
               children: [
@@ -221,16 +223,16 @@ class _SeriesPayModalState extends State<SeriesPayModal> {
                   style: style,
                 ),
                 if (allPrice < originalPrice)
-                Text(
-                  '$originalPrice',
-                  style: const TextStyle(
-                    decoration: TextDecoration.lineThrough,
-                    decorationColor: Color.fromRGBO(22, 24, 35, 0.75),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(22, 24, 35, 0.75),
+                  Text(
+                    '$originalPrice',
+                    style: const TextStyle(
+                      decoration: TextDecoration.lineThrough,
+                      decorationColor: Color.fromRGBO(22, 24, 35, 0.75),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                      color: Color.fromRGBO(22, 24, 35, 0.75),
+                    ),
                   ),
-                ),
               ],
             ),
           ],
@@ -277,7 +279,9 @@ class _SeriesPayModalState extends State<SeriesPayModal> {
       height: 44,
       margin: const EdgeInsets.only(top: 15, bottom: 15),
       child: TextButton(
-          onPressed: onPayFor,
+          onPressed: widget.quote.coins >= totalPrice || purchasesEnabled
+              ? onPayFor
+              : null,
           style: ButtonStyle(
             backgroundColor: WidgetStateProperty.resolveWith((states) {
               return const Color.fromRGBO(254, 44, 85, 1);
@@ -290,7 +294,10 @@ class _SeriesPayModalState extends State<SeriesPayModal> {
           child: Text(
             widget.quote.coins >= totalPrice
                 ? context.l10n.unlockPay(totalPrice, widget.quote.coins)
-                : context.l10n.unlockNeedTopUp(totalPrice, widget.quote.coins),
+                : (purchasesEnabled
+                    ? context.l10n
+                        .unlockNeedTopUp(totalPrice, widget.quote.coins)
+                    : context.l10n.insufficientCoins),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

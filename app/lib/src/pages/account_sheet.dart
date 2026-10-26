@@ -147,13 +147,13 @@ class _AccountSheetState extends State<_AccountSheet> {
         if (_mode == AccountSheetMode.save && e.code == 'email_exists') {
           setState(() {
             _mode = AccountSheetMode.login;
-            _error = readerMode
-                ? l10n.accountEmailTakenReader
-                : l10n.accountEmailTaken;
+            _error = hasCoinFeatures
+                ? l10n.accountEmailTaken
+                : l10n.accountEmailTakenReader;
           });
         } else {
-          setState(() =>
-              _error = _authError(l10n, e, l10n.authErrorSendFailed));
+          setState(
+              () => _error = _authError(l10n, e, l10n.authErrorSendFailed));
         }
       } catch (e) {
         setState(() => _error = l10n.authErrorNetwork);
@@ -200,8 +200,8 @@ class _AccountSheetState extends State<_AccountSheet> {
         await account.signInWithPassword(_address, _password.text);
         _done(l10n.accountSignedIn);
       } on AuthException catch (e) {
-        setState(() =>
-            _error = _authError(l10n, e, l10n.authErrorSignInFailed));
+        setState(
+            () => _error = _authError(l10n, e, l10n.authErrorSignInFailed));
       } catch (e) {
         setState(() => _error = l10n.authErrorNetwork);
       }
@@ -244,9 +244,9 @@ class _AccountSheetState extends State<_AccountSheet> {
       return l10n.accountSheetSubtitleLogin;
     }
     return widget.reason ??
-        (readerMode
-            ? l10n.accountSheetSubtitleSaveReader
-            : l10n.accountSheetSubtitleSave);
+        (hasCoinFeatures
+            ? l10n.accountSheetSubtitleSave
+            : l10n.accountSheetSubtitleSaveReader);
   }
 
   @override
@@ -342,7 +342,9 @@ class _AccountSheetState extends State<_AccountSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(_withPassword
                       ? l10n.signIn
-                      : (_codeSent ? l10n.accountConfirm : l10n.accountSendCode)),
+                      : (_codeSent
+                          ? l10n.accountConfirm
+                          : l10n.accountSendCode)),
             ),
           ),
           // the service is for viewers aged 16 and over

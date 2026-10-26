@@ -73,6 +73,8 @@ cp env/prod.example.json env/prod.json      # điền SUPABASE_URL, SUPABASE_ANO
 
 Kiểm tra `env/prod.json` trước khi build:
 - `PAYMENT_PROVIDER` = `tkassa`, `IOS_READER_MODE` = `true`;
+- với cấu hình reader mô tả trong tài liệu này: `ENABLE_DAILY_REWARDS`, `ENABLE_COIN_WALLET`,
+  `ENABLE_PURCHASES` đều `false` (như mẫu `prod.example.json`);
 - `IOS_ACCOUNT_LINK_URL` **để trống** (xem `app/env/README.md`);
 - không có `TEST_SERVICE_ROLE_KEY` hay khóa bí mật nào: file này nằm trong app, ai cũng đọc được.
 
@@ -191,7 +193,7 @@ Sửa tên nút trong ghi chú cho khớp với bản build gửi duyệt nếu 
 | Contact Info → Email Address | Có (khi lưu tài khoản / đăng nhập) | App Functionality | Có | Không |
 | Identifiers → User ID | Có (mã tài khoản khách) | App Functionality | Có | Không |
 | Usage Data → Product Interaction | Có (lịch sử xem, tập và giây đang xem, «Мой список») | App Functionality | Có | Không |
-| User Content → Other User Content | Có (bình luận) | App Functionality | Có | Không |
+| User Content → Other User Content | Có (mô tả báo lỗi tập phim gửi riêng cho hỗ trợ) | App Functionality | Có | Không |
 | Purchases → Purchase History | Có (ВИП mua trên web gắn với tài khoản, app đọc hạn ВИП) | App Functionality | Có | Không |
 | Diagnostics, Location, Contacts, Photos, Health, Financial Info... | Không | | | |
 
@@ -226,7 +228,7 @@ Các lý do bị từ chối hay gặp và cách tránh:
 | 5.1.1(v) | Thiếu xóa tài khoản | Tab hồ sơ → «Удалить аккаунт» |
 | 5.1.1 | Bắt đăng ký mới cho xem | App vào thẳng bằng tài khoản khách, chỉ cần đồng ý xử lý dữ liệu |
 | 4.2 | App quá đơn giản | Nhiều phim thật, đủ tập, ảnh bìa thật khi gửi duyệt |
-| 1.1 / 1.2 | Nội dung nhạy cảm, bình luận | Nhãn tuổi trung thực; cần cách báo cáo / ẩn bình luận xấu nếu Apple yêu cầu |
+| 1.1 | Nội dung nhạy cảm | Nhãn tuổi trung thực và kiểm duyệt phim; chức năng bình luận đã được gỡ |
 
 **Chú ý mục 2.1**: người duyệt của Apple ở ngoài nước Nga. Nếu máy chủ hay CDN chặn IP nước ngoài
 thì app trắng màn hình và bị từ chối. Thử mở `https://api.<tên miền>` và một link video qua VPN

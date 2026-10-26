@@ -121,8 +121,9 @@ class _Store extends ChangeNotifier {
   // registered only now (AppDelegate.swift holds it back), so tkassa and dev
   // builds never start StoreKit.
   Future<InAppPurchase> _iap() async {
-    if (!usesStoreBilling) {
-      throw StateError('In-App Purchase is used only with PAYMENT_PROVIDER=iap');
+    if (!usesStoreBilling || !purchasesEnabled) {
+      throw StateError(
+          'In-App Purchase is used only with PAYMENT_PROVIDER=iap');
     }
     if (Platform.isIOS) {
       await (_billingEnabled ??= _billingChannel
@@ -135,7 +136,7 @@ class _Store extends ChangeNotifier {
   // listens for App Store / Google Play transactions (renewals, purchases
   // finished while the app was closed); only with In-App Purchase
   void init() {
-    if (!usesStoreBilling || readerMode || _listening) {
+    if (!usesStoreBilling || !purchasesEnabled || _listening) {
       return;
     }
     _listening = true;
@@ -149,6 +150,13 @@ class _Store extends ChangeNotifier {
   }
 
   Future<void> loadProducts() async {
+    if (!purchasesEnabled) {
+      products = [];
+      storeAvailable = false;
+      loading = false;
+      notifyListeners();
+      return;
+    }
     loading = true;
     notifyListeners();
     try {
@@ -185,18 +193,20 @@ class _Store extends ChangeNotifier {
     }
   }
 
-  bool canBuy(StoreProduct product) => switch (provider) {
+  bool canBuy(StoreProduct product) =>
+      purchasesEnabled &&
+      (switch (provider) {
         PaymentProvider.tkassa => product.priceRubKopecks != null,
         PaymentProvider.iap => product.details != null,
         PaymentProvider.dev => true,
-      };
+      });
 
   // [onPaymentPage] runs right before the T-Bank payment page opens; the
   // returned future then completes once the order is paid, failed, the
   // viewer stops waiting (stopWaitingForPayment) or [paymentTimeout] passes.
   Future<PurchaseResult> buy(StoreProduct product,
       {VoidCallback? onPaymentPage}) async {
-    if (readerMode) {
+    if (!purchasesEnabled) {
       return PurchaseResult.failed;
     }
     switch (provider) {
@@ -391,7 +401,7 @@ class _Store extends ChangeNotifier {
   // Restore purchases: only App Store / Google Play keep purchases to
   // restore; otherwise reloads the wallet.
   Future<void> restore() async {
-    if (!usesStoreBilling) {
+    if (!usesStoreBilling || !purchasesEnabled) {
       await account.refreshWallet();
       return;
     }
@@ -402,7 +412,7 @@ class _Store extends ChangeNotifier {
   // VIP auto-renews in the store; when the local expiry passes, ask the
   // server to read the latest renewal from Apple/Google.
   Future<void> syncSubscription() async {
-    if (!usesStoreBilling || readerMode) {
+    if (!usesStoreBilling || !purchasesEnabled) {
       return;
     }
     try {

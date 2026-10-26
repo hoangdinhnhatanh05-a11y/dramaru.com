@@ -5,5 +5,8 @@
   "IOS_READER_MODE": "true",
   "IOS_ACCOUNT_LINK_URL": "",
   "SITE_URL": "https://<ten-mien-cua-ban>",
-  "SUPPORT_EMAIL": "support@<ten-mien-cua-ban>"
+  "SUPPORT_EMAIL": "support@<ten-mien-cua-ban>",
+  "ENABLE_DAILY_REWARDS": "false",
+  "ENABLE_COIN_WALLET": "false",
+  "ENABLE_PURCHASES": "false"
 }

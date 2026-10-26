@@ -1,8 +1,9 @@
-// Local preview of web/dist (only for your own machine; production is served by Caddy, see
+// Local preview of web/dist (production is served by Caddy, see
 // deploy/Caddyfile). Behaves like Caddy's file_server: /vip -> /vip/, index.html, 404.html, byte
 // ranges for video. Also serves web/demo-media/ at /demo-media/ (node scripts/demo.mjs media).
 //
-//   node serve.mjs [port]      default 8080, listens on 127.0.0.1 only
+//   node serve.mjs [port]      default 8080, listens on 127.0.0.1
+//   HOST=<Mac LAN IP> node serve.mjs 8081   preview from a physical test phone
 
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -13,6 +14,7 @@ const WEB = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(WEB, 'dist');
 const DEMO = path.join(WEB, 'demo-media');
 const PORT = Number(process.argv[2]) || 8080;
+const HOST = process.env.HOST || '127.0.0.1';
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
@@ -78,4 +80,4 @@ createServer((req, res) => {
     return send(req, res, 200, target);
   }
   return notFound();
-}).listen(PORT, '127.0.0.1', () => console.log(`web/dist on http://127.0.0.1:${PORT}`));
+}).listen(PORT, HOST, () => console.log(`web/dist on http://${HOST}:${PORT}`));

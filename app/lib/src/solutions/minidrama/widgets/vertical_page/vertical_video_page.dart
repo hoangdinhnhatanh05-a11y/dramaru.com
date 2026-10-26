@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/service/comment_service.dart';
+import 'package:phim_ngan_ai/src/widgets/episode_report.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/avatar.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:lottie/lottie.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/comment/comments_draw_content.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/vertical_page/drama_leading.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/vertical_page/recommend_bar.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/video_control.dart';
@@ -45,8 +44,6 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
 
   bool _isLikeLocally = false;
 
-  int _commentCount = 0;
-
   int _likeCount = 0;
 
   AnimType? _animType;
@@ -54,7 +51,6 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
   @override
   void initState() {
     super.initState();
-    _commentCount = widget.videoController.videoMeta.comment ?? 0;
     _likeCount = widget.videoController.videoMeta.like ?? 0;
   }
 
@@ -74,117 +70,36 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
     });
   }
 
-  Future<int?> _showComment() {
-    final comments = Comments(vid: widget.videoController.videoMeta.vid!);
-    return showModalBottomSheet<int>(
-      backgroundColor: const Color.fromRGBO(255, 255, 255, 1),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
-      ),
-      context: context,
-      builder: (BuildContext context) {
-        return CommentsDrawContent(comments: comments);
-      },
-    );
-  }
-
-  gotoPlayer() {
-    widget.videoController.pause();
-    Navigator.pushNamed(context, '/drama_player', arguments: {
-      'order': widget.videoController.videoMeta.order,
-      'dramaMeta': widget.videoController.dramaMeta,
-      'currentTime': widget.videoController.position.inSeconds,
-    }).then((_) {
-      widget.videoController.play();
-    });
-  }
-
-  _horizontalVideo(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final VideoController videoController = widget.videoController;
-    final videoWidth = videoController.videoMeta.width!;
-    final renderHeight =
-        videoController.videoMeta.height! * screenWidth / videoWidth;
-
+  // Wide videos keep their full frame inside the portrait player.
+  Widget _horizontalVideo(BuildContext context) {
+    final videoController = widget.videoController;
     return Center(
-        child: SizedBox(
-      height: renderHeight + 88.w,
-      child: Stack(
-        children: [
-          Center(
-              child: SizedBox(
-                  height: renderHeight, child: videoController.getPlayView())),
-          if (!videoController.didVideoReady)
-            Center(
-                child: SizedBox(
-              height: renderHeight,
-              child: Image(
+      child: AspectRatio(
+        aspectRatio: videoController.videoMeta.width! /
+            videoController.videoMeta.height!,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            videoController.getPlayView(),
+            if (!videoController.didVideoReady)
+              Image(
                 image: NetworkImage(videoController.videoMeta.coverUrl!),
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
               ),
-            )),
-          GestureDetector(
-            onTap: () => {
-              if (videoController.getPlayStatus() ==
-                  PlaybackState.playing)
-                {videoController.pause()}
-              else
-                {videoController.play()}
-            },
-            child: Container(
-              color: Colors.transparent,
+            GestureDetector(
+              onTap: () {
+                if (videoController.getPlayStatus() == PlaybackState.playing) {
+                  videoController.pause();
+                } else {
+                  videoController.play();
+                }
+              },
+              child: Container(color: Colors.transparent),
             ),
-          ),
-          Positioned(
-            bottom: 0,
-            child: SizedBox(
-              width: screenWidth,
-              child: Center(
-                child: GestureDetector(
-                  onTap: () {
-                    gotoPlayer();
-                  },
-                  child: Container(
-                    margin: EdgeInsets.only(top: 12.w),
-                    padding: EdgeInsets.symmetric(horizontal: 6.w),
-                    decoration: BoxDecoration(
-                        borderRadius:
-                            const BorderRadius.all(Radius.circular(4)),
-                        border: Border.all(
-                          color: const Color.fromRGBO(255, 255, 255, 0.2),
-                          width: 1,
-                        ),
-                        color: const Color.fromRGBO(41, 41, 41, 0.34)),
-                    child: SizedBox(
-                      height: 32.w,
-                      child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 20.w,
-                              height: 20.w,
-                              child: Image.asset(
-                                  'assets/minidrama/common/player/fullscreen.png'),
-                            ),
-                            SizedBox(width: 6.w),
-                            Text(
-                              context.l10n.fullScreen,
-                              style: TextStyle(
-                                  fontSize: 12.sp,
-                                  height: 16.sp / 12,
-                                  color: Colors.white),
-                            )
-                          ]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
-        ],
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -207,13 +122,11 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
               : _verticalVideo(videoController),
           // 加载中
           if (videoController.didStartToPlay &&
-              (loadStatus == null ||
-                  loadStatus == LoadState.stalled))
+              (loadStatus == null || loadStatus == LoadState.stalled))
             const Center(child: CircularProgressIndicator()),
           GestureDetector(
             onTap: () => {
-              if (videoController.getPlayStatus() ==
-                  PlaybackState.playing)
+              if (videoController.getPlayStatus() == PlaybackState.playing)
                 {videoController.pause()}
               else
                 {videoController.play()}
@@ -260,104 +173,84 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
                 onResume: videoController.play,
               ),
             ),
+          if (widget.showLeading)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 8,
+              right: 12,
+              child: EpisodeReportButton(videoController: videoController),
+            ),
           // the icons stay 28.w from the edge; counters like "12,3 тыс." get
           // the whole width and shrink rather than wrap
           if (!pausedInfo)
-          Positioned(
-              right: 0,
-              bottom: 54.w,
-              child: SizedBox(
-                  height: 200.w,
-                  width: 56.w,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (videoMeta.uid != null && widget.showLeadingAvatar)
-                        DecoratedBox(
-                            decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(22.w),
-                                border: Border.all(
-                                    color: Colors.white, width: 2.w)),
-                            child: Container(
-                              padding: EdgeInsets.all(2.w),
-                              child: ClipOval(
-                                child: Image.asset(
-                                    getAvatarUrl(videoMeta.uid.toString()),
-                                    height: 40.w,
-                                    width: 40.w),
-                              ),
-                            )),
-                      SizedBox(height: 16.w),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            child: Stack(children: [
-                              if (_animType == null)
-                                GestureDetector(
-                                  onTap: () {
-                                    _like();
-                                  },
+            Positioned(
+                right: 0,
+                bottom: 54.w,
+                child: SizedBox(
+                    height: 200.w,
+                    width: 56.w,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (videoMeta.uid != null && widget.showLeadingAvatar)
+                          DecoratedBox(
+                              decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(22.w),
+                                  border: Border.all(
+                                      color: Colors.white, width: 2.w)),
+                              child: Container(
+                                padding: EdgeInsets.all(2.w),
+                                child: ClipOval(
                                   child: Image.asset(
-                                    _isLikeLocally
-                                        ? 'assets/minidrama/common/like.png'
-                                        : 'assets/minidrama/common/unlike.png',
+                                      getAvatarUrl(videoMeta.uid.toString()),
+                                      height: 40.w,
+                                      width: 40.w),
+                                ),
+                              )),
+                        SizedBox(height: 16.w),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              child: Stack(children: [
+                                if (_animType == null)
+                                  GestureDetector(
+                                    onTap: () {
+                                      _like();
+                                    },
+                                    child: Image.asset(
+                                      _isLikeLocally
+                                          ? 'assets/minidrama/common/like.png'
+                                          : 'assets/minidrama/common/unlike.png',
+                                      height: 44.w,
+                                      width: 44.w,
+                                    ),
+                                  ),
+                                if (_animType != null)
+                                  Lottie.asset(
+                                    _animType == AnimType.unlike
+                                        ? 'assets/minidrama/lotties/like_icondata.json'
+                                        : 'assets/minidrama/lotties/like_cancel.json',
                                     height: 44.w,
                                     width: 44.w,
-                                  ),
-                                ),
-                              if (_animType != null)
-                                Lottie.asset(
-                                  _animType == AnimType.unlike
-                                      ? 'assets/minidrama/lotties/like_icondata.json'
-                                      : 'assets/minidrama/lotties/like_cancel.json',
-                                  height: 44.w,
-                                  width: 44.w,
-                                )
-                            ]),
-                          ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              context.l10n.compactCount(_likeCount),
-                              maxLines: 1,
-                              style: TextStyle(
-                                  fontSize: 14.w,
-                                  height: 20 / 14,
-                                  color: Colors.white),
+                                  )
+                              ]),
                             ),
-                          ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          GestureDetector(
-                            onTap: () {
-                              _showComment();
-                            },
-                            child: Image.asset(
-                              'assets/minidrama/common/comment.png',
-                              height: 44.w,
-                              width: 44.w,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                context.l10n.compactCount(_likeCount),
+                                maxLines: 1,
+                                style: TextStyle(
+                                    fontSize: 14.w,
+                                    height: 20 / 14,
+                                    color: Colors.white),
+                              ),
                             ),
-                          ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              context.l10n.compactCount(_commentCount),
-                              maxLines: 1,
-                              style: TextStyle(
-                                  fontSize: 14.w,
-                                  height: 20 / 14,
-                                  color: Colors.white),
-                            ),
-                          ),
-                        ],
-                      )
-                    ],
-                  )))
+                          ],
+                        ),
+                      ],
+                    )))
         ]);
       },
     );

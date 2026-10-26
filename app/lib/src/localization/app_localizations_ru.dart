@@ -415,41 +415,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String commentsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count комментария',
-      many: '$count комментариев',
-      few: '$count комментария',
-      one: '$count комментарий',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get commentRulesTitle => 'Правила комментариев';
-
-  @override
-  String get commentRulesBody =>
-      'Ваш комментарий увидят все, кто смотрит эту серию. Будьте вежливы, не рассылайте спам и не публикуйте личные данные.';
-
-  @override
-  String get commentDeleteTitle => 'Удалить комментарий?';
-
-  @override
-  String get commentDeleteBody => 'Удалённый комментарий нельзя восстановить.';
-
-  @override
-  String get commentHint => 'Напишите комментарий…';
-
-  @override
-  String get commentSendFailed => 'Не удалось отправить комментарий';
-
-  @override
-  String get commentAuthorYou => 'Вы';
-
-  @override
   String get vipOnlyEpisode => 'Эта серия доступна с ВИП‑доступом';
 
   @override
@@ -973,7 +938,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get relatedDramas => 'Похожие сериалы';
+  String get relatedDramas => 'Вам может понравиться';
 
   @override
   String get dramaDetails => 'Подробнее';
@@ -1007,4 +972,184 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get themeDark => 'Тёмная тема';
+
+  @override
+  String get walletFreeEpisodes => 'Бесплатные серии';
+
+  @override
+  String get insufficientCoins => 'Недостаточно монет';
+
+  @override
+  String get earnDailyCoinsHint =>
+      'Получайте монеты за ежедневные бонусы в профиле.';
+
+  @override
+  String get reportEpisode => 'Сообщить о проблеме';
+
+  @override
+  String get reportKind => 'Что случилось?';
+
+  @override
+  String get reportPlayback => 'Видео не воспроизводится';
+
+  @override
+  String get reportAudio => 'Проблема со звуком';
+
+  @override
+  String get reportSubtitles => 'Проблема с субтитрами';
+
+  @override
+  String get reportWrongEpisode => 'Не та серия';
+
+  @override
+  String get reportOther => 'Другая проблема';
+
+  @override
+  String get reportDetails => 'Описание';
+
+  @override
+  String get reportDetailsHint =>
+      'Что произошло? Для других проблем описание обязательно.';
+
+  @override
+  String get reportPrivacyHint =>
+      'Сообщение увидит только поддержка. Не указывайте пароли и личные данные.';
+
+  @override
+  String get reportOtherRequired =>
+      'Кратко опишите проблему (до 1000 символов).';
+
+  @override
+  String get reportSend => 'Отправить';
+
+  @override
+  String get reportSending => 'Отправляем…';
+
+  @override
+  String get reportSentTitle => 'Сообщение отправлено';
+
+  @override
+  String get reportSentBody => 'Спасибо! Мы проверим эту серию.';
+
+  @override
+  String get reportFailed =>
+      'Не удалось отправить сообщение. Проверьте интернет и попробуйте ещё раз.';
+
+  @override
+  String get reportRateLimited =>
+      'Вы уже отправили несколько сообщений. Попробуйте позже.';
+
+  @override
+  String get reportEpisodeGone => 'Эта серия больше недоступна.';
+
+  @override
+  String reportPosition(String position) {
+    return 'Момент в серии: $position';
+  }
+
+  @override
+  String get notificationsTitle => 'Уведомления';
+
+  @override
+  String get notificationsHeading => 'Возвращайтесь за хорошим';
+
+  @override
+  String get notificationsIntro =>
+      'Подарки и любимые истории — в удобное для вас время. Выберите, о чём напоминать.';
+
+  @override
+  String get notificationsRewards => 'Ежедневные подарки';
+
+  @override
+  String get notificationsRewardsHint =>
+      'Напомним забрать бонус. Если вы уже получили его в приложении, в этот день напоминания не будет.';
+
+  @override
+  String get notificationsRewardTime => 'Время напоминания';
+
+  @override
+  String get notificationsLocalTime => 'По времени вашего телефона';
+
+  @override
+  String get notificationsContinue => 'Продолжить просмотр';
+
+  @override
+  String get notificationsContinueHint =>
+      'Одно напоминание через сутки после просмотра незаконченного сериала. Ночью не беспокоим: с 21:00 до 10:00.';
+
+  @override
+  String get notificationsPermissionHint =>
+      'Разрешите уведомления при включении напоминания. Если доступ уже запрещён, измените его в настройках телефона.';
+
+  @override
+  String get notificationsSystemSettings => 'Настройки телефона';
+
+  @override
+  String get notificationsPrivacy =>
+      'Напоминания работают на этом устройстве. Оба типа можно отключить в любое время. Они не включают рекламную рассылку.';
+
+  @override
+  String get notificationsPreview => 'Проверить уведомления';
+
+  @override
+  String get notificationsPreviewSent =>
+      'Сверните приложение: тестовое уведомление придёт примерно через 10 секунд.';
+
+  @override
+  String get notificationsError =>
+      'Не удалось настроить напоминания. Попробуйте ещё раз или перезапустите приложение.';
+
+  @override
+  String get notificationsRewardAction => 'Напоминать о подарках';
+
+  @override
+  String get notificationsOpenFailed =>
+      'Не удалось открыть сериал. Проверьте интернет или найдите его на главной странице.';
+
+  @override
+  String get notificationRewardTitle => 'Ваш ежедневный подарок 🎁';
+
+  @override
+  String get notificationRewardBody =>
+      'Загляните в DramaRU и заберите бонус, если ещё не получили его сегодня.';
+
+  @override
+  String get notificationContinueTitle => 'Продолжим историю? ▶';
+
+  @override
+  String get notificationContinueBody =>
+      'Вернитесь к сериалу — мы сохранили место, где вы остановились.';
+
+  @override
+  String get notificationPreviewTitle => 'Уведомления работают 🔔';
+
+  @override
+  String get notificationPreviewBody =>
+      'Здесь будут появляться выбранные вами напоминания DramaRU.';
+
+  @override
+  String get captureBlockedTitle => 'Просмотр приостановлен';
+
+  @override
+  String get captureBlockedBody =>
+      'Остановите запись или трансляцию экрана, чтобы продолжить.';
+
+  @override
+  String get captureCheckingTitle => 'Защита экрана';
+
+  @override
+  String get captureUnavailable =>
+      'Не удалось включить защиту экрана. Повторите попытку.';
+
+  @override
+  String get dramaFinished => 'Вы посмотрели все серии!';
+
+  @override
+  String get dramaReplay => 'Смотреть сначала';
+
+  @override
+  String get relatedDramasEmpty => 'Других доступных сериалов пока нет.';
+
+  @override
+  String get relatedDramasFailed => 'Не удалось загрузить рекомендации.';
 }

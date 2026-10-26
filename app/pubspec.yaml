@@ -31,6 +31,9 @@ dependencies:
   in_app_purchase: ^3.2.3
   url_launcher: ^6.3.2
   shared_preferences: ^2.5.3
+  flutter_local_notifications: ^22.3.3
+  flutter_timezone: ^5.1.1
+  timezone: ^0.11.2
 
 
 
@@ -42,6 +45,7 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4
 
   flutter_lints: ^4.0.0
+  video_player_platform_interface: ^6.9.0
 
 flutter:
   uses-material-design: true
@@ -58,13 +62,9 @@ flutter:
     - assets/minidrama/common/like.png
     - assets/minidrama/common/2x/like.png
     - assets/minidrama/common/3x/like.png
-    - assets/minidrama/common/comment.png
-    - assets/minidrama/common/2x/comment.png
-    - assets/minidrama/common/3x/comment.png
     - assets/minidrama/common/unlike.png
     - assets/minidrama/common/2x/unlike.png
     - assets/minidrama/common/3x/unlike.png
-    - assets/minidrama/common/unlikeComment.png
     - assets/minidrama/common/fire.png
     - assets/minidrama/common/2x/fire.png
     - assets/minidrama/common/3x/fire.png
@@ -117,9 +117,6 @@ flutter:
     - assets/minidrama/common/player/v_unlike.png
     - assets/minidrama/common/player/2x/v_unlike.png
     - assets/minidrama/common/player/3x/v_unlike.png
-    - assets/minidrama/common/player/v_comment.png
-    - assets/minidrama/common/player/2x/v_comment.png
-    - assets/minidrama/common/player/3x/v_comment.png
     - assets/minidrama/common/player/v_speed.png
     - assets/minidrama/common/player/2x/v_speed.png
     - assets/minidrama/common/player/3x/v_speed.png

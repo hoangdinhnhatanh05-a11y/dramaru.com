@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:phim_ngan_ai/src/widgets/episode_report.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/season_switcher.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/speed_setting.dart';
@@ -14,19 +15,23 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/widgets/favorite_button.dart';
 import 'package:phim_ngan_ai/src/widgets/vip_only_notice.dart';
+import 'package:phim_ngan_ai/src/widgets/drama_finished.dart';
+import 'package:phim_ngan_ai/src/service/related_drama_service.dart';
 
 class VerticalPlayer extends StatefulWidget {
-  const VerticalPlayer(
-      {super.key,
-      required this.playerController,
-      required this.dramaService,
-      required this.defaultOrder,
-      required this.dramaMeta,
-      required this.doUnlock,
-      this.currentTime = 0,
-      this.seasons = const [],
-      this.onOpenSeason,
-      });
+  const VerticalPlayer({
+    super.key,
+    required this.playerController,
+    required this.dramaService,
+    required this.defaultOrder,
+    required this.dramaMeta,
+    required this.doUnlock,
+    required this.onFinished,
+    required this.onPlaybackResumed,
+    this.currentTime = 0,
+    this.seasons = const [],
+    this.onOpenDrama,
+  });
 
   final PlayerController playerController;
 
@@ -41,7 +46,9 @@ class VerticalPlayer extends StatefulWidget {
 
   // all seasons of the franchise; empty for a drama with one season
   final List<DramaMeta> seasons;
-  final ValueChanged<DramaMeta>? onOpenSeason;
+  final ValueChanged<DramaMeta>? onOpenDrama;
+  final VoidCallback onFinished;
+  final VoidCallback onPlaybackResumed;
 
   @override
   State<VerticalPlayer> createState() => _VerticalPlayerState();
@@ -52,11 +59,11 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
 
   int curOrder = 1;
 
-  // the last episode of the season has finished and a next season exists
+  // The last episode finished; retain this state across background/resume.
   bool _seasonEnded = false;
+  bool _replaying = false;
 
-  DramaMeta? get _nextSeason =>
-      nextSeasonOf(widget.seasons, widget.dramaMeta);
+  DramaMeta? get _nextSeason => nextSeasonOf(widget.seasons, widget.dramaMeta);
 
   @override
   void initState() {
@@ -67,7 +74,6 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     curOrder = widget.defaultOrder;
     widget.playerController.addVideos(widget.dramaService.dramaList);
     widget.playerController.setCurVideoVidByIndex(widget.defaultOrder - 1);
-    
 
     _pageController = PageController(initialPage: widget.defaultOrder - 1);
 
@@ -86,7 +92,9 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
           _pageController.nextPage(
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeOut);
-        } else if (_nextSeason != null && widget.onOpenSeason != null) {
+        } else {
+          controller.pause();
+          widget.onFinished();
           setState(() => _seasonEnded = true);
         }
       };
@@ -113,7 +121,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       curVideoController?.play();
       widget.playerController.focusOn(curOrder - 1);
 
-      if(widget.currentTime > 0){
+      if (widget.currentTime > 0) {
         Future.delayed(const Duration(milliseconds: 1000), () {
           curVideoController?.seekToTimeMs(widget.currentTime * 1000);
         });
@@ -123,6 +131,25 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
         widget.doUnlock(curOrder);
       }
     });
+  }
+
+  Future<void> _replay() async {
+    if (_replaying) return;
+    _replaying = true;
+    try {
+      final first = widget.playerController.getVideoControllerByIndex(0)!;
+      await first.seekToTimeMs(0);
+      if (!mounted) return;
+      widget.onPlaybackResumed();
+      setState(() => _seasonEnded = false);
+      if (curOrder == 1) {
+        first.play();
+      } else {
+        _pageController.jumpToPage(0);
+      }
+    } finally {
+      _replaying = false;
+    }
   }
 
   Future<void> showSeriesSelect() async {
@@ -148,7 +175,6 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
         widget.doUnlock();
         return;
       }
-      
     }
   }
 
@@ -202,7 +228,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                   );
                 }
 
-                if(videoController!.isVip == true || index != curOrder - 1){
+                if (videoController.isVip == true || index != curOrder - 1) {
                   videoController.pause();
                 }
 
@@ -331,8 +357,14 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       Positioned(
           top: padding.top + 5.w,
           right: 16.w,
-          child: FavoriteButton(dramaId: widget.dramaMeta.dramaId!)),
-      if (widget.seasons.isNotEmpty && widget.onOpenSeason != null)
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            FavoriteButton(dramaId: widget.dramaMeta.dramaId!),
+            const SizedBox(width: 8),
+            if (widget.playerController.getCurrentVideoController()
+                case final controller?)
+              EpisodeReportButton(videoController: controller),
+          ])),
+      if (widget.seasons.isNotEmpty && widget.onOpenDrama != null)
         Positioned(
           top: padding.top + 44.w,
           left: 16.w,
@@ -340,7 +372,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
           child: SeasonSwitcher(
             seasons: widget.seasons,
             current: widget.dramaMeta,
-            onSelected: widget.onOpenSeason!,
+            onSelected: widget.onOpenDrama!,
           ),
         ),
       if (_seasonEnded && _nextSeason != null)
@@ -348,7 +380,18 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
           child: NextSeasonOffer(
             seasons: widget.seasons,
             current: widget.dramaMeta,
-            onNext: () => widget.onOpenSeason?.call(_nextSeason!),
+            onNext: () => widget.onOpenDrama?.call(_nextSeason!),
+          ),
+        ),
+      if (_seasonEnded && _nextSeason == null)
+        Positioned.fill(
+          child: DramaFinishedPanel(
+            drama: widget.dramaMeta,
+            loadRecommendations: () =>
+                loadRelatedDramas(widget.dramaMeta.dramaId!),
+            onSelected: (drama) => widget.onOpenDrama?.call(drama),
+            onReplay: _replay,
+            onClose: () => Navigator.pop(context),
           ),
         ),
     ]);
@@ -369,6 +412,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
   }
 
   _pageChange(int index) {
+    widget.onPlaybackResumed();
     setState(() {
       curOrder = index + 1;
       _seasonEnded = false;

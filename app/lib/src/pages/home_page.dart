@@ -14,8 +14,8 @@ import 'package:phim_ngan_ai/src/widgets/drama_grid.dart';
 import 'package:phim_ngan_ai/src/widgets/season_badge.dart';
 
 // "Главная" in the ReelShort layout: a one-row header (logo, search, ВИП or
-// coins), a row of tabs (Популярное · Новинки · Топ · genres) and under each
-// tab a 3-column grid of posters that loads page by page. The series the
+// coins), three sorting tabs (Популярное · Новинки · Топ) and a genre filter.
+// Each tab has a 3-column grid of posters that loads page by page. The series the
 // viewer was watching floats as a small «Продолжить» card at the bottom.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -24,22 +24,12 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-// one tab of the home page: get_drama_catalog(p_sort, p_tag)
-class _HomeTab {
-  const _HomeTab(this.sort, [this.tag]);
-
-  final String sort;
-  final String? tag;
-}
-
-class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
-  List<_HomeTab> _tabs = const [
-    _HomeTab('popular'),
-    _HomeTab('new'),
-    _HomeTab('top'),
-  ];
-  late TabController _tabController =
-      TabController(length: _tabs.length, vsync: this);
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin {
+  static const _sorts = ['popular', 'new', 'top'];
+  late final TabController _tabController =
+      TabController(length: _sorts.length, vsync: this);
+  String? _selectedTag;
 
   // a title of the catalog as the search placeholder, like ReelShort
   String? _searchPlaceholder;
@@ -47,29 +37,15 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _tabController.addListener(_onTab);
     ageGate.addListener(_onAdultChanged);
-    _loadGenres();
   }
 
-  // «Показывать сериалы 18+» changed: genre tabs and every grid reload
+  // «Показывать сериалы 18+» changed: clear the genre filter and reload grids.
   void _onAdultChanged() {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _tabs = _tabs.take(3).toList();
-      _tabController.dispose();
-      _tabController = TabController(length: _tabs.length, vsync: this)
-        ..addListener(_onTab);
-    });
-    _loadGenres();
-  }
-
-  void _onTab() {
-    if (!_tabController.indexIsChanging && mounted) {
-      setState(() {});
-    }
+    setState(() => _selectedTag = null);
   }
 
   @override
@@ -79,61 +55,23 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  // genre tabs come after the three fixed ones; without them the page still
-  // works
-  Future<void> _loadGenres() async {
-    try {
-      final res = await Request.rpc(GET_DRAMA_GENRES,
-          {'p_limit': 12, 'p_include_adult': await ageGate.includeAdult()});
-      final genres = res is List ? res.cast<String>() : const <String>[];
-      if (!mounted || genres.isEmpty) {
-        return;
-      }
-      final index = _tabController.index;
-      setState(() {
-        _tabs = [..._tabs.take(3), for (final g in genres) _HomeTab('popular', g)];
-        _tabController.dispose();
-        _tabController = TabController(
-            length: _tabs.length, vsync: this, initialIndex: index)
-          ..addListener(_onTab);
-      });
-    } catch (_) {}
-  }
-
-  String? get _currentTag => _tabs[_tabController.index].tag;
-
   Future<void> _pickGenre() async {
     final picked = await showModalBottomSheet<_GenreChoice>(
       context: context,
       backgroundColor: kSurface,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _GenreSheet(selected: _currentTag),
+      builder: (_) => _GenreSheet(selected: _selectedTag),
     );
     if (picked == null || !mounted) {
       return;
     }
-    var index = _tabs.indexWhere((t) => t.tag == picked.tag);
-    if (index < 0) {
-      final current = _tabController.index;
-      index = _tabs.length;
-      setState(() {
-        _tabs = [..._tabs, _HomeTab('popular', picked.tag)];
-        _tabController.dispose();
-        _tabController = TabController(
-            length: _tabs.length, vsync: this, initialIndex: current)
-          ..addListener(_onTab);
-      });
-    }
-    _tabController.animateTo(index);
+    setState(() => _selectedTag = picked.tag);
   }
 
-  String _tabLabel(BuildContext context, _HomeTab tab) {
+  String _tabLabel(BuildContext context, String sort) {
     final l10n = context.l10n;
-    if (tab.tag != null) {
-      return tab.tag!;
-    }
-    return switch (tab.sort) {
+    return switch (sort) {
       'new' => l10n.homeTabNew,
       'top' => l10n.homeTabTop,
       _ => l10n.homeTabPopular,
@@ -152,19 +90,19 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
             child: TabBarView(
               controller: _tabController,
               children: [
-                for (final tab in _tabs)
+                for (final sort in _sorts)
                   _CatalogGrid(
                     key: PageStorageKey(
-                        'home-${tab.sort}-${tab.tag}-${ageGate.showAdult}'),
-                    sort: tab.sort,
-                    tag: tab.tag,
-                    ranked: tab.sort == 'top' && tab.tag == null,
-                    onFirstPage: tab.sort == 'popular' && tab.tag == null
+                        'home-$sort-$_selectedTag-${ageGate.showAdult}'),
+                    sort: sort,
+                    tag: _selectedTag,
+                    ranked: sort == 'top',
+                    onFirstPage: sort == 'popular' && _selectedTag == null
                         ? (dramas) {
                             if (_searchPlaceholder == null &&
                                 dramas.isNotEmpty) {
-                              setState(() => _searchPlaceholder =
-                                  dramas.first.dramaTitle);
+                              setState(() =>
+                                  _searchPlaceholder = dramas.first.dramaTitle);
                             }
                           }
                         : null,
@@ -187,7 +125,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
         const SizedBox(width: 4),
         Text(l10n.appTitle,
             style: const TextStyle(
-                fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white)),
         const SizedBox(width: 10),
         Expanded(
           child: Container(
@@ -230,16 +170,15 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.tune,
                     size: 20,
-                    color: _currentTag != null ? kAccent : Colors.white70),
+                    color: _selectedTag != null ? kAccent : Colors.white70),
                 onPressed: _pickGenre,
               ),
             ]),
           ),
         ),
         const SizedBox(width: 10),
-        // reader mode (iOS): ВИП status only, never a way to buy (3.1.3);
-        // elsewhere the coin balance opens the store
-        if (readerMode)
+        // Wallet visibility is independent of rewards and purchases.
+        if (!coinWalletEnabled)
           ListenableBuilder(
             listenable: account,
             builder: (context, _) =>
@@ -247,7 +186,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
           )
         else
           GestureDetector(
-              onTap: () => Navigator.pushNamed(context, '/store'),
+              onTap: () => Navigator.pushNamed(
+                  context, purchasesEnabled ? '/store' : '/transactions'),
               child: const CoinBadge()),
       ]),
     );
@@ -271,7 +211,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
         labelStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
         unselectedLabelStyle:
             const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-        tabs: [for (final tab in _tabs) Tab(text: _tabLabel(context, tab))],
+        tabs: [for (final sort in _sorts) Tab(text: _tabLabel(context, sort))],
       ),
     );
   }
@@ -382,8 +322,8 @@ class _GenreSheetState extends State<_GenreSheet> {
     return SafeArea(
       // many genres: the sheet stops below the status bar and scrolls
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
@@ -703,7 +643,9 @@ class _PosterTile extends StatelessWidget {
 
 class _CornerLabel extends StatelessWidget {
   const _CornerLabel(
-      {required this.text, required this.colors, this.textColor = Colors.white});
+      {required this.text,
+      required this.colors,
+      this.textColor = Colors.white});
 
   final String text;
   final List<Color> colors;
