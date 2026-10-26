@@ -1,0 +1,445 @@
+# Phim Ngắn AI: Supabase tự host trên một VM Ubuntu 24.04 của Yandex Compute Cloud.
+#
+# Dựa trên bộ Docker chính thức của Supabase (self-hosted 0.8.3, Apache-2.0, (c) Supabase):
+#   https://github.com/supabase/supabase/tree/831d6302c7361c0a5115a91e953bdf084eb85330/docker
+#   (docker-compose.yml + docker-compose.kong.yml + docker-compose.caddy.yml, gộp thành một file).
+# Phiên bản image giữ đúng như bản chính thức ở commit trên. Khác biệt:
+#   - chỉ giữ dịch vụ app cần: db, auth, rest, kong, meta, studio, functions + caddy (HTTPS)
+#     + mail-templates (mẫu thư tiếng Nga cho Auth).
+#     Bỏ realtime, storage, imgproxy, supavisor (pooler), analytics/vector: app không dùng,
+#     tài liệu Supabase cho phép bỏ (Studio vẫn chạy, chỉ trang Storage/Logs báo lỗi).
+#   - cổng API là Kong (override chính thức docker-compose.kong.yml) thay cho Envoy.
+#   - chỉ Caddy mở ra internet (80/443). Postgres, Kong, Studio chỉ nghe 127.0.0.1 trên VM,
+#     vào từ máy mình bằng SSH tunnel. Kong không còn phụ thuộc Studio để khởi động.
+#   - Auth: người dùng ẩn danh + đăng nhập bằng email (mã 6 số gửi qua SMTP ở Nga, mẫu thư tiếng Nga
+#     do dịch vụ mail-templates phục vụ), không có số điện thoại / SMS,
+#     giới hạn tần suất theo IP thật của khách (GOTRUE_RATE_LIMIT_HEADER).
+#   - Edge Functions: secrets trong functions.env, verify_jwt riêng từng hàm.
+#   - dữ liệu (DB, mã hàm, chứng chỉ HTTPS) nằm trong DATA_DIR, ngoài thư mục mã nguồn.
+#   - log Docker có giới hạn dung lượng; Postgres có vài tham số bộ nhớ chỉnh được.
+#
+# Chạy trong thư mục deploy/ (đọc biến từ deploy/.env):
+#   docker compose up -d          khởi động / áp thay đổi cấu hình
+#   docker compose ps             trạng thái
+#   docker compose logs -f auth   xem log một dịch vụ
+# Hướng dẫn đầy đủ: deploy/README.md
+
+name: phim-ngan-ai-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+
+  # HTTPS tự động (Let's Encrypt). api.<tên miền> -> kong, studio.<tên miền> -> studio.
+  caddy:
+    container_name: supabase-caddy
+    image: caddy:2.11.7
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      kong:
+        condition: service_healthy
+    environment:
+      API_HOST: ${API_HOST:?Chưa đặt API_HOST trong deploy/.env}
+      STUDIO_HOST: ${STUDIO_HOST:?Chưa đặt STUDIO_HOST trong deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Chưa đặt ACME_EMAIL trong deploy/.env}
+      STUDIO_ALLOW_IPS: ${STUDIO_ALLOW_IPS:-0.0.0.0/0 ::/0}
+      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?Chưa đặt DASHBOARD_PASSWORD trong deploy/.env}
+      # trang web bán VIP (khối cuối Caddyfile), ví dụ https://example.ru
+      SITE_URL: ${SITE_URL:?Chưa đặt SITE_URL trong deploy/.env}
+    # Giống bản chính thức: băm mật khẩu Studio (bcrypt) lúc khởi động, Caddyfile chỉ thấy bản băm.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        DASHBOARD_PASSWORD_HASH=$$(caddy hash-password --plaintext "$$DASHBOARD_PASSWORD") || exit 1
+        export DASHBOARD_PASSWORD_HASH
+        unset DASHBOARD_PASSWORD
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # trang web: web/dist build trên máy bạn rồi chép lên (deploy/README.md, mục "Trang web")
+      - ../web/dist:/srv/web:ro
+      - ${DATA_DIR}/caddy/data:/data
+      - ${DATA_DIR}/caddy/config:/config
+
+  studio:
+    container_name: supabase-studio
+    image: supabase/studio:2026.10.12-sha-3699278
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})\""
+        ]
+      timeout: 10s
+      interval: 5s
+      retries: 3
+      start_period: 20s
+    # chỉ trên VM; vào từ máy mình: ssh -L 3000:127.0.0.1:3000 <user>@<IP VM> rồi mở http://localhost:3000
+    ports:
+      - 127.0.0.1:${STUDIO_LOCAL_PORT:-3000}:3000/tcp
+    environment:
+      # Listen on all IPv4 interfaces
+      HOSTNAME: "0.0.0.0"
+
+      STUDIO_PG_META_URL: http://meta:8080
+      POSTGRES_PORT: 5432
+      POSTGRES_HOST: db
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+      # See: https://supabase.com/docs/guides/self-hosting/remove-superuser-access
+      POSTGRES_USER_READ_WRITE: postgres
+
+      PG_META_CRYPTO_KEY: ${PG_META_CRYPTO_KEY:?Chưa đặt PG_META_CRYPTO_KEY trong deploy/.env}
+      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS}
+      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
+      PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
+
+      DEFAULT_ORGANIZATION_NAME: ${STUDIO_DEFAULT_ORGANIZATION}
+      DEFAULT_PROJECT_NAME: ${STUDIO_DEFAULT_PROJECT}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_PUBLIC_URL: https://${API_HOST}
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+
+      # Logs & Analytics không cài (xem docker-compose.logs.yml của bản chính thức)
+      ENABLED_FEATURES_LOGS_ALL: "false"
+
+      SNIPPETS_MANAGEMENT_FOLDER: /app/snippets
+      EDGE_FUNCTIONS_MANAGEMENT_FOLDER: /app/edge-functions
+    volumes:
+      - ${DATA_DIR}/snippets:/app/snippets:z
+      - ${DATA_DIR}/functions:/app/edge-functions:ro,z
+
+  # Cổng API (Kong 3, DB-less). Chỉ Caddy và các container gọi vào; trên VM nghe 127.0.0.1:8000.
+  kong:
+    container_name: supabase-kong
+    image: kong/kong:3.9.3
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      default:
+        aliases:
+          # tên dùng trong cấu hình chính thức
+          - api-gw
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    ports:
+      - 127.0.0.1:${KONG_HTTP_PORT:-8000}:8000/tcp
+    volumes:
+      - ./volumes/api/kong.yml:/home/kong/temp.yml:ro,z
+      - ./volumes/api/kong-entrypoint.sh:/home/kong/kong-entrypoint.sh:ro,z
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /usr/local/kong/kong.yml
+      KONG_ROUTER_FLAVOR: expressions
+      KONG_DNS_ORDER: LAST,A,CNAME
+      KONG_DNS_NOT_FOUND_TTL: 1
+      KONG_DNS_VALID_TTL: 5
+      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth,request-termination,ip-restriction,post-function
+      KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
+      KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
+      KONG_PROXY_ACCESS_LOG: /dev/stdout combined
+      # Caddy nhận HTTPS ở cổng 443 rồi chuyển vào đây (theo docker-compose.caddy.yml chính thức)
+      KONG_PORT_MAPS: "443:8000"
+      # Kong không mở ra internet: chỉ Caddy (mạng nội bộ) và 127.0.0.1 gọi được, nên tin
+      # X-Forwarded-* do Caddy đặt để log đúng IP khách. Caddy luôn ghi đè X-Forwarded-For
+      # bằng IP thật, client không giả được.
+      KONG_TRUSTED_IPS: 0.0.0.0/0,::/0
+      KONG_REAL_IP_HEADER: X-Forwarded-For
+      KONG_REAL_IP_RECURSIVE: "on"
+      SUPABASE_ANON_KEY: ${ANON_KEY:?Chưa đặt ANON_KEY trong deploy/.env}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY:?Chưa đặt SERVICE_ROLE_KEY trong deploy/.env}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      ANON_KEY_ASYMMETRIC: ${ANON_KEY_ASYMMETRIC:-}
+      SERVICE_ROLE_KEY_ASYMMETRIC: ${SERVICE_ROLE_KEY_ASYMMETRIC:-}
+    entrypoint: ["/bin/sh", "/home/kong/kong-entrypoint.sh"]
+
+  auth:
+    container_name: supabase-auth
+    image: supabase/gotrue:v2.197.0
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://localhost:9999/health"
+        ]
+      timeout: 5s
+      interval: 5s
+      retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
+      mail-templates:
+        condition: service_started
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: https://${API_HOST}/auth/v1
+
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+
+      GOTRUE_SITE_URL: ${SITE_URL}
+      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
+      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP}
+
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY}
+
+      # Legacy symmetric HS256 key
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?Chưa đặt JWT_SECRET trong deploy/.env}
+
+      GOTRUE_JWT_ISSUER: https://${API_HOST}/auth/v1
+
+      # Không đặt biến này thì Auth KHÔNG giới hạn theo IP (đăng nhập ẩn danh, gửi/kiểm OTP...).
+      # Caddy đặt X-Forwarded-For = IP thật của khách, Auth lấy giá trị đầu tiên.
+      GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+      GOTRUE_RATE_LIMIT_ANONYMOUS_USERS: ${RATE_LIMIT_ANONYMOUS_USERS}
+      # tổng số email mỗi giờ của cả hệ thống (mặc định của Auth chỉ 30)
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: ${RATE_LIMIT_EMAIL_SENT:-300}
+      GOTRUE_RATE_LIMIT_OTP: ${RATE_LIMIT_OTP}
+      GOTRUE_RATE_LIMIT_VERIFY: ${RATE_LIMIT_VERIFY}
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: ${RATE_LIMIT_TOKEN_REFRESH}
+
+      # Người dùng bắt đầu ẩn danh; "lưu tài khoản" = gắn email bằng mã 6 số
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: ${ENABLE_ANONYMOUS_USERS}
+
+      # Không đăng nhập bằng số điện thoại / SMS. SMS_AUTOCONFIRM giữ false: true thì
+      # updateUser(phone) gắn một số bất kỳ vào tài khoản mà không cần mã.
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_SMS_AUTOCONFIRM: "false"
+
+      # Đăng nhập bằng email: mã 6 số gửi qua SMTP ở Nga (Yandex Cloud Postbox), xem README mục 10.
+      # Email + mật khẩu chỉ dùng cho tài khoản demo của người duyệt App Store. Auth không tắt riêng
+      # được đăng ký bằng mật khẩu (/signup), nên database xóa mật khẩu của mọi tài khoản không có
+      # app_metadata.demo_account = true (trigger only_demo_passwords, migration 20261024001100):
+      # không ai đặt trước được mật khẩu cho email của người khác.
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      # PHẢI là false: true thì email được coi là đã xác nhận mà không cần mã
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      # đổi email của tài khoản đã có email: cần mã ở cả email cũ và email mới
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_MAILER_OTP_LENGTH: 6
+      GOTRUE_MAILER_OTP_EXP: ${MAILER_OTP_EXP:-3600}
+      # khoảng cách tối thiểu giữa hai email gửi cho cùng một người
+      GOTRUE_SMTP_MAX_FREQUENCY: ${SMTP_MAX_FREQUENCY:-60s}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:?Chưa đặt SMTP_ADMIN_EMAIL trong deploy/.env}
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:?Chưa đặt SMTP_HOST trong deploy/.env}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT}
+      GOTRUE_SMTP_USER: ${SMTP_USER}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
+      # Mẫu thư tiếng Nga (backend/supabase/templates/otp.html, chỉ có mã {{ .Token }}, không có link),
+      # giống [auth.email.template.*] trong backend/supabase/config.toml khi chạy trên máy.
+      # Auth tải mẫu qua HTTP từ dịch vụ mail-templates bên dưới.
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://mail-templates:8088/otp.html
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://mail-templates:8088/otp.html
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://mail-templates:8088/otp.html
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Код для входа в DramaRU"
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Код подтверждения почты в DramaRU"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Код подтверждения в DramaRU"
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+
+  # Phục vụ mẫu thư (backend/supabase/templates) cho Auth trong mạng nội bộ, không mở cổng ra ngoài.
+  # Dùng lại image của Caddy ở trên (không tải thêm image).
+  mail-templates:
+    container_name: supabase-mail-templates
+    image: caddy:2.11.7
+    restart: unless-stopped
+    logging: *logging
+    command: ["caddy", "file-server", "--root", "/srv/templates", "--listen", ":8088"]
+    volumes:
+      - ../backend/supabase/templates:/srv/templates:ro
+
+  rest:
+    container_name: supabase-rest
+    image: postgrest/postgrest:v14.18
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "postgrest", "--ready" ]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS}
+      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
+      PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
+      PGRST_DB_ANON_ROLE: anon
+
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
+
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
+    command:
+      [
+        "postgrest"
+      ]
+
+  meta:
+    container_name: supabase-meta
+    image: supabase/postgres-meta:v0.100.0
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PG_META_PORT: 8080
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: 5432
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: postgres
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
+
+  functions:
+    container_name: supabase-edge-functions
+    image: supabase/edge-runtime:v1.77.4
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      # scripts/deploy-functions.sh chép mã hàm vào đây
+      - ${DATA_DIR}/functions:/home/deno/functions:z
+      - deno-cache:/root/.cache/deno
+    depends_on:
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+    # Secrets của các hàm (T-Kassa...). Sửa xong: docker compose up -d functions
+    env_file:
+      - ${FUNCTIONS_ENV_FILE:-./functions.env}
+    environment:
+      # Legacy symmetric HS256 key
+      JWT_SECRET: ${JWT_SECRET}
+
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_PUBLIC_URL: https://${API_HOST}
+      # Legacy API keys (HS256-signed JWTs)
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      # New opaque API keys (chưa dùng)
+      SUPABASE_PUBLISHABLE_KEYS: "{\"default\":\"${SUPABASE_PUBLISHABLE_KEY:-}\"}"
+      SUPABASE_SECRET_KEYS: "{\"default\":\"${SUPABASE_SECRET_KEY:-}\"}"
+      SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      # true = mọi hàm cần JWT, trừ hàm khai báo verify_jwt = false (xem volumes/functions/main/index.ts)
+      VERIFY_JWT: "${FUNCTIONS_VERIFY_JWT}"
+      FUNCTIONS_NO_VERIFY_JWT: ${FUNCTIONS_NO_VERIFY_JWT:-}
+    command:
+      [
+        "start",
+        "--user-worker-request-idle-timeout",
+        "150000",
+        "--main-service",
+        "/home/deno/functions/main"
+      ]
+
+  db:
+    container_name: supabase-db
+    image: supabase/postgres:17.6.1.136
+    restart: unless-stopped
+    logging: *logging
+    # chỉ trên VM (sao lưu, SSH tunnel, supabase CLI); không bao giờ mở cổng 5432 ra internet
+    ports:
+      - 127.0.0.1:${POSTGRES_LOCAL_PORT:-5432}:5432/tcp
+    volumes:
+      - ./volumes/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:Z
+      # Must be superuser to create event trigger
+      - ./volumes/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql:Z
+      # Must be superuser to alter reserved role
+      - ./volumes/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:Z
+      # Initialize the database settings with JWT_EXP
+      - ./volumes/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:Z
+      # PGDATA: dữ liệu thật, nằm ngoài thư mục mã nguồn
+      - ${DATA_DIR:?Chưa đặt DATA_DIR trong deploy/.env}/db/data:/var/lib/postgresql/data:Z
+      # Changes required for internal supabase data such as _analytics
+      - ./volumes/db/_supabase.sql:/docker-entrypoint-initdb.d/migrations/97-_supabase.sql:Z
+      # Changes required for Analytics support
+      - ./volumes/db/logs.sql:/docker-entrypoint-initdb.d/migrations/99-logs.sql:Z
+      # Changes required for Pooler support
+      - ./volumes/db/pooler.sql:/docker-entrypoint-initdb.d/migrations/99-pooler.sql:Z
+      # Use named volume to persist pgsodium decryption key between restarts
+      - db-config:/etc/postgresql-custom
+    healthcheck:
+      test:
+        [
+        "CMD",
+        "pg_isready",
+        "-U",
+        "postgres",
+        "-h",
+        "localhost"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Chưa đặt POSTGRES_PASSWORD trong deploy/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: ${JWT_EXPIRY}
+    # Bản chính thức thêm log_min_messages=fatal để giấu log của Realtime; không chạy Realtime
+    # nên giữ mức log mặc định (thấy được lỗi). Bộ nhớ: xem PG_SHARED_BUFFERS trong .env.
+    command:
+      [
+        "postgres",
+        "-c",
+        "config_file=/etc/postgresql/postgresql.conf",
+        "-c",
+        "shared_buffers=${PG_SHARED_BUFFERS:-512MB}",
+        "-c",
+        "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}"
+      ]
+
+volumes:
+  db-config:
+  deno-cache:

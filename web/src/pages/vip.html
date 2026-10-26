@@ -1,0 +1,45 @@
+<section class="page">
+  <div class="wrap narrow">
+    <h1>ВИП-доступ</h1>
+    <p class="lead">Все серии всех сериалов без ограничений. Разовая оплата, без автопродления.</p>
+    <div class="alert info" id="vip-status" hidden></div>
+
+    <form id="buy-form" novalidate>
+      <fieldset class="plans plans-choice" id="plans">
+        <legend class="sr-only">Срок ВИП-доступа</legend>
+        <p class="muted">Загружаем тарифы…</p>
+      </fieldset>
+
+      <div id="coins-block" hidden>
+        <h2>Монеты</h2>
+        <fieldset class="plans plans-choice" id="coin-plans">
+          <legend class="sr-only">Пакеты монет</legend>
+        </fieldset>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Что входит в ВИП-доступ</h2>
+        <ul class="included">
+          <li>Все серии всех сериалов — на сайте и в приложении «{{APP_NAME}}», если войти с той же почтой.</li>
+          <li>Срок начинается сразу после оплаты. Если ВИП-доступ уже действует, новый срок добавляется к текущему.</li>
+          <li>Разовый платёж: без автопродления, данные карты не сохраняются.</li>
+          <li>Деньги за неиспользованные дни можно вернуть в любой момент: напишите на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a> (раздел 10 <a href="/terms/" target="_blank" rel="noopener">Пользовательского соглашения</a>).</li>
+        </ul>
+      </div>
+
+      <div class="card checkout">
+        <div class="checkout-row"><span>К оплате</span><strong id="total">—</strong></div>
+        <p class="muted small">{{VAT_NOTE}}. Способы оплаты: банковская карта, СБП, T-Pay.</p>
+        <p class="muted small" id="receipt-note" hidden></p>
+        <div class="alert error" id="pay-error" role="alert" hidden></div>
+        <button class="btn btn-primary btn-block" id="pay-btn" type="submit" disabled>Оплатить</button>
+        <ul class="fineprint">
+          <li>Нажимая «Оплатить», вы принимаете условия <a href="/terms/" target="_blank" rel="noopener">публичной оферты</a>.</li>
+          <li>ВИП-доступ не продлевается автоматически.</li>
+          <li>Оплата проходит на защищённой странице АО «ТБанк». Мы не получаем и не храним данные вашей карты.</li>
+          <li>Персональные данные обрабатываются в соответствии с <a href="/privacy/" target="_blank" rel="noopener">Политикой обработки персональных данных</a>.</li>
+        </ul>
+      </div>
+    </form>
+  </div>
+</section>

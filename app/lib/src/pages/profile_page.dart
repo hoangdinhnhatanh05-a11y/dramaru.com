@@ -1,0 +1,406 @@
+import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:loader_overlay/loader_overlay.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:phim_ngan_ai/src/config.dart';
+import 'package:phim_ngan_ai/src/localization/l10n.dart';
+import 'package:phim_ngan_ai/src/pages/account_sheet.dart';
+import 'package:phim_ngan_ai/src/pages/consent_page.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/consent_service.dart';
+import 'package:phim_ngan_ai/src/service/store_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/avatar.dart';
+import 'package:phim_ngan_ai/src/theme.dart';
+import 'package:phim_ngan_ai/src/widgets/checkin.dart';
+
+// "Профиль" tab: account, wallet, VIP, check-in, consents and settings. In
+// reader mode (iOS) only the account, the VIP status, the consents and the
+// documents: no coins, check-in, store or purchase links.
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  // rebuilds the check-in card after an account switch
+  int _generation = 0;
+
+  // newsletter consent of the account (get_my_consents); null while loading
+  // or offline
+  bool? _marketing;
+  bool _savingMarketing = false;
+  // the account the newsletter switch was loaded for
+  String? _consentsUserId;
+
+  Future<void> _refresh() async {
+    await account.refreshWallet();
+    setState(() => _generation++);
+    await _loadMarketing();
+  }
+
+  Future<void> _loadMarketing() async {
+    final userId = account.userId;
+    _consentsUserId = userId;
+    if (userId == null) {
+      return;
+    }
+    try {
+      final granted = await consent.marketingGranted();
+      if (mounted && account.userId == userId) {
+        setState(() => _marketing = granted);
+      }
+    } catch (e) {
+      // offline: the switch stays disabled until the next refresh
+    }
+  }
+
+  // Recorded at once: withdrawing the newsletter consent takes effect
+  // immediately.
+  Future<void> _setMarketing(bool granted) async {
+    final l10n = context.l10n;
+    final previous = _marketing;
+    setState(() {
+      _marketing = granted;
+      _savingMarketing = true;
+    });
+    try {
+      if (!await consent.setMarketing(granted)) {
+        Fluttertoast.showToast(msg: l10n.marketingSavedLater);
+      }
+    } catch (e) {
+      Fluttertoast.showToast(msg: l10n.somethingWentWrong);
+      if (mounted) {
+        setState(() => _marketing = previous);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _savingMarketing = false);
+      }
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action, String done) async {
+    final failed = context.l10n.somethingWentWrong;
+    context.loaderOverlay.show();
+    try {
+      await action();
+      Fluttertoast.showToast(msg: done);
+      setState(() => _generation++);
+    } catch (e) {
+      Fluttertoast.showToast(msg: failed);
+    } finally {
+      if (mounted) {
+        context.loaderOverlay.hide();
+      }
+    }
+  }
+
+  Future<bool> _confirm(String title, String content, String action) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(content),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.l10n.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action, style: const TextStyle(color: kAccent))),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _signIn() async {
+    await showAccountSheet(context, AccountSheetMode.login);
+    setState(() => _generation++);
+  }
+
+  Future<void> _signOut() async {
+    final l10n = context.l10n;
+    if (await _confirm(l10n.signOutTitle, l10n.signOutBody(account.email ?? ''),
+        l10n.menuSignOut)) {
+      await _run(account.signOut, l10n.signedOut);
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final l10n = context.l10n;
+    final data =
+        readerMode ? l10n.deleteAccountDataReader : l10n.deleteAccountData;
+    final warning = account.isAnonymous
+        ? l10n.deleteAccountGuestWarning(data)
+        : [
+            l10n.deleteAccountWarning(account.email ?? '', data),
+            if (store.usesStoreBilling && !readerMode)
+              l10n.deleteAccountStoreNote,
+          ].join(' ');
+    if (await _confirm(
+        l10n.deleteAccountTitle, warning, l10n.deleteForever)) {
+      await _run(account.deleteAccount, l10n.accountDeleted);
+    }
+  }
+
+  // The service cannot work without the consent to personal data
+  // processing: withdrawing it deletes the account and goes back to the
+  // consent screen.
+  Future<void> _withdrawConsent() async {
+    final l10n = context.l10n;
+    final data =
+        readerMode ? l10n.deleteAccountDataReader : l10n.deleteAccountData;
+    if (!await _confirm(l10n.withdrawConsentTitle,
+        l10n.withdrawConsentBody(data), l10n.withdrawConsentAction)) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    // the profile is gone once the consent screen is back
+    final overlay = context.loaderOverlay..show();
+    try {
+      await consent.withdraw();
+      Fluttertoast.showToast(msg: l10n.consentWithdrawn);
+    } catch (e) {
+      Fluttertoast.showToast(msg: l10n.somethingWentWrong);
+    } finally {
+      overlay.hide();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMarketing();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.of(context).padding;
+    return ListenableBuilder(
+      listenable: account,
+      builder: (context, child) {
+        if (account.userId != _consentsUserId) {
+          // another account: its own newsletter choice
+          _consentsUserId = account.userId;
+          _marketing = null;
+          Future.microtask(_loadMarketing);
+        }
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(16, padding.top + 16, 16, 24),
+            children: [
+              _header(),
+              const SizedBox(height: 16),
+              if (readerMode) _vipCard() else _walletRow(),
+              if (!readerMode) ...[
+                const SizedBox(height: 16),
+                CheckinCard(key: ValueKey(_generation)),
+              ],
+              const SizedBox(height: 16),
+              _menu(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _header() {
+    final l10n = context.l10n;
+    final name = account.isAnonymous
+        ? l10n.profileGuest
+        : (account.email ?? account.displayName ?? '');
+    return Row(children: [
+      CircleAvatar(
+        radius: 28,
+        backgroundImage: AssetImage(getAvatarUrl(account.userId ?? '')),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Flexible(
+              child: Text(name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            if (account.isVip) ...[
+              const SizedBox(width: 6),
+              const Icon(Icons.workspace_premium, color: kVipGold, size: 20),
+            ],
+          ]),
+          const SizedBox(height: 2),
+          Text(
+            account.isAnonymous
+                ? (readerMode
+                    ? l10n.profileNotSaved
+                    : l10n.profileNotSavedCoins)
+                : l10n.profileId((account.userId ?? '').substring(0, 8)),
+            style: const TextStyle(color: kMuted, fontSize: 12),
+          ),
+        ]),
+      ),
+      if (account.isAnonymous)
+        FilledButton(
+          onPressed: () => showAccountSheet(context, AccountSheetMode.save),
+          child: Text(l10n.profileSave),
+        ),
+    ]);
+  }
+
+  // reader mode: VIP status only, nothing to tap
+  Widget _vipCard() {
+    final l10n = context.l10n;
+    return _WalletCard(
+      key: const Key('profile-vip'),
+      icon: Icons.workspace_premium,
+      color: kVipGold,
+      title: account.isVip ? l10n.vipActive : l10n.vipInactive,
+      subtitle: account.isVip
+          ? l10n.vipUntil(account.vipUntil!)
+          : l10n.vipFreeEpisodesHint,
+    );
+  }
+
+  Widget _walletRow() {
+    final l10n = context.l10n;
+    return Row(children: [
+      Expanded(
+        child: _WalletCard(
+          key: const Key('profile-coins'),
+          icon: Icons.monetization_on,
+          color: kGold,
+          title: l10n.coins(account.coins),
+          subtitle: l10n.walletTopUp,
+          onTap: () => Navigator.pushNamed(context, '/store'),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: _WalletCard(
+          icon: Icons.workspace_premium,
+          color: kVipGold,
+          title: account.isVip ? l10n.walletVip : l10n.walletNoVip,
+          subtitle: account.isVip
+              ? l10n.vipUntil(account.vipUntil!)
+              : l10n.walletVipHint,
+          onTap: () => Navigator.pushNamed(context, '/store'),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _menu() {
+    final l10n = context.l10n;
+    Widget item(IconData icon, String title, VoidCallback onTap,
+            {Color? color}) =>
+        ListTile(
+          leading: Icon(icon, color: color ?? Colors.white70),
+          title: Text(title, style: TextStyle(color: color)),
+          trailing: const Icon(Icons.chevron_right, color: Colors.white24),
+          onTap: onTap,
+        );
+    void open(String url) =>
+        launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    return Material(
+      color: kSurface,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        if (!readerMode)
+          item(Icons.receipt_long, l10n.menuCoinHistory,
+              () => Navigator.pushNamed(context, '/transactions')),
+        if (!readerMode && store.usesStoreBilling)
+          item(Icons.restore, l10n.menuRestorePurchases,
+              () => _run(store.restore, l10n.purchasesRestored)),
+        if (account.isAnonymous)
+          item(Icons.login, l10n.signIn, _signIn)
+        else
+          item(Icons.logout, l10n.menuSignOut, _signOut),
+        // only for Apple's External Link Account Entitlement, empty in App
+        // Store builds until it is integrated (see iosAccountLinkUrl): one
+        // informational link, no prices or purchase wording around it
+        if (readerMode && iosAccountLinkUrl.isNotEmpty)
+          item(Icons.manage_accounts_outlined, l10n.menuAccountManage,
+              () => open(iosAccountLinkUrl)),
+        SwitchListTile(
+          key: const Key('marketing-switch'),
+          secondary: const Icon(Icons.campaign_outlined, color: Colors.white70),
+          title: Text(l10n.menuMarketing),
+          value: _marketing ?? false,
+          activeTrackColor: kAccent,
+          onChanged:
+              _marketing == null || _savingMarketing ? null : _setMarketing,
+        ),
+        item(Icons.description_outlined, l10n.termsOfUse,
+            () => openLegalPage(termsUrl)),
+        item(Icons.privacy_tip_outlined, l10n.privacyPolicy,
+            () => openLegalPage(privacyUrl)),
+        item(
+            Icons.mail_outline,
+            l10n.menuSupport,
+            () => supportEmail.isEmpty
+                ? openLegalPage(supportUrl)
+                : open('mailto:$supportEmail')),
+        item(Icons.gpp_maybe_outlined, l10n.menuWithdrawConsent,
+            _withdrawConsent),
+        item(Icons.delete_forever, l10n.menuDeleteAccount, _deleteAccount,
+            color: kAccent),
+      ]),
+    );
+  }
+}
+
+class _WalletCard extends StatelessWidget {
+  const _WalletCard(
+      {super.key,
+      required this.icon,
+      required this.color,
+      required this.title,
+      required this.subtitle,
+      this.onTap});
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: kSurface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withOpacity(0.35)),
+        ),
+        child: Row(children: [
+          Icon(icon, color: color, size: 30),
+          const SizedBox(width: 10),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(subtitle,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: color, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}

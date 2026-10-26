@@ -1,0 +1,27 @@
+{
+  "SITE_URL": "https://example.ru",
+  "SUPABASE_URL": "https://api.example.ru",
+  "SUPABASE_ANON_KEY": "<publishable / anon key của Supabase tự host>",
+  "VIDEO_ORIGINS": ["https://video.example.ru"],
+  "UPLOAD_ORIGINS": ["https://storage.yandexcloud.net"],
+
+  "APP_NAME": "DramaRU",
+  "APP_STORE_URL": "",
+  "RUSTORE_URL": "",
+  "AGE_MARK": "16+",
+
+  "SUPPORT_EMAIL": "support@example.ru",
+  "SUPPORT_PHONE": "",
+  "SUPPORT_HOURS": "ежедневно с 10:00 до 19:00 по московскому времени",
+
+  "SELLER_NAME": "Индивидуальный предприниматель Фамилия Имя Отчество",
+  "SELLER_INN": "",
+  "SELLER_OGRNIP": "",
+  "SELLER_REG_AUTHORITY": "",
+  "SELLER_ADDRESS": "",
+  "VAT_NOTE": "НДС не облагается",
+
+  "SELL_COINS": false,
+  "RESEND_SECONDS": 60,
+  "OTP_LENGTH": 6
+}

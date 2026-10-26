@@ -1,0 +1,118 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
+
+class CheckinStatus {
+  CheckinStatus.fromJson(Map<String, dynamic> json)
+      : claimedToday = json['claimed_today'] as bool? ?? false,
+        streak = json['streak'] as int? ?? 0,
+        rewards = (json['rewards'] as List? ?? const []).cast<int>(),
+        nextIndex = json['next_index'] as int? ?? 0,
+        nextReward = json['next_reward'] as int? ?? 0;
+
+  final bool claimedToday;
+  final int streak;
+  final List<int> rewards;
+  final int nextIndex;
+  final int nextReward;
+}
+
+class ContinueItem {
+  ContinueItem.fromJson(Map<String, dynamic> json)
+      : dramaMeta = DramaMeta.fromJson(json['drama_meta']),
+        episodeNumber = json['episode_number'] as int? ?? 1,
+        positionSeconds = json['position_seconds'] as int? ?? 0;
+
+  final DramaMeta dramaMeta;
+  final int episodeNumber;
+  final int positionSeconds;
+}
+
+class CoinTransaction {
+  CoinTransaction.fromJson(Map<String, dynamic> json)
+      : amount = json['amount'] as int,
+        reason = json['reason'] as String,
+        createdAt = DateTime.parse(json['created_at'] as String).toLocal();
+
+  // signup_bonus, checkin, purchase, unlock (labels: TransactionsPage)
+  final int amount;
+  final String reason;
+  final DateTime createdAt;
+}
+
+// Viewer library: check-in, favorites ("Мой список"), watch progress, search.
+class _Library {
+  // bumped whenever favorites or progress change, so lists can reload
+  final ValueNotifier<int> changes = ValueNotifier(0);
+
+  List<DramaMeta> _dramas(dynamic res) => res is List
+      ? res.map((e) => DramaMeta.fromJson(e as Map<String, dynamic>)).toList()
+      : [];
+
+  Future<CheckinStatus> checkinStatus() async =>
+      CheckinStatus.fromJson(await Request.rpc('get_checkin_status'));
+
+  // returns the coins received
+  Future<int> claimCheckin() async {
+    final res = await Request.rpc('claim_daily_checkin');
+    account.setCoins(res['coins'] as int);
+    return res['reward'] as int;
+  }
+
+  Future<bool> isFavorite(String dramaId) async =>
+      await Request.rpc('is_favorite', {'p_drama_id': dramaId}) == true;
+
+  Future<bool> toggleFavorite(String dramaId) async {
+    final res = await Request.rpc('toggle_favorite', {'p_drama_id': dramaId});
+    changes.value++;
+    return res['is_favorite'] == true;
+  }
+
+  Future<List<DramaMeta>> myList() async => _dramas(await Request.rpc('get_my_list'));
+
+  Future<List<ContinueItem>> continueWatching() async {
+    final res = await Request.rpc('get_continue_watching');
+    return res is List
+        ? res.map((e) => ContinueItem.fromJson(e as Map<String, dynamic>)).toList()
+        : [];
+  }
+
+  Future<ContinueItem?> progress(DramaMeta dramaMeta) async {
+    final res =
+        await Request.rpc('get_drama_progress', {'p_drama_id': dramaMeta.dramaId});
+    if (res is! Map<String, dynamic>) {
+      return null;
+    }
+    return ContinueItem.fromJson({'drama_meta': dramaMeta.toJson(), ...res});
+  }
+
+  Future<void> saveProgress(String dramaId, int episode, int seconds) async {
+    await Request.rpc('save_progress', {
+      'p_drama_id': dramaId,
+      'p_episode_number': episode,
+      'p_position_seconds': seconds,
+    });
+    changes.value++;
+  }
+
+  // 18+ dramas only when the viewer turned them on (ageGate.showAdult)
+  Future<List<DramaMeta>> search(String query) async =>
+      _dramas(await Request.rpc('search_dramas', {
+        'p_query': query,
+        'p_include_adult': await ageGate.includeAdult(),
+      }));
+
+  Future<List<CoinTransaction>> transactions() async {
+    final rows = await Supabase.instance.client
+        .from('coin_transactions')
+        .select('amount, reason, created_at')
+        .order('created_at', ascending: false)
+        .limit(100);
+    return rows.map(CoinTransaction.fromJson).toList();
+  }
+}
+
+final library = _Library();

@@ -1,0 +1,1010 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Russian (`ru`).
+class AppLocalizationsRu extends AppLocalizations {
+  AppLocalizationsRu([String locale = 'ru']) : super(locale);
+
+  @override
+  String get appTitle => 'DramaRU';
+
+  @override
+  String get cancel => 'Отмена';
+
+  @override
+  String get close => 'Закрыть';
+
+  @override
+  String get delete => 'Удалить';
+
+  @override
+  String get retry => 'Повторить';
+
+  @override
+  String get loading => 'Загрузка…';
+
+  @override
+  String get loadFailed => 'Не удалось загрузить';
+
+  @override
+  String get loadFailedTryLater => 'Не удалось загрузить. Попробуйте позже.';
+
+  @override
+  String get somethingWentWrong => 'Что-то пошло не так. Попробуйте позже.';
+
+  @override
+  String get signIn => 'Войти';
+
+  @override
+  String get termsOfUse => 'Пользовательское соглашение';
+
+  @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+
+  @override
+  String get offer => 'Оферта';
+
+  @override
+  String shortDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String coins(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString монеты',
+      many: '$countString монет',
+      few: '$countString монеты',
+      one: '$countString монета',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String coinsWord(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'монеты',
+      many: 'монет',
+      few: 'монеты',
+      one: 'монета',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String episodeNumber(int number) {
+    return 'Серия $number';
+  }
+
+  @override
+  String episodeProgress(int number, String total) {
+    return 'Серия $number/$total';
+  }
+
+  @override
+  String episodeWithText(int number, String text) {
+    return 'Серия $number · $text';
+  }
+
+  @override
+  String episodesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count серии',
+      many: '$count серий',
+      few: '$count серии',
+      one: '$count серия',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tabHome => 'Главная';
+
+  @override
+  String get tabFeed => 'Рекомендации';
+
+  @override
+  String get tabMyList => 'Мой список';
+
+  @override
+  String get tabProfile => 'Профиль';
+
+  @override
+  String get searchTooltip => 'Поиск';
+
+  @override
+  String get homeTabPopular => 'Популярное';
+
+  @override
+  String get homeTabNew => 'Новинки';
+
+  @override
+  String get homeTabTop => 'Топ';
+
+  @override
+  String get homeTabEmpty => 'Здесь пока ничего нет';
+
+  @override
+  String get homeContinue => 'Продолжить';
+
+  @override
+  String get homeContinueHide => 'Скрыть';
+
+  @override
+  String get homeFilter => 'Жанры';
+
+  @override
+  String get homeGenresTitle => 'Жанры';
+
+  @override
+  String get homeGenresAll => 'Все сериалы';
+
+  @override
+  String get showAdultTitle => 'Показывать сериалы 18+';
+
+  @override
+  String get showAdultSubtitle => 'Только для зрителей старше 18 лет';
+
+  @override
+  String get homeLoadFailed => 'Не удалось загрузить подборки';
+
+  @override
+  String badgeTop(int rank) {
+    return 'ТОП-$rank';
+  }
+
+  @override
+  String get badgeNew => 'Новинка';
+
+  @override
+  String get watchNow => 'Смотреть';
+
+  @override
+  String get shortDramaTag => 'Сериал';
+
+  @override
+  String get searchHint => 'Название сериала или жанр…';
+
+  @override
+  String get searchPrompt => 'Введите название сериала или жанр';
+
+  @override
+  String get searchNoResults => 'Ничего не найдено';
+
+  @override
+  String get myListTitle => 'Мой список';
+
+  @override
+  String get myListReload => 'Обновить список';
+
+  @override
+  String get myListWatching => 'Продолжить просмотр';
+
+  @override
+  String get myListWatchingEmpty =>
+      'Здесь появятся сериалы, которые вы начали смотреть';
+
+  @override
+  String get myListSaved => 'Сохранённые';
+
+  @override
+  String get myListSavedEmpty =>
+      'Нажмите ♡ «В список» во время просмотра, чтобы сохранить сериал здесь';
+
+  @override
+  String get favoriteAdd => 'В список';
+
+  @override
+  String get favoriteAdded => 'В списке';
+
+  @override
+  String get favoriteAddedToast => 'Добавлено в «Мой список»';
+
+  @override
+  String get favoriteRemovedToast => 'Удалено из «Моего списка»';
+
+  @override
+  String get networkLost => 'Нет подключения к интернету';
+
+  @override
+  String get networkRestored => 'Подключение восстановлено';
+
+  @override
+  String get episodeList => 'Список серий';
+
+  @override
+  String episodeListWithTotal(int count) {
+    return 'Список серий · всего $count';
+  }
+
+  @override
+  String wholeSeries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count серии',
+      many: '$count серий',
+      few: '$count серии',
+      one: '$count серия',
+    );
+    return 'Весь сериал · $_temp0';
+  }
+
+  @override
+  String seriesTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Всего $count серии',
+      many: 'Всего $count серий',
+      few: 'Всего $count серии',
+      one: 'Всего $count серия',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fullScreen => 'Во весь экран';
+
+  @override
+  String get videoPlaybackFailed => 'Не удалось воспроизвести видео';
+
+  @override
+  String get playbackSpeed => 'Скорость воспроизведения';
+
+  @override
+  String playbackSpeedValue(double speed) {
+    final intl.NumberFormat speedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String speedString = speedNumberFormat.format(speed);
+
+    return '$speedString×';
+  }
+
+  @override
+  String get videoQuality => 'Качество';
+
+  @override
+  String get videoQualityAuto => 'Авто';
+
+  @override
+  String get unlockAllSeries => 'Открыть все';
+
+  @override
+  String get unlockQuoteFailed => 'Не удалось загрузить стоимость серий';
+
+  @override
+  String unlockSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Открыто $count серии',
+      many: 'Открыто $count серий',
+      few: 'Открыты $count серии',
+      one: 'Открыта $count серия',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unlockNotEnoughCoins => 'Недостаточно монет — пополните баланс';
+
+  @override
+  String get unlockFailed => 'Не удалось открыть серию';
+
+  @override
+  String unlockEpisodeTitle(int number) {
+    return 'Открыть серию $number';
+  }
+
+  @override
+  String unlockBalance(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString монеты',
+      many: '$countString монет',
+      few: '$countString монеты',
+      one: '$countString монета',
+    );
+    return 'Баланс: $_temp0';
+  }
+
+  @override
+  String unlockThisEpisode(int price) {
+    String _temp0 = intl.Intl.pluralLogic(
+      price,
+      locale: localeName,
+      other: '$price монеты',
+      many: '$price монет',
+      few: '$price монеты',
+      one: '$price монета',
+    );
+    return 'Открыть серию · $_temp0';
+  }
+
+  @override
+  String get unlockTopUp => 'Пополнить и открыть';
+
+  @override
+  String get unlockSeveralCheaper => 'Несколько серий — дешевле';
+
+  @override
+  String get unlockVipHint => 'ВИП‑доступ: все серии без монет';
+
+  @override
+  String get unlockSeveralTitle => 'Открыть несколько серий';
+
+  @override
+  String get unlockForever => 'Доступ навсегда';
+
+  @override
+  String get unlockNoRefund => 'Без возврата монет';
+
+  @override
+  String unlockNextEpisodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Следующие $count серии',
+      many: 'Следующие $count серий',
+      few: 'Следующие $count серии',
+      one: 'Следующая $count серия',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unlockWholeSeries => 'Весь сериал';
+
+  @override
+  String unlockPay(int price, int balance) {
+    final intl.NumberFormat priceNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String priceString = priceNumberFormat.format(price);
+    final intl.NumberFormat balanceNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String balanceString = balanceNumberFormat.format(balance);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      price,
+      locale: localeName,
+      other: '$priceString монеты',
+      many: '$priceString монет',
+      few: '$priceString монеты',
+      one: '$priceString монету',
+    );
+    return 'Открыть за $_temp0 (у вас $balanceString)';
+  }
+
+  @override
+  String unlockNeedTopUp(int price, int balance) {
+    final intl.NumberFormat priceNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String priceString = priceNumberFormat.format(price);
+    final intl.NumberFormat balanceNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String balanceString = balanceNumberFormat.format(balance);
+
+    return 'Пополнить: нужно $priceString, у вас $balanceString';
+  }
+
+  @override
+  String discountPercent(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String commentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count комментария',
+      many: '$count комментариев',
+      few: '$count комментария',
+      one: '$count комментарий',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get commentRulesTitle => 'Правила комментариев';
+
+  @override
+  String get commentRulesBody =>
+      'Ваш комментарий увидят все, кто смотрит эту серию. Будьте вежливы, не рассылайте спам и не публикуйте личные данные.';
+
+  @override
+  String get commentDeleteTitle => 'Удалить комментарий?';
+
+  @override
+  String get commentDeleteBody => 'Удалённый комментарий нельзя восстановить.';
+
+  @override
+  String get commentHint => 'Напишите комментарий…';
+
+  @override
+  String get commentSendFailed => 'Не удалось отправить комментарий';
+
+  @override
+  String get commentAuthorYou => 'Вы';
+
+  @override
+  String get vipOnlyEpisode => 'Эта серия доступна с ВИП‑доступом';
+
+  @override
+  String get vipOnlySignInHint =>
+      'Уже есть ВИП‑доступ? Войдите в свой аккаунт.';
+
+  @override
+  String get profileGuest => 'Гость';
+
+  @override
+  String get profileNotSaved => 'Аккаунт не сохранён';
+
+  @override
+  String get profileNotSavedCoins =>
+      'Аккаунт не сохранён: монеты и ВИП только на этом устройстве';
+
+  @override
+  String profileId(String id) {
+    return 'ID $id';
+  }
+
+  @override
+  String get profileSave => 'Сохранить';
+
+  @override
+  String get vipActive => 'ВИП‑доступ активен';
+
+  @override
+  String get vipInactive => 'ВИП‑доступ не активен';
+
+  @override
+  String vipUntil(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'до $dateString';
+  }
+
+  @override
+  String get vipFreeEpisodesHint => 'Бесплатные серии доступны без ВИП';
+
+  @override
+  String get walletTopUp => 'Пополнить';
+
+  @override
+  String get walletVip => 'ВИП';
+
+  @override
+  String get walletNoVip => 'Нет ВИП';
+
+  @override
+  String get walletVipHint => 'Все серии сразу';
+
+  @override
+  String get menuCoinHistory => 'История монет';
+
+  @override
+  String get menuRestorePurchases => 'Восстановить покупки';
+
+  @override
+  String get purchasesRestored => 'Покупки восстановлены';
+
+  @override
+  String get purchasesRestoreFailed => 'Не удалось восстановить покупки';
+
+  @override
+  String get menuSignOut => 'Выйти';
+
+  @override
+  String get menuAccountManage => 'Управление аккаунтом';
+
+  @override
+  String get menuSupport => 'Написать в поддержку';
+
+  @override
+  String get menuDeleteAccount => 'Удалить аккаунт';
+
+  @override
+  String get signOutTitle => 'Выйти из аккаунта?';
+
+  @override
+  String signOutBody(String email) {
+    return 'Вы сможете снова войти, указав почту $email.';
+  }
+
+  @override
+  String get signedOut => 'Вы вышли из аккаунта';
+
+  @override
+  String get deleteAccountTitle => 'Удалить аккаунт?';
+
+  @override
+  String get deleteAccountDataReader =>
+      'ВИП‑доступ, «Мой список» и история просмотра';
+
+  @override
+  String get deleteAccountData =>
+      'монеты, ВИП‑доступ, «Мой список» и история просмотра';
+
+  @override
+  String deleteAccountGuestWarning(String data) {
+    return 'Все данные гостевого аккаунта на этом устройстве ($data) будут удалены безвозвратно.';
+  }
+
+  @override
+  String deleteAccountWarning(String email, String data) {
+    return 'Аккаунт $email и все его данные ($data) будут удалены безвозвратно.';
+  }
+
+  @override
+  String get deleteAccountStoreNote =>
+      'Подписку ВИП в App Store / Google Play нужно отменить отдельно в настройках магазина.';
+
+  @override
+  String get deleteForever => 'Удалить навсегда';
+
+  @override
+  String get accountDeleted => 'Аккаунт удалён';
+
+  @override
+  String get checkinTitle => 'Ежедневный бонус';
+
+  @override
+  String checkinStreak(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня подряд',
+      many: '$days дней подряд',
+      few: '$days дня подряд',
+      one: '$days день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String checkinDay(int day) {
+    return 'День $day';
+  }
+
+  @override
+  String checkinClaim(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count монеты',
+      many: '$count монет',
+      few: '$count монеты',
+      one: '$count монету',
+    );
+    return 'Забрать +$_temp0';
+  }
+
+  @override
+  String get checkinDone => 'Бонус получен, возвращайтесь завтра';
+
+  @override
+  String checkinClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count монеты',
+      many: '$count монет',
+      few: '$count монеты',
+      one: '$count монета',
+    );
+    return 'Бонус получен: +$_temp0';
+  }
+
+  @override
+  String get checkinAlreadyClaimed => 'Сегодня бонус уже получен';
+
+  @override
+  String get transactionsTitle => 'История монет';
+
+  @override
+  String get transactionsLoadFailed => 'Не удалось загрузить историю';
+
+  @override
+  String get transactionsEmpty => 'Операций пока нет';
+
+  @override
+  String get transactionSignupBonus => 'Приветственный бонус';
+
+  @override
+  String get transactionCheckin => 'Ежедневный бонус';
+
+  @override
+  String get transactionPurchase => 'Покупка монет';
+
+  @override
+  String get transactionUnlock => 'Открытие серий';
+
+  @override
+  String transactionAmount(String sign, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString монеты',
+      many: '$countString монет',
+      few: '$countString монеты',
+      one: '$countString монета',
+    );
+    return '$sign$_temp0';
+  }
+
+  @override
+  String transactionTime(DateTime date) {
+    final intl.DateFormat dateDateFormat =
+        intl.DateFormat('dd.MM.yyyy, HH:mm', localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String get storeTitle => 'Монеты и ВИП';
+
+  @override
+  String get storeBalance => 'Баланс';
+
+  @override
+  String storeVipUntil(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'ВИП до $dateString';
+  }
+
+  @override
+  String get storeNoVip => 'Нет ВИП';
+
+  @override
+  String get storeDevNotice =>
+      'Тестовый режим: покупка начисляется сразу, деньги не списываются.';
+
+  @override
+  String get storeUnavailable =>
+      'Не удалось подключиться к App Store / Google Play. Попробуйте позже.';
+
+  @override
+  String get storeVipSection => 'ВИП‑доступ';
+
+  @override
+  String get storeVipSectionHint => 'Все серии без открытия за монеты';
+
+  @override
+  String get storeCoinsSection => 'Монеты';
+
+  @override
+  String get storeCoinsSectionHint => 'Открывайте серии по одной';
+
+  @override
+  String storeBonusCoins(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString монеты',
+      many: '$countString монет',
+      few: '$countString монеты',
+      one: '$countString монета',
+    );
+    return '+$_temp0 в подарок';
+  }
+
+  @override
+  String get storeSaveAccountReason =>
+      'Чтобы оплатить, сохраните аккаунт: на эту почту придёт электронный чек, а покупки сохранятся при смене телефона.';
+
+  @override
+  String get storeProductUnavailable => 'Этот пакет сейчас недоступен';
+
+  @override
+  String purchaseVipActivated(String plan) {
+    return 'ВИП‑доступ активирован: $plan';
+  }
+
+  @override
+  String purchaseCoinsCredited(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Начислено $countString монеты',
+      many: 'Начислено $countString монет',
+      few: 'Начислено $countString монеты',
+      one: 'Начислена $countString монета',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get purchasePending =>
+      'Ожидаем подтверждение оплаты. Монеты или ВИП‑доступ начислятся автоматически, как только платёж подтвердится.';
+
+  @override
+  String get purchaseFailed => 'Оплата не прошла. Попробуйте ещё раз.';
+
+  @override
+  String get purchaseTooManyOrders =>
+      'Слишком много попыток оплаты. Попробуйте через несколько минут.';
+
+  @override
+  String get purchaseUnavailable =>
+      'Платёжный сервис временно недоступен. Попробуйте позже.';
+
+  @override
+  String get storeIapLegal =>
+      'Подписка ВИП продлевается автоматически в конце каждого периода, если не отключить автопродление не позднее чем за 24 часа до его окончания. Оплата списывается с аккаунта App Store / Google Play. Управлять подпиской и отменить её можно в настройках аккаунта магазина. Купленные монеты не возвращаются.';
+
+  @override
+  String get storeRubLegal =>
+      'Оплата картой, через СБП или T-Pay на защищённой странице Т-Банка. Электронный чек придёт на почту аккаунта. ВИП‑доступ действует указанное число дней и не продлевается автоматически. Выбирая пакет, вы принимаете условия оферты.';
+
+  @override
+  String get paymentWaitingTitle => 'Ожидаем оплату';
+
+  @override
+  String get paymentWaitingBody =>
+      'Завершите оплату на странице Т-Банка. Монеты или ВИП‑доступ начислятся сразу после подтверждения банка.';
+
+  @override
+  String get paymentCheck => 'Проверить оплату';
+
+  @override
+  String get accountSheetTitleSave => 'Сохранить аккаунт';
+
+  @override
+  String get accountSheetTitleLogin => 'Вход';
+
+  @override
+  String get accountSheetTitlePassword => 'Вход с паролем';
+
+  @override
+  String get accountSheetSubtitleSave =>
+      'Привяжите электронную почту, чтобы монеты, ВИП‑доступ и «Мой список» сохранились при смене телефона.';
+
+  @override
+  String get accountSheetSubtitleSaveReader =>
+      'Привяжите электронную почту, чтобы ВИП‑доступ и «Мой список» были доступны на любом устройстве.';
+
+  @override
+  String get accountSheetSubtitleLogin =>
+      'Введите электронную почту аккаунта — мы отправим на неё код из 6 цифр.';
+
+  @override
+  String get accountSheetSubtitlePassword =>
+      'Введите электронную почту и пароль аккаунта.';
+
+  @override
+  String get accountEmailLabel => 'Электронная почта';
+
+  @override
+  String get accountPasswordLabel => 'Пароль';
+
+  @override
+  String get accountCodeLabel => 'Код из письма';
+
+  @override
+  String accountCodeSentTo(String email) {
+    return 'Отправили на $email';
+  }
+
+  @override
+  String get accountSendCode => 'Отправить код';
+
+  @override
+  String get accountConfirm => 'Подтвердить';
+
+  @override
+  String accountResendIn(int seconds) {
+    return 'Отправить ещё раз через $seconds с';
+  }
+
+  @override
+  String get accountResend => 'Отправить код ещё раз';
+
+  @override
+  String get accountChangeEmail => 'Изменить почту';
+
+  @override
+  String get accountUseCode => 'Войти по коду из письма';
+
+  @override
+  String get accountUsePassword => 'Войти с паролем';
+
+  @override
+  String get accountSaved => 'Аккаунт сохранён';
+
+  @override
+  String get accountSignedIn => 'Вы вошли в аккаунт';
+
+  @override
+  String get accountEmailTaken =>
+      'Эта почта уже привязана к другому аккаунту. Нажмите «Отправить код», чтобы войти в него. Монеты и покупки гостевого аккаунта на этом устройстве не перенесутся.';
+
+  @override
+  String get accountEmailTakenReader =>
+      'Эта почта уже привязана к другому аккаунту. Нажмите «Отправить код», чтобы войти в него. Данные гостевого аккаунта на этом устройстве не перенесутся.';
+
+  @override
+  String get accountEnterCode => 'Введите 6 цифр из письма';
+
+  @override
+  String get accountEnterPassword => 'Введите пароль';
+
+  @override
+  String get ageConfirm16 =>
+      'Продолжая, вы подтверждаете, что вам исполнилось 16 лет';
+
+  @override
+  String get authErrorNetwork =>
+      'Нет связи с сервером. Проверьте интернет и попробуйте снова.';
+
+  @override
+  String get authErrorNoAccount => 'Аккаунт с этой почтой не найден';
+
+  @override
+  String get authErrorBadCode => 'Неверный или устаревший код';
+
+  @override
+  String get authErrorBadCredentials => 'Неверная почта или пароль';
+
+  @override
+  String get authErrorEmailNotConfirmed =>
+      'Почта ещё не подтверждена. Войдите по коду из письма.';
+
+  @override
+  String get authErrorBadEmail => 'Проверьте адрес электронной почты';
+
+  @override
+  String get authErrorRateLimit =>
+      'Слишком много запросов. Подождите минуту и попробуйте снова.';
+
+  @override
+  String get authErrorSendFailed =>
+      'Не удалось отправить код. Попробуйте позже.';
+
+  @override
+  String get authErrorSignInFailed => 'Не удалось войти. Попробуйте позже.';
+
+  @override
+  String get consentWelcome => 'Добро пожаловать!';
+
+  @override
+  String get consentIntro =>
+      'Чтобы начать просмотр, мы создадим для вас гостевой аккаунт: в нём хранятся «Мой список» и история просмотра. Для этого нужно ваше согласие на обработку персональных данных.';
+
+  @override
+  String get consentPd => 'Я даю согласие на обработку персональных данных';
+
+  @override
+  String get consentPdLink => 'обработку персональных данных';
+
+  @override
+  String get consentMarketing =>
+      'Я согласен(на) получать новости и специальные предложения';
+
+  @override
+  String get consentRequiredHint =>
+      'Чтобы продолжить, отметьте согласие на обработку персональных данных';
+
+  @override
+  String get consentContinue => 'Принять и продолжить';
+
+  @override
+  String get consentUpdatedIntro =>
+      'Мы обновили текст согласия на обработку персональных данных. Чтобы продолжить просмотр, ознакомьтесь с ним и подтвердите согласие ещё раз. Ваш аккаунт, «Мой список» и история просмотра сохранятся.';
+
+  @override
+  String get menuMarketing => 'Получать новости и специальные предложения';
+
+  @override
+  String get marketingSavedLater =>
+      'Нет связи с сервером: изменение сохранится при следующем запуске';
+
+  @override
+  String get menuWithdrawConsent => 'Отозвать согласие на обработку данных';
+
+  @override
+  String get withdrawConsentTitle => 'Отозвать согласие?';
+
+  @override
+  String withdrawConsentBody(String data) {
+    return 'Без согласия на обработку персональных данных сервис не может работать. Аккаунт и все его данные ($data) будут удалены безвозвратно, а приложение вернётся к экрану согласия.';
+  }
+
+  @override
+  String get withdrawConsentAction => 'Отозвать и удалить';
+
+  @override
+  String get consentWithdrawn => 'Согласие отозвано, аккаунт удалён';
+
+  @override
+  String seasonNumber(int number) {
+    return 'Сезон $number';
+  }
+
+  @override
+  String seasonFinished(int number) {
+    return 'Сезон $number просмотрен';
+  }
+
+  @override
+  String get nextSeason => 'Следующий сезон';
+
+  @override
+  String episodeOfTotal(int number, int total) {
+    return 'Серия $number из $total';
+  }
+
+  @override
+  String get relatedDramas => 'Похожие сериалы';
+
+  @override
+  String get dramaDetails => 'Подробнее';
+
+  @override
+  String ageRatingMark(int age) {
+    return '$age+';
+  }
+
+  @override
+  String get adultGateTitle => 'Сериал для взрослых';
+
+  @override
+  String get adultGateBody =>
+      'Этот сериал предназначен только для зрителей старше 18 лет. Подтвердите, что вам исполнилось 18 лет.';
+
+  @override
+  String get adultGateConfirm => 'Мне исполнилось 18 лет';
+
+  @override
+  String get adultGateBack => 'Назад';
+
+  @override
+  String get settingsTitle => 'Настройки';
+
+  @override
+  String get themeSystem => 'Как в системе';
+
+  @override
+  String get themeLight => 'Светлая тема';
+
+  @override
+  String get themeDark => 'Тёмная тема';
+}

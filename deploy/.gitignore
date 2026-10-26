@@ -1,0 +1,8 @@
+# Bí mật của server: không bao giờ commit
+.env
+.env.bak-*
+.env.tmp.*
+functions.env
+# phòng khi DATA_DIR đặt trong thư mục này
+backups/
+volumes/db/data/

@@ -1,0 +1,40 @@
+<section class="page">
+  <div class="wrap narrow auth">
+    <div id="step-email">
+      <h1>Вход по электронной почте</h1>
+      <p class="lead">Пришлём код на почту. Входите с той же почтой, что и в приложении: так ВИП-доступ будет работать везде.</p>
+      <form id="email-form" novalidate>
+        <label class="label" for="email">Электронная почта</label>
+        <input id="email" class="field" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@example.ru" maxlength="254" required>
+
+        <label class="check">
+          <input type="checkbox" id="consent" required>
+          <span>Я даю согласие на обработку персональных данных (<a href="/consent/" target="_blank" rel="noopener">текст согласия</a>)</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="marketing">
+          <span>Я согласен(на) получать новости и специальные предложения <span class="muted">(необязательно)</span></span>
+        </label>
+
+        <div class="alert error" id="email-error" role="alert" hidden></div>
+        <p class="fineprint">Нажимая «Получить код», вы подтверждаете, что вам исполнилось {{AGE_MIN}} лет.</p>
+        <button class="btn btn-primary btn-block" type="submit" id="send-btn">Получить код</button>
+        <p class="fineprint">Как мы обрабатываем данные, описано в <a href="/privacy/" target="_blank" rel="noopener">Политике обработки персональных данных</a>.</p>
+        <p class="dev-hint" id="dev-hint" hidden>Локальный режим: письма не уходят наружу, код смотрите в Mailpit (http://127.0.0.1:54324).</p>
+      </form>
+    </div>
+
+    <div id="step-code" hidden>
+      <h1>Введите код из письма</h1>
+      <p class="lead">Отправили код на <strong id="email-display"></strong>. <button type="button" class="link" id="change-email">Изменить адрес</button></p>
+      <form id="code-form" novalidate>
+        <label class="label" for="code">Код из письма</label>
+        <input id="code" class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" required>
+        <div class="alert error" id="code-error" role="alert" hidden></div>
+        <button class="btn btn-primary btn-block" type="submit" id="verify-btn">Войти</button>
+        <p class="resend"><span id="resend-timer"></span><button type="button" class="link" id="resend-btn" hidden>Отправить код ещё раз</button></p>
+        <p class="fineprint">Письма нет? Проверьте папку «Спам» и правильность адреса.</p>
+      </form>
+    </div>
+  </div>
+</section>

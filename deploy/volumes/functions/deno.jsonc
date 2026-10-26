@@ -1,0 +1,9 @@
+// Import map chung cho các hàm không có deno.json riêng.
+// Sao chép từ Supabase self-hosted (Apache-2.0, (c) Supabase):
+// https://github.com/supabase/supabase/blob/831d6302c7361c0a5115a91e953bdf084eb85330/docker/volumes/functions/deno.jsonc
+{
+  "imports": {
+    "@supabase/functions-js": "jsr:@supabase/functions-js@^2",
+    "@supabase/server": "npm:@supabase/server@^1"
+  }
+}

@@ -1,0 +1,98 @@
+# Caddy: cửa duy nhất mở ra internet (cổng 80/443), tự lấy và gia hạn chứng chỉ HTTPS
+# (Let's Encrypt, dự phòng ZeroSSL). Biến {$...} lấy từ deploy/.env qua docker-compose.yml.
+#
+#   https://{$API_HOST}     -> kong:8000   (app gọi Auth / REST / Edge Functions ở đây)
+#   https://{$STUDIO_HOST}  -> studio:3000 (trang quản trị: mật khẩu + tuỳ chọn giới hạn IP)
+#   {$SITE_URL}             -> /srv/web    (trang web bán VIP: file tĩnh từ web/dist, cuối file)
+#
+# Dựa trên volumes/proxy/caddy/Caddyfile của Supabase self-hosted (Apache-2.0, (c) Supabase):
+#   https://github.com/supabase/supabase/blob/831d6302c7361c0a5115a91e953bdf084eb85330/docker/volumes/proxy/caddy/Caddyfile
+# nhưng tách API và Studio ra hai tên miền con.
+
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+	}
+	log
+}
+
+{$API_HOST} {
+	import common
+
+	# Mặc định Caddy bỏ X-Forwarded-For do client gửi lên và tự đặt IP thật của khách
+	# ("the proxy will ignore their values from incoming requests, to prevent spoofing",
+	# https://caddyserver.com/docs/caddyfile/directives/reverse_proxy). Auth giới hạn tần suất
+	# theo giá trị này (GOTRUE_RATE_LIMIT_HEADER), nên KHÔNG thêm trusted_proxies ở đây
+	# trừ khi đặt Caddy sau một proxy/CDN khác.
+	reverse_proxy kong:8000 {
+		# Auth chỉ đọc header này khi GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED=true (đang tắt);
+		# vẫn xoá để client không bao giờ tự khai IP.
+		header_up -Sb-Forwarded-For
+	}
+}
+
+{$STUDIO_HOST} {
+	import common
+
+	# STUDIO_ALLOW_IPS trong .env, ví dụ "203.0.113.7/32 198.51.100.0/24".
+	# Mặc định "0.0.0.0/0 ::/0" = mọi IP (chỉ còn mật khẩu).
+	@blocked not remote_ip {$STUDIO_ALLOW_IPS}
+
+	# Thứ tự trong route giữ nguyên như viết: chặn IP trước, hỏi mật khẩu sau.
+	route {
+		respond @blocked "Forbidden" 403
+
+		basic_auth {
+			{$DASHBOARD_USERNAME} {$DASHBOARD_PASSWORD_HASH}
+		}
+
+		reverse_proxy studio:3000
+	}
+}
+
+# Trang web bán VIP (tiếng Nga): file tĩnh build trên máy bạn từ web/ (xem web/README.md),
+# chép vào /opt/phim-ngan-ai/web/dist trên VM và gắn vào container ở /srv/web (chỉ đọc).
+# Không có code chạy phía máy chủ: trang chỉ gọi API ở https://{$API_HOST}.
+{$SITE_URL} {
+	import common
+
+	root * /srv/web
+
+	header {
+		# không cho trang nào nhúng trang web vào khung (chống clickjacking)
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), usb=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Chính sách đầy đủ (script, API, CDN video) nằm trong thẻ meta của từng trang, do web/build.mjs
+		# sinh từ web/config.prod.json. Ở đây chỉ thêm phần thẻ meta không đặt được.
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+
+	# trang HTML luôn hỏi lại máy chủ (cập nhật có hiệu lực ngay); CSS/JS có ?v=<phiên bản build>
+	@pages not path /assets/*
+	header @pages Cache-Control "no-cache"
+	header /assets/* Cache-Control "public, max-age=86400"
+
+	file_server
+
+	# trang lỗi riêng cho /doc/ (bản dành cho app iOS: không có link tới trang mua)
+	handle_errors {
+		@doc path /doc /doc/*
+		handle @doc {
+			rewrite * /doc/404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
+	}
+}

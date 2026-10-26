@@ -1,0 +1,6 @@
+node_modules/
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env*
+# biến env(...) của config.toml khi chạy thử (nếu có), không commit
+supabase/.env*

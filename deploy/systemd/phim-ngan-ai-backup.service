@@ -1,0 +1,23 @@
+# Sao lưu Postgres của Phim Ngắn AI lên Yandex Object Storage (chạy bởi phim-ngan-ai-backup.timer).
+#
+# Cài (đường dẫn mã nguồn mặc định /opt/phim-ngan-ai; khác thì sửa dòng ExecStart):
+#   sudo cp /opt/phim-ngan-ai/deploy/systemd/phim-ngan-ai-backup.* /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now phim-ngan-ai-backup.timer
+# Chạy thử ngay:      sudo systemctl start phim-ngan-ai-backup.service
+# Xem kết quả / log:  systemctl status phim-ngan-ai-backup.service ; journalctl -u phim-ngan-ai-backup.service
+
+[Unit]
+Description=Phim Ngan AI: sao luu Postgres len Yandex Object Storage
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/phim-ngan-ai/deploy/scripts/backup.sh
+# không tranh tài nguyên với app lúc đang chạy
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=2h

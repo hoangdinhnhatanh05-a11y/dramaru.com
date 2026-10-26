@@ -1,0 +1,15 @@
+# Lịch sao lưu hằng ngày cho phim-ngan-ai-backup.service (xem hướng dẫn cài ở file .service).
+# Xem lần chạy kế tiếp: systemctl list-timers phim-ngan-ai-backup.timer
+
+[Unit]
+Description=Phim Ngan AI: sao luu Postgres hang ngay
+
+[Timer]
+# 04:30 giờ Moskva, lúc ít người xem nhất; lệch ngẫu nhiên tới 15 phút
+OnCalendar=*-*-* 04:30:00 Europe/Moscow
+RandomizedDelaySec=15min
+# VM tắt đúng giờ thì chạy bù khi bật lại
+Persistent=true
+
+[Install]
+WantedBy=timers.target

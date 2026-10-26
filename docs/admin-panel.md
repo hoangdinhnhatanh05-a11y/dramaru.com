@@ -1,0 +1,95 @@
+# Trang quản trị /admin/: thêm phim và tải video lên Yandex Cloud từ trình duyệt
+
+Trang này dành cho chủ app: mở `https://<tên miền>/admin/` (máy mình: `http://127.0.0.1:8080/admin/`),
+đăng nhập bằng email quản trị (mã 6 số như người xem thường) rồi:
+
+- **Сериалы**: thêm / sửa / xóa phim (tên, mô tả, poster, hướng video, số tập miễn phí, giá xu, tag, banner, ẩn-hiện).
+- **Серии**: thêm tập — chọn file video trên máy, trang tự tải lên bucket `dramaru-video` với thanh tiến độ,
+  tự đo thời lượng, tự chụp ảnh bìa từ giây thứ 1 và tải lên bucket `dramaru-covers`. Có thể nhập link
+  `.mp4`/`.m3u8` công khai thay cho file. Tập đã có thì tải lại = ghi đè.
+- **Настройки видео**: điền `cdn_base_url`, khóa bí mật CDN và thời hạn link (bước 4 của docs/video-pipeline.md)
+  mà không cần vào Supabase Studio. Khóa chỉ báo «задан/не задан», giá trị không bao giờ hiện ra.
+
+Phim đăng (`Опубликован`) hiện ngay trong app và trên web; khán giả nhận link CDN đã ký như mô tả trong
+docs/video-pipeline.md — server chỉ ký link cho tập đã mở khóa.
+
+## Cấp quyền quản trị (làm một lần)
+
+Không ai tự đăng ký làm quản trị được. Trên máy của bạn, với khóa service role (máy mình có sẵn trong
+`npx supabase status -o env`:
+
+```bash
+cd backend
+SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=<service_role> \
+  npm run add:admin -- --email ban@dramaru.ru
+# thu hồi: thêm --remove
+```
+
+Tài khoản chưa có thì tạo luôn (email đã xác nhận, không mật khẩu — đăng nhập bằng mã 6 số).
+Trên máy chủ: cùng lệnh với `SUPABASE_URL=https://api.<tên miền>` và service role key của máy chủ.
+
+## Chuẩn bị upload (làm một lần)
+
+Trang tải video thẳng từ trình duyệt lên Object Storage bằng link PUT đã ký (SigV4) do edge function
+`admin-upload` tạo — file không đi qua server web, khóa S3 không bao giờ tới trình duyệt.
+
+1. Bucket `dramaru-video` (riêng tư) và `dramaru-covers` (công khai) như docs/video-pipeline.md bước 1–3.
+2. **Bật CORS cho cả 2 bucket** để trình duyệt PUT thẳng được (mặc định Yandex tắt, trình duyệt sẽ nhận
+   lỗi mạng khi tải file). Một lần bằng yc CLI (đã làm 25-10-2026 cho dramaru-video/dramaru-covers):
+   `yc storage bucket update --name <bucket> --cors "allowed-origins=*,allowed-methods=METHOD_PUT,allowed-headers=*,max-age-seconds=3600"`.
+   `*` là an toàn vì request không mang credential — chữ ký trong link presign mới là chìa khóa; muốn chặt
+   hơn thì thay `*` bằng tên miền site.
+3. Khóa tĩnh của tài khoản `video-uploader` (đã có trong `~/.phim-video.env`) điền vào
+   `deploy/functions.env` (mẫu: `deploy/functions.env.example`, khối `Yandex Object Storage`):
+
+   ```
+   YC_BUCKET=dramaru-video
+   YC_S3_KEY_ID=<Идентификатор ключа>
+   YC_S3_SECRET=<Секретный ключ>
+   YC_COVERS_BUCKET=dramaru-covers
+   ```
+
+   Trên máy chủ chạy lại `deploy/scripts/deploy-functions.sh`. Máy mình: các biến này đã có trong
+   `backend/supabase/functions/.env.local`, chạy `npm run functions` trong `backend/` là trang tải được.
+3. Trong `web/config.json` thêm nguồn upload để CSP cho phép trình duyệt PUT thẳng:
+
+   ```json
+   "UPLOAD_ORIGINS": ["https://storage.yandexcloud.net"]
+   ```
+
+   rồi build lại web (`node build.mjs`). Mặc định đã có trong `config.example.json`.
+
+Chưa điền khóa thì trang vẫn sửa được dữ liệu, chỉ mục tải file báo «Хранилище видео не настроено».
+
+## Lưu ý khi tải video
+
+- **MP4 (H.264) phát tốt nhất** trong app; chấp nhận cả .mov / .webm / .mkv nhưng một số máy Android
+  có thể không phát. Tối đa 5 GB / file (giới hạn của S3 single PUT).
+- Nên nén sẵn theo chuẩn của `npm run videos:prepare` (720x1280, CRF 23, faststart) — trang quản trị
+  **không chuyển đổi** định dạng. Có thể dùng `videos:prepare` trước rồi tải file đã nén qua trang.
+- Tập miễn phí phát ngay cả khi chưa cài CDN (rơi về `video_url` nếu có). Muốn phát từ bucket phải làm
+  bước 4 của docs/video-pipeline.md (CDN + khóa), điền khóa ở tab «Настройки видео».
+- **Thay nội dung tập đã có**: khán giả có thể còn nhận bản cũ từ bộ nhớ đệm CDN tới 30 ngày. Chạy
+  `yc cdn cache purge --resource-id <id_CDN> --path /videos/<tên-phim>/ep-NNN.mp4` sau khi ghi đè.
+- Xóa phim/tập chỉ xóa dòng trong database; file trên bucket vẫn còn (tài khoản upload không có quyền xóa),
+  dọn bằng console Yandex khi cần.
+
+## Kiểm tra nhanh trên máy mình
+
+```bash
+cd backend && npm run functions          # admin-upload + các hàm khác, env đã có sẵn
+cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
+# mở http://127.0.0.1:8080/admin/ — đăng nhập bằng email quản trị,
+# mã 6 số hiện trong Inbucket: http://127.0.0.1:54324
+```
+
+## Cấu trúc (cho người sửa code)
+
+- Migration `backend/supabase/migrations/20261025000200_admin_panel.sql`: bảng `admin_users`,
+  hàm `is_admin()` và các RPC `admin_*` (mọi hàm kiểm tra is_admin trước khi chạy; người thường nhận FORBIDDEN).
+- Edge function `backend/supabase/functions/admin-upload/`: kiểm JWT + admin, sinh đường dẫn
+  `videos/<slug-tên-phim>/ep-NNN.<ext>` (slug theo scripts/upload-videos.mjs, giữ nguyên thư mục của phim),
+  ký link PUT bằng `_shared/s3-presign.ts` (SigV4 tự viết — chuẩn đã đối chiếu ký với aws-sdk và PUT thử
+  lên bucket thật). Ảnh bìa/poster trả thêm `publicUrl` công khai.
+- Trang: `web/src/pages/admin.html` + `web/src/assets/js/admin.js` (tiến độ qua XHR, ảnh bìa vẽ từ
+  `<video>` lên canvas), không dùng innerHTML, dữ liệu chỉ qua `textContent` như các trang khác.

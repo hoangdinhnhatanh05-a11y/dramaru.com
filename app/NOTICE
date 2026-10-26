@@ -1,0 +1,12 @@
+Phim Ngắn AI
+
+Ứng dụng này dựa trên mã nguồn của BytePlus VideoOne
+(https://github.com/byteplus-sdk/VideoOneSolutions, thư mục Client/Flutter),
+Copyright (c) BytePlus Pte. Ltd., phát hành theo Apache License 2.0 (xem LICENSE).
+
+Các thay đổi so với bản gốc (2026):
+- Thay trình phát BytePlus VOD SDK bằng video_player của Flutter.
+- Thay server demo của BytePlus bằng backend Supabase riêng.
+- Thêm mở khóa tập bằng xu, cửa hàng xu & VIP (In-App Purchase), điểm danh,
+  tủ phim, xem tiếp, tìm kiếm, tài khoản email, xóa tài khoản.
+- Việt hóa giao diện, bỏ màn hình demo của VideoOne.

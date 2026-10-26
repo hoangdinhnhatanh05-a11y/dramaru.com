@@ -1,0 +1,69 @@
+<section class="page">
+  <div class="wrap narrow">
+    <h1>Профиль</h1>
+    <p class="muted" id="account-loading">Загружаем профиль…</p>
+    <div class="alert error" id="account-error" role="alert" hidden></div>
+
+    <div id="account" hidden>
+      <div class="card">
+        <div class="label">Электронная почта</div>
+        <div class="profile-email" id="email"></div>
+      </div>
+
+      <div class="card vip-card" id="vip-card">
+        <div class="vip-card-title">ВИП-доступ</div>
+        <p id="vip-state"></p>
+        <a class="btn btn-gold" id="vip-action" href="/vip/">Оформить ВИП-доступ</a>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Как смотреть</h2>
+        <p>Откройте приложение «{{APP_NAME}}» и войдите с этой же почтой. ВИП-доступ включится автоматически.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">История платежей</h2>
+        <ul class="orders" id="orders"></ul>
+      </div>
+
+      <div class="card" id="consents-card" hidden>
+        <h2 class="card-title">Согласия</h2>
+        <label class="check">
+          <input type="checkbox" id="marketing-toggle">
+          <span>Получать новости и специальные предложения на почту</span>
+        </label>
+        <p class="small muted" id="marketing-state" role="status"></p>
+        <p class="small muted" id="pd-state"></p>
+        <p class="small muted">Отозвать согласие на обработку персональных данных можно, удалив аккаунт ниже или написав на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>. Подробнее — в <a href="/consent/">тексте согласия</a> и <a href="/privacy/">Политике обработки персональных данных</a>.</p>
+      </div>
+
+      <div class="account-actions">
+        <button type="button" class="btn btn-secondary" id="signout">Выйти</button>
+        <button type="button" class="btn btn-ghost danger" id="delete-open">Удалить аккаунт</button>
+      </div>
+    </div>
+
+    <div id="deleted" hidden>
+      <div class="alert success">Аккаунт удалён.</div>
+      <a class="btn btn-secondary" href="/">На главную</a>
+    </div>
+  </div>
+</section>
+
+<dialog class="dialog" id="delete-dialog" aria-labelledby="delete-title">
+  <form method="dialog" id="delete-form">
+    <h2 id="delete-title">Удалить аккаунт?</h2>
+    <p>Аккаунт, ВИП-доступ, история просмотров и список сериалов будут удалены во всех приложениях. Восстановить аккаунт будет нельзя.</p>
+    <p class="alert info" id="delete-vip" hidden></p>
+    <p class="small muted">Если у вас есть оплаченный и неиспользованный ВИП-доступ, до удаления вы можете потребовать возврата денег по разделу 10 <a href="/terms/" target="_blank" rel="noopener">Пользовательского соглашения</a>: напишите на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>.</p>
+    <label class="check">
+      <input type="checkbox" id="delete-confirm">
+      <span>Я понимаю, что удаление необратимо</span>
+    </label>
+    <div class="alert error" id="delete-error" role="alert" hidden></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" id="delete-cancel">Отмена</button>
+      <button type="button" class="btn btn-danger" id="delete-submit" disabled>Удалить навсегда</button>
+    </div>
+  </form>
+</dialog>

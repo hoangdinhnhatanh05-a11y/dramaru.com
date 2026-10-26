@@ -1,0 +1,45 @@
+# Local tools and operating system files
+.DS_Store
+._*
+.claude/
+.zcode/
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Dependencies and generated builds
+node_modules/
+build/
+dist/
+.dart_tool/
+
+# Environment secrets and signing credentials (keep templates)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.env
+!*.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+
+# Local video sources and outputs
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+
+# Generated static-analysis output; retain review notes and reproductions
+static_analysis_semgrep_1/raw/
+static_analysis_semgrep_1/results/
+static_analysis_semgrep_1/scans.json
+static_analysis_semgrep_1/rulesets.json

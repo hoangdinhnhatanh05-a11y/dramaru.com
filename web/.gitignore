@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# cấu hình theo môi trường (mẫu: config.example.json)
+config.json
+config.prod.json
+# video demo cắt từ phim mở (node scripts/demo.mjs media), không commit
+demo-media/

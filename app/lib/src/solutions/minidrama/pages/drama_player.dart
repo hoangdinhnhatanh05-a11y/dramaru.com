@@ -1,0 +1,547 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:phim_ngan_ai/src/config.dart';
+import 'package:phim_ngan_ai/src/localization/l10n.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
+import 'package:phim_ngan_ai/src/service/library_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/constants/api.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/horizontal_player.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/vertical_player.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_pay_modal.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/single_unlock_modal.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
+import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:logger/logger.dart';
+import 'package:loader_overlay/loader_overlay.dart';
+
+final Logger _logger = Logger();
+
+// the viewer went back from the 18+ question; the page is closing
+class _AdultDeclined implements Exception {
+  const _AdultDeclined();
+}
+
+class DramaPlayerView extends StatefulWidget {
+  const DramaPlayerView({super.key});
+  static const routeName = '/drama_player';
+
+  @override
+  State<DramaPlayerView> createState() => _DramaPlayerViewState();
+}
+
+class _DramaPlayerViewState extends State<DramaPlayerView>
+    with WidgetsBindingObserver {
+  // replaced together with dramaService when another season is opened
+  late PlayerController playerController;
+
+  late int defaultOrder = 1;
+
+  late DramaMeta dramaMeta;
+
+  late DramaService dramaService;
+
+  late int dramaVideoOrientation;
+
+  late Future<Null> ready;
+
+  late Future<void> initFuture;
+
+  AppLifecycleListener? _lifecycleListener;
+
+  // where playback starts, in seconds of the first episode shown
+  double startTime = 0;
+
+  bool _resume = false;
+
+  Timer? _progressTimer;
+  int? _savedOrder;
+  int _savedSeconds = -1;
+
+  // all seasons of the franchise (season switcher); empty for a drama with
+  // one season
+  List<DramaMeta> seasons = const [];
+
+  // set while an 18+ drama waits for «Мне исполнилось 18 лет»
+  Completer<bool>? _adultGate;
+
+  @override
+  void initState() {
+    super.initState();
+    WakelockPlus.enable();
+    WidgetsBinding.instance.addObserver(this);
+
+    initAppLifecycleListener();
+
+    ready = Future.microtask(() {
+      final dramaInfo =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>;
+      dramaMeta = dramaInfo['dramaMeta'] as DramaMeta;
+      defaultOrder = (dramaInfo['order'] ?? 1) as int;
+      startTime = double.tryParse('${dramaInfo['currentTime'] ?? 0}') ?? 0;
+      _resume = dramaInfo['resume'] == true;
+      dramaVideoOrientation = dramaMeta.dramaVideoOrientation!;
+      playerController = PlayerController();
+      dramaService = DramaService(dramaId: dramaMeta.dramaId!);
+    });
+    initFuture = _init();
+  }
+
+  Future<void> _init() async {
+    await ready;
+    if (!await _confirmAdult(dramaMeta)) {
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+      throw const _AdultDeclined();
+    }
+    final progress = _resume
+        ? library.progress(dramaMeta).catchError((_) => null)
+        : Future<ContinueItem?>.value(null);
+    final seasonList = _loadSeasons();
+    // 竖屏
+    if (dramaMeta.dramaVideoOrientation == 0) {
+      await dramaService.loadDramaList();
+    } else {
+      await Future.wait([
+        SystemChrome.setPreferredOrientations(
+            [DeviceOrientation.landscapeLeft]),
+        dramaService.loadDramaList(),
+      ]);
+    }
+    final loadedSeasons = await seasonList;
+    seasons = loadedSeasons.length > 1 ? loadedSeasons : const [];
+    // continue from the episode and second the viewer left off
+    final last = await progress;
+    if (last != null && last.episodeNumber <= dramaService.dramaList.length) {
+      defaultOrder = last.episodeNumber;
+      startTime = last.positionSeconds.toDouble();
+    }
+    _progressTimer ??=
+        Timer.periodic(const Duration(seconds: 10), (_) => _saveProgress());
+  }
+
+  // 18+ dramas: nothing loads or plays until the viewer confirms their age,
+  // once per device. False when they went back instead.
+  Future<bool> _confirmAdult(DramaMeta meta) async {
+    if (!meta.isAdult || await ageGate.isConfirmed()) {
+      return true;
+    }
+    if (!mounted) {
+      return false;
+    }
+    final gate = Completer<bool>();
+    setState(() => _adultGate = gate);
+    final confirmed = await gate.future;
+    if (confirmed) {
+      await ageGate.confirm();
+    }
+    if (mounted) {
+      setState(() => _adultGate = null);
+    }
+    return confirmed;
+  }
+
+  void _answerAdult(bool confirmed) {
+    final gate = _adultGate;
+    if (gate != null && !gate.isCompleted) {
+      gate.complete(confirmed);
+    }
+  }
+
+  // The seasons of the franchise for the season switcher; none when the
+  // drama has one season or they cannot be loaded.
+  Future<List<DramaMeta>> _loadSeasons() async {
+    final group = dramaMeta.seasonGroup;
+    if (group == null) {
+      return const [];
+    }
+    try {
+      final res =
+          await Request.rpc(GET_DRAMA_SEASONS, {'p_season_group': group});
+      return res is List
+          ? res
+              .map((e) => DramaMeta.fromJson(e as Map<String, dynamic>))
+              .toList()
+          : const [];
+    } catch (e) {
+      _logger.w('load seasons failed: $e');
+      return const [];
+    }
+  }
+
+  // Another season of the franchise: its episode 1 plays in this same player
+  // route (back still goes to where the viewer came from). The route is not
+  // replaced: that would complete the push future of the page below (the
+  // feed resumes its own video on it) and dispose this player only after the
+  // new one is shown (its WakelockPlus.disable() would come last).
+  Future<void> _openSeason(DramaMeta season) async {
+    if (season.dramaId == dramaMeta.dramaId) {
+      return;
+    }
+    _saveProgress();
+    playerController.pauseCurrentVideo();
+    if (!await _confirmAdult(season)) {
+      // stays on the season on screen
+      playerController.getCurrentVideoController()?.play();
+      return;
+    }
+    if (dramaMeta.dramaVideoOrientation == 1 &&
+        season.dramaVideoOrientation != 1) {
+      await SystemChrome.setPreferredOrientations(
+          [DeviceOrientation.portraitUp]);
+    }
+    if (!mounted) {
+      return;
+    }
+    final oldPlayer = playerController;
+    final oldService = dramaService;
+    setState(() {
+      dramaMeta = season;
+      dramaVideoOrientation = season.dramaVideoOrientation!;
+      defaultOrder = 1;
+      startTime = 0;
+      _resume = false;
+      seasons = const [];
+      _savedOrder = null;
+      _savedSeconds = -1;
+      playerController = PlayerController();
+      dramaService = DramaService(dramaId: season.dramaId!);
+      initFuture = _init();
+    });
+    // the old season's player widgets are gone after this frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldPlayer.dispose();
+      oldService.dispose();
+    });
+  }
+
+  void _saveProgress() {
+    final controller = playerController.getCurrentVideoController();
+    if (controller == null || controller.isVip || !controller.didStartToPlay) {
+      return;
+    }
+    final order = controller.videoMeta.order ?? 1;
+    final seconds = controller.position.inSeconds;
+    if (order == _savedOrder && (seconds - _savedSeconds).abs() < 5) {
+      return;
+    }
+    _savedOrder = order;
+    _savedSeconds = seconds;
+    library
+        .saveProgress(dramaMeta.dramaId!, order, seconds)
+        .catchError((_) {});
+  }
+
+  initAppLifecycleListener() {
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        changePlayerState(false);
+      },
+      onInactive: () {
+       changePlayerState(true);
+      },
+      onHide: () {
+        changePlayerState(true);
+      },
+      onShow: () {
+        changePlayerState(false);
+      },
+      onDetach: () {
+        changePlayerState(true);
+      });
+  }
+
+  changePlayerState(isNeedPause){
+    if (!mounted) {
+      return;
+    }
+    final currentPlaybackController =
+        playerController.getCurrentVideoController();
+    if(isNeedPause){
+      currentPlaybackController?.pause();
+    }else{
+      if(ModalRoute.of(context)?.isCurrent == true){
+         currentPlaybackController?.play();
+      }else{
+        currentPlaybackController?.pause();
+      }
+    }
+  }
+
+  reload() {
+    setState(() {
+      initFuture = _init();
+    });
+  }
+
+  @override
+  void dispose() {
+    // closed by the back gesture while the 18+ question was on screen
+    _answerAdult(false);
+    _lifecycleListener?.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _progressTimer?.cancel();
+    try {
+      _saveProgress();
+    } catch (_) {
+      // closed before the episode list loaded
+    }
+    playerController.dispose();
+    dramaService.dispose();
+    WakelockPlus.disable();
+    super.dispose();
+  }
+
+  Future<UnlockQuote?> _loadQuote() async {
+    final failed = context.l10n.unlockQuoteFailed;
+    context.loaderOverlay.show();
+    try {
+      return await dramaService.getUnlockQuote();
+    } catch (e) {
+      _logger.e('load unlock quote failed: $e');
+      Fluttertoast.showToast(msg: failed, gravity: ToastGravity.CENTER);
+      return null;
+    } finally {
+      context.loaderOverlay.hide();
+    }
+  }
+
+  // After buying VIP or when the server already treats the viewer as VIP:
+  // reload the episode list, which now comes back fully unlocked.
+  Future<void> _reloadEpisodes() async {
+    await dramaService.loadDramaList();
+    playerController.updateVideo(dramaService.dramaList);
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+    Future.microtask(() {
+      playerController.getCurrentVideoController()?.play();
+    });
+  }
+
+  // Reader mode: nothing is sold in the app and unlock_episodes is never
+  // called. A locked episode only checks whether the account has VIP by now
+  // (bought on the website, or after signing in) and reloads the episodes.
+  Future<void> _refreshAccess() async {
+    try {
+      await account.refreshWallet();
+    } catch (e) {
+      _logger.w('refresh wallet failed: $e');
+      return;
+    }
+    if (account.isVip && mounted) {
+      await _reloadEpisodes();
+    }
+  }
+
+  // Opens "Монеты и VIP"; then asks again with the new balance.
+  Future<void> _topUp(int? order) async {
+    if (readerMode) {
+      return;
+    }
+    await Navigator.pushNamed(context, '/store', arguments: 'unlock');
+    if (mounted) {
+      await doUnlock(order);
+    }
+  }
+
+  Future<void> doUnlock([int? order]) async {
+    if (readerMode) {
+      await _refreshAccess();
+      return;
+    }
+    final quote = await _loadQuote();
+    if (quote == null || !mounted) {
+      return;
+    }
+    if (quote.isVip || quote.lockedCount == 0) {
+      await _reloadEpisodes();
+      return;
+    }
+    if (order == null) {
+      unLockAll(quote);
+      return;
+    }
+    final result = await showDialog<LockSelect?>(
+        context: context,
+        builder: (context) {
+          return SingleUnLockModal(
+              dramaMeta: dramaMeta,
+              dramaService: dramaService,
+              order: order,
+              quote: quote);
+        });
+    // 单集解锁
+    if (result == LockSelect.unlockSingle) {
+      final item = dramaService.getDramaItemByIndex(order - 1);
+      if (item != null) {
+        await _unlock([item.videoMeta.vid!]);
+      }
+      return;
+    }
+    // 全部解锁
+    if (result == LockSelect.unlockAll) {
+      unLockAll(quote);
+      return;
+    }
+    if (result == LockSelect.topUp) {
+      await _topUp(order);
+    }
+  }
+
+  Future<void> unLockAll(UnlockQuote quote) async {
+    final result = await showModalBottomSheet<UnlockType>(
+        context: context,
+        scrollControlDisabledMaxHeightRatio:
+            dramaMeta.dramaVideoOrientation == 0 ? 0.5 : 0.9,
+        builder: (builder) {
+          final modal = SeriesPayModal(
+              dramaMeta: dramaMeta, dramaService: dramaService, quote: quote);
+          if (dramaMeta.dramaVideoOrientation == 0) {
+            return modal;
+          }
+          return FractionallySizedBox(widthFactor: 0.7, child: modal);
+        });
+    if (result == null) {
+      return;
+    }
+    if (result == UnlockType.topUp) {
+      await _topUp(null);
+      return;
+    }
+    final lockVidList = result == UnlockType.unlockAll
+        ? dramaService.getAllUnlockVid()
+        : dramaService.getNext10UnlockVid();
+    await _unlock(lockVidList);
+  }
+
+  // Spends coins on the server, then swaps the unlocked episodes into the
+  // player and resumes the episode on screen.
+  Future<void> _unlock(List<String> vidList) async {
+    if (vidList.isEmpty || readerMode) {
+      return;
+    }
+    final l10n = context.l10n;
+    context.loaderOverlay.show();
+    try {
+      await dramaService.unlockDrama(vidList);
+      playerController.updateVideo(dramaService.dramaList);
+      if (!mounted) {
+        return;
+      }
+      context.loaderOverlay.hide();
+      setState(() {});
+      Fluttertoast.showToast(
+        msg: l10n.unlockSuccess(vidList.length),
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.CENTER,
+        timeInSecForIosWeb: 1,
+        backgroundColor: Colors.black,
+        textColor: Colors.white,
+        fontSize: 16.0,
+      );
+      Future.microtask(() {
+        playerController.getCurrentVideoController()?.play();
+      });
+    } catch (e) {
+      if (mounted) {
+        context.loaderOverlay.hide();
+      }
+      final insufficient = Request.isInsufficientCoins(e);
+      Fluttertoast.showToast(
+          msg: insufficient ? l10n.unlockNotEnoughCoins : l10n.unlockFailed,
+          toastLength: Toast.LENGTH_SHORT,
+          gravity: ToastGravity.CENTER,
+          timeInSecForIosWeb: 1,
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
+          fontSize: 16.0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+
+    final currentTime = startTime;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
+      body: Stack(children: [
+        _player(currentTime),
+        if (_adultGate != null)
+          Positioned.fill(
+            child: ColoredBox(
+              color: Colors.black,
+              child: AdultGate(
+                onConfirm: () => _answerAdult(true),
+                onBack: () => _answerAdult(false),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _player(double currentTime) {
+    return FutureBuilder(
+        future: initFuture,
+        builder: (context, snapshot) {
+          if (snapshot.error is _AdultDeclined) {
+            return const SizedBox.shrink();
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.l10n.loadFailed,
+                      style: const TextStyle(fontSize: 18, color: Colors.white)),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                      onPressed: reload, child: Text(context.l10n.retry)),
+                ],
+              ),
+            );
+          }
+          if (snapshot.connectionState == ConnectionState.done) {
+            if (dramaMeta.dramaVideoOrientation == 1) {
+              return HorizontalPlayer(
+                key: ValueKey(dramaMeta.dramaId),
+                playerController: playerController,
+                dramaService: dramaService,
+                defaultOrder: defaultOrder,
+                dramaMeta: dramaMeta,
+                currentTime: currentTime,
+                doUnlock: doUnlock,
+                seasons: seasons,
+                onOpenSeason: _openSeason,
+              );
+            }
+            return VerticalPlayer(
+              key: ValueKey(dramaMeta.dramaId),
+              playerController: playerController,
+              dramaService: dramaService,
+              defaultOrder: defaultOrder,
+              dramaMeta: dramaMeta,
+              currentTime: currentTime,
+              doUnlock: doUnlock,
+              seasons: seasons,
+              onOpenSeason: _openSeason,
+            );
+          }
+          return const Center(
+            child: CircularProgressIndicator(),
+          );
+        },
+      );
+  }
+}

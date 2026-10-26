@@ -1,0 +1,25 @@
+{
+  "name": "phim-ngan-ai-backend",
+  "version": "1.0.0",
+  "description": "Supabase backend cho app Phim Ngắn AI",
+  "scripts": {
+    "setup:local": "bash scripts/setup-local-env.sh",
+    "start": "supabase start -x realtime,storage-api,imgproxy,logflare,vector,supavisor",
+    "stop": "supabase stop",
+    "functions": "supabase functions serve --env-file supabase/functions/.env.local",
+    "import": "node scripts/import-csv.mjs",
+    "demo:account": "node scripts/create-demo-account.mjs",
+    "add:admin": "node scripts/add-admin.mjs",
+    "videos:prepare": "bash scripts/prepare-videos.sh",
+    "videos:upload": "node scripts/upload-videos.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1148.0",
+    "@supabase/supabase-js": "^2.118.0",
+    "supabase": "^2.121.0"
+  }
+}

@@ -1,0 +1,37 @@
+<section class="watch">
+  <div class="wrap watch-grid">
+    <div class="player-col">
+      <div class="player" id="player">
+        <video id="video" playsinline controls preload="metadata" aria-label="Видео серии"></video>
+        <div class="age-overlay" id="age-overlay" aria-hidden="true" hidden></div>
+        <div class="paused-panel" id="paused" hidden>
+          <p class="paused-title"><span id="paused-title"></span> <span class="age-mark" id="paused-age"></span></p>
+          <p class="paused-meta" id="paused-meta"></p>
+          <p class="paused-desc" id="paused-desc"></p>
+          <button type="button" class="paused-more" id="paused-more">Подробнее ›</button>
+        </div>
+        <div class="player-lock" id="lock" hidden>
+          <div class="player-lock-inner">
+            <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <p class="player-lock-title" id="lock-title">Эта серия доступна с ВИП-доступом</p>
+            <p class="player-lock-text">С ВИП-доступом открыты все серии всех сериалов.</p>
+            <a class="btn btn-gold" id="lock-buy" href="/vip/">Оформить ВИП-доступ</a>
+            <a class="link" id="lock-login" href="/login/" hidden>Уже есть ВИП? Войти</a>
+          </div>
+        </div>
+        <div class="player-error" id="player-error" hidden></div>
+      </div>
+      <div class="player-nav">
+        <button type="button" class="btn btn-secondary" id="prev">‹ Предыдущая</button>
+        <button type="button" class="btn btn-secondary" id="next">Следующая ›</button>
+      </div>
+    </div>
+    <aside class="watch-info" id="info" aria-live="polite">
+      <p class="muted">Загружаем серию…</p>
+    </aside>
+  </div>
+</section>
+
+<dialog class="sheet" id="details" aria-labelledby="details-title">
+  <div class="sheet-body" id="details-body"></div>
+</dialog>

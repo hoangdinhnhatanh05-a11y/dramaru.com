@@ -1,0 +1,155 @@
+<section class="page">
+  <div class="wrap">
+    <div class="admin-head">
+      <h1>Админ-панель</h1>
+      <a class="btn btn-secondary" href="/">На сайт</a>
+    </div>
+    <p class="muted" id="admin-loading">Загружаем…</p>
+    <div class="alert error" id="admin-error" role="alert" hidden></div>
+
+    <!-- доступ: не вошли или не админ -->
+    <div id="admin-denied" hidden>
+      <div class="card">
+        <p id="denied-text"></p>
+        <a class="btn btn-primary" id="denied-login" href="/login/?next=%2Fadmin%2F">Войти</a>
+      </div>
+    </div>
+
+    <div id="admin-app" hidden>
+      <nav class="admin-tabs" role="tablist">
+        <button type="button" class="btn btn-secondary admin-tab" data-view="dramas" aria-selected="true">Сериалы</button>
+        <button type="button" class="btn btn-secondary admin-tab" data-view="settings" aria-selected="false">Настройки видео</button>
+      </nav>
+
+      <!-- ================================ сериалы -->
+      <div id="view-dramas" role="tabpanel">
+        <div class="admin-toolbar">
+          <button type="button" class="btn btn-primary" id="drama-new">Добавить сериал</button>
+        </div>
+        <div class="card admin-table-card">
+          <table class="admin-table">
+            <thead>
+              <tr><th>Название</th><th>Серии</th><th>Цена</th><th>Показ</th><th></th></tr>
+            </thead>
+            <tbody id="dramas-body"></tbody>
+          </table>
+        </div>
+
+        <!-- серии одного сериала -->
+        <div id="episodes-view" hidden>
+          <button type="button" class="btn btn-ghost admin-back" id="episodes-back">← Все сериалы</button>
+          <h2 id="episodes-title"></h2>
+
+          <form class="card admin-form" id="episode-form">
+            <h3 class="card-title">Добавить серию — <span id="episode-form-drama"></span></h3>
+            <p class="small muted">Файл загружается с вашего компьютера сразу в облачное хранилище — включите его в настройках «Настройки видео». MP4 (H.264) играет лучше всего.</p>
+            <div class="admin-grid">
+              <label>Номер серии
+                <input type="number" id="ep-number" min="1" max="9999" step="1" required>
+              </label>
+              <label>Название (не обязательно)
+                <input type="text" id="ep-title" maxlength="120">
+              </label>
+            </div>
+            <label class="admin-file">
+              <input type="file" id="ep-file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv">
+              <span class="btn btn-secondary">Выбрать файл видео</span>
+              <span id="ep-file-name" class="muted">или вставьте ссылку ниже</span>
+            </label>
+            <label>Ссылка на видео (.mp4 / .m3u8) — если файла нет
+              <input type="url" id="ep-url" placeholder="https://…/ep-001.mp4">
+            </label>
+            <div class="admin-progress" id="ep-progress" hidden>
+              <div class="admin-progress-bar"><div id="ep-progress-fill"></div></div>
+              <span id="ep-progress-text"></span>
+            </div>
+            <div class="alert error" id="episode-error" role="alert" hidden></div>
+            <button type="submit" class="btn btn-primary" id="ep-submit">Сохранить серию</button>
+          </form>
+
+          <div class="card admin-table-card">
+            <table class="admin-table">
+              <thead>
+                <tr><th>№</th><th>Видео</th><th>Длина</th><th>Название</th><th></th></tr>
+              </thead>
+              <tbody id="episodes-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================ настройки -->
+      <div id="view-settings" role="tabpanel" hidden>
+        <form class="card admin-form" id="cdn-form">
+          <h3 class="card-title">Видео через Yandex Cloud CDN</h3>
+          <p class="small muted">Заполните после настройки бакетов и CDN (docs/admin-panel.md). Пока поля пустые, серии играют по прямым ссылкам.</p>
+          <label>Адрес CDN
+            <input type="url" id="cdn-base" placeholder="https://video.example.ru">
+          </label>
+          <label>Срок жизни ссылки, секунды (60–604800)
+            <input type="number" id="cdn-ttl" min="60" max="604800" step="1">
+          </label>
+          <label>Секретный ключ CDN <span id="cdn-token-state" class="muted"></span>
+            <input type="password" id="cdn-token" autocomplete="new-password" placeholder="оставьте пустым, чтобы не менять">
+          </label>
+          <label class="check">
+            <input type="checkbox" id="cdn-token-clear">
+            <span>Удалить ключ (выключить подписанные ссылки)</span>
+          </label>
+          <div class="alert error" id="cdn-error" role="alert" hidden></div>
+          <div class="alert success" id="cdn-saved" hidden>Сохранено.</div>
+          <button type="submit" class="btn btn-primary">Сохранить настройки</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- диалог добавить/изменить сериал -->
+<dialog class="dialog" id="drama-dialog" aria-labelledby="drama-dialog-title">
+  <form method="dialog" id="drama-form">
+    <h2 id="drama-dialog-title">Добавить сериал</h2>
+    <label>Название
+      <input type="text" id="dr-title" maxlength="200" required>
+    </label>
+    <label>Описание
+      <textarea id="dr-description" rows="3" maxlength="1000"></textarea>
+    </label>
+    <label>Ссылка на постер (jpg, вертикальный)
+      <input type="url" id="dr-cover" placeholder="https://…/poster.jpg">
+    </label>
+    <div class="admin-grid">
+      <label>Ориентация
+        <select id="dr-orientation">
+          <option value="0">Вертикальные (как в приложении)</option>
+          <option value="1">Горизонтальные</option>
+        </select>
+      </label>
+      <label>Бесплатных серий
+        <input type="number" id="dr-free" min="0" step="1" value="3">
+      </label>
+      <label>Цена серии, монет
+        <input type="number" id="dr-price" min="0" step="1" value="10">
+      </label>
+      <label>Порядок в каталоге
+        <input type="number" id="dr-sort" step="1" value="0">
+      </label>
+    </div>
+    <label>Теги (через запятую)
+      <input type="text" id="dr-tags" maxlength="200" placeholder="Миллиардер, Романтика">
+    </label>
+    <label class="check">
+      <input type="checkbox" id="dr-banner">
+      <span>Показывать в баннере на главной</span>
+    </label>
+    <label class="check">
+      <input type="checkbox" id="dr-published" checked>
+      <span>Опубликован (виден зрителям)</span>
+    </label>
+    <div class="alert error" id="drama-error" role="alert" hidden></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" id="drama-cancel">Отмена</button>
+      <button type="submit" class="btn btn-primary" id="drama-submit">Сохранить</button>
+    </div>
+  </form>
+</dialog>
