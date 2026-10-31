@@ -62,7 +62,7 @@ async function render() {
         h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Возрастная категория'))),
     h('section', { class: 'drama-episodes' },
       h('h2', {}, 'Серии'),
-      count ? episodeGrid(drama.id, episodes) : h('p', { class: 'muted' }, 'Серии скоро появятся.')),
+      count ? episodeGrid(drama.id, episodes) : h('p', { class: 'muted' }, 'Нет доступных серий.')),
   );
 
   const similar = await loadRelated(drama.id, 12).catch(() => []);

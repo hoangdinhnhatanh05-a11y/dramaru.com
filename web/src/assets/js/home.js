@@ -118,9 +118,7 @@ async function render() {
   }
   if (all.length >= 4) rows.push(row('Рекомендуем', all.slice(0, 12), { more: catalogUrl() }));
   $('#rows').replaceChildren(...(rows.length ? rows : [h('section', { class: 'wrap catalog-empty' },
-    h('span', { class: 'eyebrow' }, 'Скоро на DramaRU'),
-    h('h2', {}, 'Новая история уже близко'),
-    h('p', { class: 'muted' }, 'Готовим первые сериалы. Здесь появятся новые истории, короткие серии и продолжение ваших любимых сюжетов.'),
+    h('h2', {}, 'Сериалы не найдены'),
     h('a', { class: 'btn btn-secondary', href: '/support/' }, 'Связаться с нами'))]));
 }
 

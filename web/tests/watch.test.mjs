@@ -154,7 +154,7 @@ test('related failures can be retried; an empty catalog still offers replay', as
   await p.end(); assert.ok(p.$('#finished-related button'));
   delete p.env.hooks.get_related_dramas;
   await p.click('#finished-related button');
-  assert.match(p.$('#finished-related').textContent, /скоро появятся/);
+  assert.match(p.$('#finished-related').textContent, /не найдены/);
   assert.equal(p.$('#replay').hidden, false);
 });
 

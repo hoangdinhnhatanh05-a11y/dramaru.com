@@ -204,32 +204,26 @@ function listFiles(dir) {
 }
 
 function sellerLines(c) {
-  if (!c.SELLER_INN || !c.SELLER_OGRNIP || !c.SELLER_ADDRESS) {
-    return `<p>Короткие сериалы для вашего свободного времени.</p><p>Предварительная версия. Продажи пока не открыты.</p><p><a href="mailto:${esc(c.SUPPORT_EMAIL)}">${esc(c.SUPPORT_EMAIL)}</a></p>`;
-  }
-  const missing = '<span class="todo">укажите в web/config.json</span>';
-  const v = (value) => (value ? esc(value) : missing);
-  const mail = c.SUPPORT_EMAIL ? `<a href="mailto:${esc(c.SUPPORT_EMAIL)}">${esc(c.SUPPORT_EMAIL)}</a>` : missing;
+  const mail = c.SUPPORT_EMAIL ? `<a href="mailto:${esc(c.SUPPORT_EMAIL)}">${esc(c.SUPPORT_EMAIL)}</a>` : '';
   // ЗоЗПП art. 9 (registration and the registering body), ПП 657 p. 22, 149-FZ art. 10 p. 2
   // (an address for notices under art. 15.7), T-Bank's acquiring checklist (phone, hours)
   const phone = c.SUPPORT_PHONE
     ? `<a href="tel:${esc(c.SUPPORT_PHONE.replace(/[^+\d]/g, ''))}">${esc(c.SUPPORT_PHONE)}</a>`
-    : missing;
+    : '';
   return [
-    v(c.SELLER_NAME),
-    `ИНН ${v(c.SELLER_INN)} · ОГРНИП ${v(c.SELLER_OGRNIP)}`,
-    `Зарегистрирован: ${v(c.SELLER_REG_AUTHORITY)}`,
-    `Адрес: ${v(c.SELLER_ADDRESS)}`,
-    `Телефон: ${phone}${c.SUPPORT_HOURS ? ` · ${esc(c.SUPPORT_HOURS)}` : ''}`,
-    `Электронная почта для обращений, претензий и заявлений правообладателей: ${mail}`,
-  ].map((line) => `<p>${line}</p>`).join('\n');
+    c.SELLER_NAME ? esc(c.SELLER_NAME) : '',
+    [c.SELLER_INN ? `ИНН ${esc(c.SELLER_INN)}` : '', c.SELLER_OGRNIP ? `ОГРНИП ${esc(c.SELLER_OGRNIP)}` : ''].filter(Boolean).join(' · '),
+    c.SELLER_REG_AUTHORITY ? `Зарегистрирован: ${esc(c.SELLER_REG_AUTHORITY)}` : '',
+    c.SELLER_ADDRESS ? `Адрес: ${esc(c.SELLER_ADDRESS)}` : '',
+    [phone ? `Телефон: ${phone}` : '', c.SUPPORT_HOURS ? esc(c.SUPPORT_HOURS) : ''].filter(Boolean).join(' · '),
+    mail ? `Электронная почта для обращений, претензий и заявлений правообладателей: ${mail}` : '',
+  ].filter(Boolean).map((line) => `<p>${line}</p>`).join('\n');
 }
 
 function appLinks(c) {
   const links = [];
   if (c.APP_STORE_URL) links.push(`<a class="btn btn-primary" href="${esc(c.APP_STORE_URL)}" rel="noopener">Скачать для iPhone</a>`);
   if (c.RUSTORE_URL) links.push(`<a class="btn btn-secondary" href="${esc(c.RUSTORE_URL)}" rel="noopener">Скачать в RuStore</a>`);
-  if (!links.length) links.push('<span class="btn btn-secondary is-static">Скоро в App Store</span>');
   return links.join('\n');
 }
 
@@ -345,7 +339,7 @@ function build() {
     SUPPORT_HOURS: c.SUPPORT_HOURS,
     SUPPORT_HOURS_NOTE: c.SUPPORT_HOURS ? `Отвечаем ${c.SUPPORT_HOURS}.` : 'Мы ответим на ваше обращение по электронной почте.',
     VIP_CTA: c.CHECKOUT_ENABLED === true ? 'Подключить' : 'Подробнее',
-    PAYMENT_NOTE: c.CHECKOUT_ENABLED === true ? 'Оплата банковской картой или через СБП. Приём платежей — АО «ТБанк».' : 'Смотрите доступные серии бесплатно. Продажи ВИП-доступа пока не открыты.',
+    PAYMENT_NOTE: c.CHECKOUT_ENABLED === true ? 'Оплата банковской картой или через СБП. Приём платежей — АО «ТБанк».' : '',
     VAT_NOTE: c.VAT_NOTE,
     YEAR: new Date().getFullYear(),
     SELLER: sellerLines(c),

@@ -19,6 +19,7 @@ chi tiết/tập phim, đăng nhập bằng email, tài khoản, lịch sử tha
   `đang đánh nhau cực kỳ căng`. Ảnh bìa lấy từ S3.
 - Không tự đổi tên, mô tả hay gắn nhãn nội dung thử nghiệm. Khi nội dung chưa rõ,
   hỏi chủ dự án trước khi thay đổi.
+- Thẻ và tên tập cũng khớp dữ liệu gốc; không giữ các giá trị tự thêm `Предпросмотр` hay `Видео N`.
 - Giữ 1 tập miễn phí để kiểm tra phát video, 2 tập khóa để kiểm tra quyền VIP.
 - Đường dẫn video trả cho khách là URL CDN có chữ ký. Khóa CDN chỉ nằm trong database;
   khóa S3 cho upload nằm trong `deploy/functions.env` (600), không nằm trong website/Git.
@@ -39,7 +40,9 @@ Theo chủ dự án, chủ thể kinh doanh chưa được chốt:
 
 - `web/config.prod.json` và `config.preview.json`: `CHECKOUT_ENABLED=false`.
 - Server `deploy/functions.env`: `TKASSA_CHECKOUT_ENABLED=false`; API từ chối tạo đơn mới.
-- Website hiển thị trạng thái chưa mở bán, không công khai các trường người bán giả.
+- Giao diện không gắn nhãn bản thử/bản xem trước hoặc lời hứa sắp ra mắt.
+  Khi thanh toán bị tắt, trang VIP chỉ hiển thị trạng thái chức năng không khả dụng.
+  Chân trang hiển thị những thông tin đã được nhập, không thêm chỉ dẫn biên tập vào trường trống.
 - Email hỗ trợ hiện là hộp thư thật `aadcvietnam@yandex.ru`.
 - Điều khoản và chính sách vẫn là bản nháp; build `--release` tiếp tục chặn dữ liệu thiếu.
 - Bản preview có `noindex` và `robots.txt` chặn lập chỉ mục.

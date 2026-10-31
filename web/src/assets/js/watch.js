@@ -84,7 +84,7 @@ async function renderRelated(container) {
     const items = await similar;
     container.replaceChildren(items.length
       ? h('div', { class: 'grid3' }, items.map((d) => Object.assign(card(d), { href: watchUrl(d.id) })))
-      : h('p', { class: 'muted' }, 'Другие сериалы скоро появятся.'));
+      : h('p', { class: 'muted' }, 'Другие сериалы не найдены.'));
   } catch {
     container.replaceChildren(
       h('p', { class: 'muted' }, 'Не удалось загрузить рекомендации.'),
@@ -437,7 +437,7 @@ async function start() {
     return;
   }
   if (!drama || !episodes.length) {
-    info.replaceChildren(h('p', { class: 'alert error' }, 'Сериал не найден или в нём пока нет серий.'));
+    info.replaceChildren(h('p', { class: 'alert error' }, 'Сериал не найден или не содержит серий.'));
     return;
   }
   if (!(await ageGate(drama))) {

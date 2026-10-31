@@ -47,7 +47,7 @@ async function renderOrders() {
     return;
   }
   if (!orders.length) {
-    list.replaceChildren(h('li', { class: 'muted' }, 'Платежей пока нет.'));
+    list.replaceChildren(h('li', { class: 'muted' }, 'Нет платежей.'));
     return;
   }
   const titles = new Map(products.map((p) => [p.id, p.title]));

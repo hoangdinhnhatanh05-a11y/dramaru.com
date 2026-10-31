@@ -48,7 +48,7 @@ export async function loadReports() {
     }
     $('#reports-count').textContent = result.total
       ? `${offset + 1}–${offset + result.items.length} из ${result.total}`
-      : 'Сообщений с этим статусом пока нет.';
+      : 'Нет сообщений с этим статусом.';
     fill($('#reports-list'), result.items.map(renderReport));
     $('#reports-prev').disabled = offset === 0;
     $('#reports-next').disabled = offset + result.items.length >= result.total;
