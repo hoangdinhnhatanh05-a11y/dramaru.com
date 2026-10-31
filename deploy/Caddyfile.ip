@@ -1,6 +1,7 @@
 {
 	admin off
 	email {$ACME_EMAIL}
+	default_sni {$PUBLIC_IP}
 }
 
 # A public ACME IP certificate makes this URL usable before domain DNS is moved.
