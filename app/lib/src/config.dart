@@ -39,8 +39,8 @@ const iosReaderMode =
 // which also requires the com.apple.developer.storekit.external-link.account
 // entitlement, the SKExternalLinkAccount key in Info.plist and opening the
 // link through StoreKit's ExternalLinkAccount API (system disclosure sheet).
-// None of that is in ios/Runner yet: this flag only opens the URL directly,
-// which App Review rejects (3.1.1 / 3.1.3).
+// The native StoreKit bridge checks eligibility and opens Apple's system sheet.
+// This define must match the URL in Info.plist; it does not grant entitlement.
 const iosAccountLinkUrl = String.fromEnvironment('IOS_ACCOUNT_LINK_URL');
 
 // Integration tests may force reader mode on or off.

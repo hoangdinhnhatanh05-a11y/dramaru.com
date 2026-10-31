@@ -75,7 +75,7 @@ Kiểm tra `env/prod.json` trước khi build:
 - `PAYMENT_PROVIDER` = `tkassa`, `IOS_READER_MODE` = `true`;
 - với cấu hình reader mô tả trong tài liệu này: `ENABLE_DAILY_REWARDS`, `ENABLE_COIN_WALLET`,
   `ENABLE_PURCHASES` đều `false` (như mẫu `prod.example.json`);
-- `IOS_ACCOUNT_LINK_URL` **để trống** (xem `app/env/README.md`);
+- `IOS_ACCOUNT_LINK_URL` **để trống** khi chưa có quyền. Sau khi Apple cấp quyền, làm theo [cấu hình reader account link](ios-reader-account-link.md);
 - không có `TEST_SERVICE_ROLE_KEY` hay khóa bí mật nào: file này nằm trong app, ai cũng đọc được.
 
 Mỗi lần tải lên phải tăng số build: `version: 1.0.0+1` trong `app/pubspec.yaml`
@@ -239,5 +239,5 @@ thì app trắng màn hình và bị từ chối. Thử mở `https://api.<tên 
 - Đổi mật khẩu tài khoản demo (`docs/app-store-review.md`, mục 4).
 - Mỗi bản cập nhật: tăng `version` trong `pubspec.yaml`, build, tải lên, chọn build mới trong
   phiên bản mới và gửi duyệt lại.
-- Khi Apple cấp **External Link Account Entitlement** (nếu xin): làm phần native theo
-  `app/env/README.md` rồi mới đặt `IOS_ACCOUNT_LINK_URL`.
+- Khi Apple cấp **External Link Account Entitlement** (nếu xin): cấu hình entitlement, URL HTTPS và provisioning profile theo
+  [hướng dẫn](ios-reader-account-link.md) rồi mới đặt `IOS_ACCOUNT_LINK_URL`.

@@ -156,7 +156,7 @@ try {
     await page.waitForURL(/\?tag=/);
     await page.locator('#grid .dcard').first().waitFor();
     assert.equal(await page.locator('#catalog-title').textContent(), genre);
-    for (const tags of await page.locator('#grid .dcard-tags').allTextContents()) assert.ok(tags.length > 0);
+    assert.equal(await page.locator('#grid .dcard-tags').count(), 0, 'genres are shown only in the filter');
     await page.goto(`${SITE}/catalog/?sort=top`);
     await page.locator('#grid .dcard').first().waitFor();
     assert.equal(await page.locator('.tabs a[aria-current="page"]').textContent(), 'Топ');

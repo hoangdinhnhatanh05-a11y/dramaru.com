@@ -37,12 +37,13 @@ async function productTitle(productId) {
 }
 
 async function showPaid(order, user) {
-  const product = await productTitle(order.product_id);
+  const product = order.product ?? await productTitle(order.product_id);
   const lines = [];
   if (product?.kind === 'coins') lines.push(`На счёт зачислено ${product.coins + product.bonus_coins} монет.`);
   else if (order.vip_until) lines.push(`ВИП-доступ действует до ${formatDate(order.vip_until)}.`);
-  lines.push(`Откройте приложение и войдите с почтой ${user.email}: ВИП-доступ уже работает.`);
-  lines.push(`Кассовый чек отправлен на ${user.email}.`);
+  lines.push(product?.kind === 'coins'
+    ? `Откройте приложение и войдите с почтой ${user.email}: монеты уже доступны.`
+    : `Откройте приложение и войдите с почтой ${user.email}: ВИП-доступ уже работает.`);
   render('ok', 'Оплата прошла', lines, [button('/account/', 'Открыть профиль')]);
 }
 

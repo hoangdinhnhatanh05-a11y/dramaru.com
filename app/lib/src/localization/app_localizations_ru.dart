@@ -1152,4 +1152,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get relatedDramasFailed => 'Не удалось загрузить рекомендации.';
+
+  @override
+  String accountManageOnWebsite(String domain) {
+    return 'Управление аккаунтом на $domain';
+  }
+
+  @override
+  String get accountLinkUnavailable =>
+      'Ссылка управления аккаунтом сейчас недоступна. Повторите попытку позже.';
+
+  @override
+  String get vipRefreshStatus => 'Обновить статус доступа';
 }

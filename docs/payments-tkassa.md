@@ -3,6 +3,55 @@
 Tài liệu này dành cho chủ app (ИП, tài khoản T-Bank), làm lần lượt từ trên xuống.
 Phần 1 đến 6 chỉ làm một lần. Phần 7 đến 9 dùng khi vận hành.
 
+## Bản DEMO đang thử với DramaRU
+
+Terminal DEMO được lưu riêng trong `backend/supabase/functions/.env.tkassa-demo`
+(bỏ qua trong Git, quyền file 0600). Không sao chép khóa vào app hoặc gửi qua chat.
+Terminal DEMO có thể dùng gateway chính `https://securepay.tinkoff.ru`; môi trường
+thanh toán vẫn được ghi là `Test` theo terminal DEMO, không chỉ theo tên máy chủ.
+
+```bash
+cd backend
+npm run payments:demo:probe
+npm run functions:demo
+# Ở terminal khác, sau khi functions:demo đã sẵn sàng:
+npm run payments:demo:app-probe
+```
+
+- `payments:demo:probe` kiểm tra `CheckOrder → Init → GetState → Cancel → GetState`
+  với một phiên DEMO chưa thanh toán. Không nhập thẻ, không trừ tiền, không cộng
+  xu/VIP; chỉ hủy phiên do chính lần kiểm tra tạo và còn ở trạng thái chưa thanh toán.
+- `functions:demo` giữ cấu hình upload local, thay phần ngân hàng bằng terminal DEMO.
+  `TKASSA_DEV_AUTOCONFIRM=false` và `IAP_ALLOW_UNVERIFIED=false` là bắt buộc.
+- `payments:demo:app-probe` tạo tài khoản/gói tạm trên backend local, gọi đúng API
+  `tkassa-init` của app, xác nhận đơn đang chờ không được cộng xu, hủy phiên DEMO
+  chưa thanh toán rồi kiểm tra `GetState` cập nhật đơn thành `canceled`. Tự dọn dữ
+  liệu thử sau khi ngân hàng xác nhận hủy.
+- Khi chưa có API HTTPS công khai, dùng `TKASSA_DEMO_POLL_ONLY=true`. App/web hỏi
+  `GetState` và chỉ nhận quyền lợi khi T-Bank trả `CONFIRMED`, đúng terminal,
+  PaymentId, OrderId và số tiền. Nếu app/trang thanh toán đã đóng, phải kiểm tra
+  đơn lại để cập nhật; đây không thay thế webhook trên bản nhận tiền thật.
+- Không thay đổi NotificationURL của terminal dùng chung trong T-Business. Khi có
+  API riêng của DramaRU, truyền `TKASSA_NOTIFY_URL` trong từng Init của DramaRU.
+- URL quay về trong cấu hình DEMO hiện dành cho website local trên Mac. Khi thử
+  ngoài mạng local hoặc phát hành, thay bằng website HTTPS tương ứng.
+
+API Init thực tế trả trang thanh toán tại `pay.tbank-online.com`; host chính xác
+này được cho phép cùng các host T-Bank/Tinkoff, không cho phép tên miền nhìn tương tự.
+
+Kiểm thử xử lý tiền nội bộ (chạy Edge Functions với `.env.local` giả lập, không gọi ngân hàng):
+
+```bash
+npm run functions
+npm run test:payments
+```
+
+Kiểm tra chữ ký theo vector chính thức, trạng thái AUTHORIZED/CONFIRMED, thông báo
+trùng đồng thời, sai số tiền/PaymentId/terminal, quyền sở hữu đơn, hoàn tiền đến
+trước xác nhận và tài khoản đã xóa. Sản phẩm/đơn/tài khoản thử được xóa sau kiểm tra.
+Giá, số xu và số ngày VIP được chốt trong đơn; thay danh mục khi đơn đang chờ không
+thay đổi quyền lợi đã đặt mua. Hoàn tiền vẫn được đối soát thủ công như mục 8.
+
 Apple và Google không nhận thanh toán của người dùng ở Nga, nên app bán gói xu và vé VIP bằng
 **интернет-эквайринг của T-Bank** (T-Kassa): người dùng Android (và sau này trang web) bấm mua,
 app mở trang thanh toán của T-Bank (thẻ, СБП, T-Pay...), tiền về tài khoản ИП, hóa đơn điện tử
@@ -273,7 +322,9 @@ TKASSA_PASSWORD=local-test-password
 rồi chạy lại `npm run functions`. Khi đó bấm mua trong app sẽ thành công ngay (không mở trang
 T-Bank, `paymentUrl = null`), đơn đi qua đúng `confirm_payment_order()` như khi T-Bank báo thật.
 `tkassa-notify` dùng `local-test-password` để kiểm tra chữ ký, nên có thể giả thông báo bằng curl
-(lệnh mẫu trong ghi chú tích hợp). Chế độ này bị từ chối nếu `TKASSA_API_URL` là API thật mà có terminal.
+(lệnh mẫu trong ghi chú tích hợp). Chế độ này chỉ được chấp nhận với đúng
+`LocalTestDEMO` / `local-test-password` và API `rest-api-test`; terminal DEMO thật
+vẫn phải gọi ngân hàng và nhận trạng thái thanh toán từ đó.
 
 ## Trước khi mở bán, kiểm tra
 

@@ -6,9 +6,11 @@
 
 import { $, cfg, fill, h, initHeader, rpc, sb, sessionUser } from './core.js';
 import {
-  ageGate, ageMark, card, dramaUrl, episodeGrid, followButton, formatViews, isMediaUrl, loadDrama, loadDramas, loadEpisodes,
-  loadSeasons, plural, poster, seasonSwitch, tagChip, UUID, watchUrl,
+  ageGate, ageMark, card, dramaUrl, episodeGrid, followButton, formatViews, isMediaUrl, loadDrama, loadEpisodes,
+  loadProgress, loadRelated, loadSeasons, plural, poster, seasonSwitch, UUID, watchUrl,
 } from './catalog-data.js';
+import { resumeSeconds, resumeTarget } from './watch-state.js';
+import { initEpisodeReport } from './episode-report.js';
 
 const params = new URLSearchParams(location.search);
 const id = params.get('id') ?? '';
@@ -20,6 +22,7 @@ const info = $('#info');
 const playerError = $('#player-error');
 const prevBtn = $('#prev');
 const nextBtn = $('#next');
+const finished = $('#finished');
 
 let drama = null;
 let episodes = [];
@@ -28,6 +31,16 @@ let user = null;
 let counted = null; // episode id whose play was already counted
 let lastSaved = 0;
 let ageTimer = null;
+let activeEpisode = null;
+let mediaReady = false;
+let pendingSeek = null;
+let restoring = false;
+let autoplayWanted = false;
+let navigation = 0;
+let pendingProgress = null;
+let savingProgress = false;
+let retryProgress = false;
+let recoveryPosition = 0;
 const ageOverlay = $('#age-overlay');
 
 // 436-FZ: the age mark in a corner of the frame for the first 5 seconds of every episode, at least
@@ -50,77 +63,66 @@ const current = () => episodes.find((e) => e.order === ep);
 
 const paused = $('#paused');
 const details = $('#details');
-const SIMILAR_MIN = 6;
-const SIMILAR_MAX = 12;
 let similar = null; // loaded once per page
 
 const episodeCount = () => `${episodes.length} ${plural(episodes.length, 'серия', 'серии', 'серий')}`;
 
 function showPaused() {
-  if (video.ended || !video.currentTime || !lock.hidden || details.open) return;
+  if (!drama || !activeEpisode || !finished.hidden || video.ended || !video.currentTime || !lock.hidden || details.open || $('#report-dialog').open) return;
   $('#paused-title').textContent = drama.title;
   $('#paused-age').textContent = ageMark(drama.ageRating);
-  $('#paused-meta').textContent = [`Серия ${ep} из ${episodes.length}`, drama.tags.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+  $('#paused-meta').textContent = `Серия ${ep} из ${episodes.length}`;
   $('#paused-desc').textContent = drama.description ?? '';
   paused.hidden = false;
 }
 
-// the same first genre by popularity, topped up with popular series; never this series or its other seasons
-async function loadSimilar() {
-  const tag = drama.tags[0];
-  const [same, popular] = await Promise.all([
-    tag ? loadDramas({ tag, sort: 'top', limit: SIMILAR_MAX + 4 }) : [],
-    loadDramas({ sort: 'top', limit: SIMILAR_MAX + 4 }),
-  ]);
-  const skip = (d) => d.id === drama.id || (drama.seasonGroup && d.seasonGroup === drama.seasonGroup);
-  const seen = new Set();
-  const out = [];
-  const take = (list, upTo) => {
-    for (const d of list) {
-      if (out.length >= upTo) return;
-      if (skip(d) || seen.has(d.id)) continue;
-      seen.add(d.id);
-      out.push(d);
-    }
-  };
-  take(same, SIMILAR_MAX);
-  take(popular, SIMILAR_MIN);
-  return out;
+// Same related-series ranking and age filter as the mobile apps.
+async function renderRelated(container) {
+  container.replaceChildren(h('p', { class: 'muted' }, 'Загружаем…'));
+  try {
+    similar ??= loadRelated(drama.id, 6).catch((error) => { similar = null; throw error; });
+    const items = await similar;
+    container.replaceChildren(items.length
+      ? h('div', { class: 'grid3' }, items.map((d) => Object.assign(card(d), { href: watchUrl(d.id) })))
+      : h('p', { class: 'muted' }, 'Другие сериалы скоро появятся.'));
+  } catch {
+    container.replaceChildren(
+      h('p', { class: 'muted' }, 'Не удалось загрузить рекомендации.'),
+      h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => renderRelated(container) }, 'Попробовать ещё раз'));
+  }
 }
 
+let openingDetails = false;
 async function openDetails() {
-  paused.hidden = true;
+  if (openingDetails || details.open || !finished.hidden) return;
+  openingDetails = true;
   video.pause();
-  const grid = h('div', { class: 'grid3' }, h('p', { class: 'muted' }, 'Загружаем…'));
-  const followHere = await followButton(drama.id);
-  fill($('#details-body'),
-    h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: () => details.close() }, '✕'),
-    h('div', { class: 'sheet-head' },
-      h('span', { class: 'sheet-poster' }, poster(drama)),
-      h('div', { class: 'sheet-text' },
-        h('h2', { class: 'sheet-title', id: 'details-title' }, drama.title),
-        h('p', { class: 'sheet-meta' },
-          h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ` ${episodeCount()} · ▶ ${formatViews(drama.views)}`),
-        drama.tags.length ? h('div', { class: 'chips' }, drama.tags.map((t) => tagChip(t))) : null)),
-    h('div', { class: 'actions sheet-actions' },
-      h('button', {
-        type: 'button', class: 'btn btn-primary', onclick: () => { details.close(); video.play().catch(() => {}); },
-      }, '▶ Смотреть'),
-      followHere),
-    drama.description ? h('p', { class: 'drama-desc' }, drama.description) : null,
-    h('h3', { class: 'sheet-subtitle' }, 'Похожие сериалы'),
-    grid,
-  );
-  details.showModal();
+  paused.hidden = true;
+  const grid = h('div', { 'aria-live': 'polite' });
   try {
-    similar ??= await loadSimilar();
-    // a similar series opens straight in the player; the browser's back button returns here
-    grid.replaceChildren(...(similar.length
-      ? similar.map((d) => Object.assign(card(d), { href: watchUrl(d.id) }))
-      : [h('p', { class: 'muted' }, 'Пока нет похожих сериалов.')]));
+    const followHere = await followButton(drama.id);
+    fill($('#details-body'),
+      h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Закрыть', onclick: () => details.close() }, '✕'),
+      h('div', { class: 'sheet-head' },
+        h('span', { class: 'sheet-poster' }, poster(drama)),
+        h('div', { class: 'sheet-text' },
+          h('h2', { class: 'sheet-title', id: 'details-title' }, drama.title),
+          h('p', { class: 'sheet-meta' },
+            h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ` ${episodeCount()} · ▶ ${formatViews(drama.views)}`))),
+      h('div', { class: 'actions sheet-actions' },
+        h('button', {
+          type: 'button', class: 'btn btn-primary', onclick: () => { details.close(); video.play().catch(() => {}); },
+        }, '▶ Смотреть'),
+        followHere),
+      drama.description ? h('p', { class: 'drama-desc' }, drama.description) : null,
+      h('h3', { class: 'sheet-subtitle' }, 'Похожие сериалы'),
+      grid,
+    );
+    details.showModal();
+    renderRelated(grid);
   } catch {
-    grid.replaceChildren(h('p', { class: 'muted' }, 'Не удалось загрузить похожие сериалы.'));
-  }
+    showPaused();
+  } finally { openingDetails = false; }
 }
 
 $('#paused-more').addEventListener('click', openDetails);
@@ -130,7 +132,7 @@ details.addEventListener('click', (event) => {
 details.addEventListener('close', async () => {
   // "В мой список" may have changed in the sheet: repaint the button beside the player
   if (user) {
-    follow = await followButton(drama.id);
+    follow = await followButton(drama.id).catch(() => follow);
     renderInfo(current());
   }
   if (video.paused) showPaused();
@@ -139,6 +141,15 @@ video.addEventListener('pause', showPaused);
 video.addEventListener('play', () => { paused.hidden = true; });
 
 function stopVideo() {
+  // Detach the episode before pause/load events: their old time must never be
+  // saved against the episode being opened next.
+  activeEpisode = null;
+  mediaReady = false;
+  pendingSeek = null;
+  restoring = false;
+  autoplayWanted = false;
+  clearTimeout(ageTimer);
+  ageOverlay.hidden = true;
   if (hls) {
     hls.destroy();
     hls = null;
@@ -166,12 +177,17 @@ function attach(url) {
 }
 
 function showError() {
-  playerError.textContent = 'Не удалось воспроизвести серию. Обновите страницу или попробуйте позже.';
+  if (activeEpisode?.order === ep && video.currentTime > 0) recoveryPosition = video.currentTime;
+  fill(playerError,
+    h('p', {}, 'Не удалось воспроизвести серию. Проверьте соединение и попробуйте ещё раз.'),
+    h('button', { type: 'button', class: 'btn btn-secondary', onclick: async (event) => {
+      event.currentTarget.disabled = true;
+      await go(ep, true, { push: false, seconds: recoveryPosition, requireFresh: true });
+    } }, 'Повторить'));
   playerError.hidden = false;
 }
 
 function renderInfo(e) {
-  const tags = drama.tags.length ? h('div', { class: 'chips' }, drama.tags.map((t) => tagChip(t))) : null;
   fill(info,
     h('nav', { class: 'crumbs', 'aria-label': 'Навигация' },
       h('a', { href: '/' }, 'Главная'), ' › ',
@@ -181,7 +197,6 @@ function renderInfo(e) {
     h('a', { class: 'watch-drama', href: dramaUrl(drama.id) }, drama.title),
     seasons.length > 1 ? seasonSwitch(seasons, drama.id) : null,
     follow ? h('div', { class: 'actions watch-actions' }, follow) : null,
-    tags,
     drama.description ? h('p', { class: 'drama-desc' }, drama.description) : null,
     h('h2', { class: 'watch-episodes-title' }, `Серии (${episodes.length})`),
     episodeGrid(drama.id, episodes, ep),
@@ -201,11 +216,16 @@ function renderInfo(e) {
   const following = last ? nextSeason() : null;
   nextBtn.disabled = last && !following;
   nextBtn.textContent = following ? `Сезон ${following.season} ›` : 'Следующая ›';
+  $('#report-open').disabled = !e;
   return e;
 }
 
-function show(e, autoplay) {
+function show(e, autoplay, seconds = 0) {
   stopVideo();
+  recoveryPosition = seconds;
+  finished.hidden = true;
+  video.hidden = false;
+  video.inert = false;
   paused.hidden = true;
   playerError.hidden = true;
   video.poster = isMediaUrl(e?.cover_url) ? e.cover_url : '';
@@ -230,24 +250,83 @@ function show(e, autoplay) {
   }
   lock.hidden = true;
   video.controls = true;
+  activeEpisode = e;
+  pendingSeek = seconds;
+  lastSaved = 0;
+  autoplayWanted = autoplay;
   attach(e.play_url);
-  if (autoplay) video.play().catch(() => {});
 }
 
-async function go(target, autoplay) {
+function playWhenReady() {
+  if (autoplayWanted && !document.hidden && !details.open && !$('#report-dialog').open && finished.hidden) {
+    video.play().catch(() => {});
+  }
+  autoplayWanted = false;
+}
+
+video.addEventListener('loadedmetadata', () => {
+  if (!activeEpisode || pendingSeek === null) return;
+  const seconds = resumeSeconds(pendingSeek, video.duration);
+  pendingSeek = null;
+  if (seconds > 0) {
+    restoring = true;
+    video.currentTime = seconds;
+  } else {
+    mediaReady = true;
+    playWhenReady();
+  }
+});
+video.addEventListener('seeked', () => {
+  if (!restoring || !activeEpisode) return;
+  restoring = false;
+  mediaReady = true;
+  playWhenReady();
+});
+
+async function go(target, autoplay, { push = true, seconds = 0, requireFresh = false } = {}) {
   if (!episodes.some((x) => x.order === target)) return;
+  const request = ++navigation;
+  saveProgress(true);
+  stopVideo();
   ep = target;
-  history.pushState(null, '', watchUrl(drama.id, ep));
+  recoveryPosition = seconds;
+  paused.hidden = true;
+  if (push) history.pushState(null, '', watchUrl(drama.id, ep));
   try {
-    episodes = await loadEpisodes(drama.id); // fresh signed links
+    const fresh = await loadEpisodes(drama.id); // fresh signed links
+    if (request !== navigation) return;
+    episodes = fresh;
   } catch {
+    if (request !== navigation) return;
+    if (requireFresh) {
+      showError();
+      return;
+    }
     // keep the old list; a stale link shows the error below
   }
+  if (request !== navigation) return;
   const e = current();
   renderInfo(e);
-  show(e, autoplay);
+  show(e, autoplay, seconds);
   window.scrollTo({ top: 0 });
 }
+
+function showFinished() {
+  if (!finished.hidden) return;
+  clearTimeout(ageTimer);
+  ageOverlay.hidden = true;
+  paused.hidden = true;
+  playerError.hidden = true;
+  video.controls = false;
+  video.hidden = true;
+  video.inert = true;
+  finished.hidden = false;
+  finished.scrollTop = 0;
+  finished.focus({ preventScroll: true });
+  renderRelated($('#finished-related'));
+}
+
+$('#replay').addEventListener('click', () => go(episodes[0].order, true));
 
 prevBtn.addEventListener('click', () => {
   const prev = episodes.filter((x) => x.order < ep).at(-1);
@@ -260,17 +339,24 @@ function goNext() {
     return;
   }
   const season = nextSeason();
-  if (season) location.assign(watchUrl(season.id, 1));
+  if (season) {
+    saveProgress(true);
+    location.assign(watchUrl(season.id, 1));
+  } else showFinished();
 }
 nextBtn.addEventListener('click', goNext);
-video.addEventListener('ended', goNext);
+video.addEventListener('ended', () => {
+  if (!activeEpisode || !mediaReady || !video.ended) return;
+  saveProgress(true);
+  goNext();
+});
 video.addEventListener('error', () => {
   if (video.getAttribute('src')) showError();
 });
 
 // play counter (once per episode view) and, for signed-in viewers, "continue watching" in the app
 video.addEventListener('playing', () => {
-  const e = current();
+  const e = activeEpisode;
   if (e && counted !== e.vid) {
     counted = e.vid;
     flashAgeMark();
@@ -278,23 +364,56 @@ video.addEventListener('playing', () => {
   }
 });
 function saveProgress(force) {
-  if (!user || !drama || !video.currentTime) return;
+  if (!user || !drama || !activeEpisode || !mediaReady || restoring || !video.currentTime) return;
   if (!force && Date.now() - lastSaved < 10000) return;
   lastSaved = Date.now();
-  rpc('save_progress', {
-    p_drama_id: drama.id, p_episode_number: ep, p_position_seconds: Math.floor(video.currentTime),
-  }).catch(() => {});
+  const payload = {
+    p_drama_id: drama.id, p_episode_number: activeEpisode.order,
+    p_position_seconds: Math.floor(video.currentTime),
+  };
+  pendingProgress = { owner: user.id, payload };
+  flushProgress();
+}
+
+// Keep only the latest unsaved position, serialize requests, and retry it when
+// connectivity returns. Never transfer queued history to a different account.
+async function flushProgress(retry = false) {
+  if (savingProgress) {
+    if (retry) retryProgress = true;
+    return;
+  }
+  savingProgress = true;
+  try {
+    while (pendingProgress) {
+      const item = pendingProgress;
+      if ((await sessionUser())?.id === item.owner) await rpc('save_progress', item.payload);
+      if (pendingProgress === item) pendingProgress = null;
+    }
+  } catch {
+    // Retain the last position while offline; another save or online event retries it.
+  } finally {
+    savingProgress = false;
+    if (retryProgress) { retryProgress = false; flushProgress(); }
+  }
 }
 video.addEventListener('timeupdate', () => saveProgress(false));
 video.addEventListener('pause', () => saveProgress(true));
 
 window.addEventListener('popstate', () => {
   const back = Number.parseInt(new URLSearchParams(location.search).get('ep'), 10) || 1;
-  ep = back;
-  const e = current();
-  renderInfo(e);
-  show(e, false);
+  go(back, false, { push: false });
 });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(true); });
+window.addEventListener('pagehide', () => saveProgress(true));
+window.addEventListener('online', () => flushProgress(true));
+
+initEpisodeReport(() => {
+  const e = current();
+  return drama && e ? {
+    id: e.vid, dramaId: drama.id, title: drama.title, order: e.order,
+    seconds: activeEpisode?.vid === e.vid ? video.currentTime : 0,
+  } : null;
+}, () => { video.pause(); paused.hidden = true; });
 
 async function start() {
   if (!UUID.test(id)) {
@@ -306,7 +425,11 @@ async function start() {
     [drama, episodes, follow] = await Promise.all([loadDrama(id), loadEpisodes(id), followButton(id)]);
     seasons = drama ? await loadSeasons(drama.seasonGroup).catch(() => []) : [];
   } catch {
-    info.replaceChildren(h('p', { class: 'alert error' }, 'Не удалось загрузить серию. Обновите страницу.'));
+    const retry = h('button', { type: 'button', class: 'btn btn-secondary', onclick: async () => {
+      retry.disabled = true;
+      try { await start(); } finally { retry.disabled = false; }
+    } }, 'Попробовать ещё раз');
+    info.replaceChildren(h('p', { class: 'alert error' }, 'Не удалось загрузить серию. Проверьте соединение.'), retry);
     return;
   }
   if (!drama || !episodes.length) {
@@ -318,12 +441,19 @@ async function start() {
     return;
   }
   if (!current()) ep = episodes[0].order;
+  let seconds = 0;
+  if (user && params.get('resume') === '1') {
+    const progress = await loadProgress(drama.id).catch(() => null);
+    const target = resumeTarget(progress, episodes, ep);
+    ep = target.episode;
+    seconds = target.seconds;
+  }
   // horizontal series (orientation = 1) get a 16:9 player instead of the vertical one
   $('.watch-grid').classList.toggle('is-landscape', drama.landscape);
-  history.replaceState(null, '', watchUrl(drama.id, ep));
+  history.replaceState(null, '', watchUrl(drama.id, ep, { resume: params.get('resume') === '1' }));
   const e = current();
   renderInfo(e);
-  show(e, false);
+  show(e, false, seconds);
 }
 
 initHeader();

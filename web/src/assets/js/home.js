@@ -1,12 +1,11 @@
-// Home: a banner carousel, then rows (new, top, recommended, one per popular genre).
+// Home: a banner carousel, then new, top and recommended series.
 // Phones get a three-column "Популярное" grid instead of the banner and the Top-10 row (CSS decides).
 
 import { $, h, initHeader, sessionUser } from './core.js';
 import {
-  card, catalogUrl, countTags, dramaUrl, loadChannel, loadContinue, loadMyList, poster, row, watchUrl,
+  card, catalogUrl, dramaUrl, loadChannel, loadContinue, loadMyList, poster, row, watchUrl,
 } from './catalog-data.js';
 
-const GENRE_ROWS = 4;
 const PHONE_GRID = 9;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -17,7 +16,6 @@ function slide(d, index, total) {
       h('a', { class: 'hero-poster', href: dramaUrl(d.id), tabindex: '-1', 'aria-hidden': 'true' }, poster(d, { loading: index ? 'lazy' : 'eager' })),
       h('div', { class: 'hero-text' },
         h('h2', { class: 'hero-title' }, d.title),
-        d.tags.length ? h('div', { class: 'hero-tags' }, d.tags.slice(0, 3).map((t) => h('a', { class: 'chip', href: catalogUrl(t) }, t))) : null,
         d.description ? h('p', { class: 'hero-desc' }, d.description) : null,
         h('div', { class: 'actions' },
           h('a', { class: 'btn btn-primary', href: watchUrl(d.id) }, '▶ Смотреть'),
@@ -95,7 +93,7 @@ async function render() {
     if (resume.length) {
       const r = row('Продолжить просмотр', resume, { more: '/my/', notes: resume.map((d) => `Серия ${d.lastEpisode}`) });
       // a card opens the episode the viewer stopped at, not the series page
-      r.querySelectorAll('.dcard').forEach((a, i) => { a.href = watchUrl(resume[i].id, resume[i].lastEpisode); });
+      r.querySelectorAll('.dcard').forEach((a, i) => { a.href = watchUrl(resume[i].id, resume[i].lastEpisode, { resume: true }); });
       rows.push(r);
     }
     if (mine.length) rows.push(row('Мой список', mine, { more: '/my/' }));
@@ -110,10 +108,6 @@ async function render() {
     rows.push(r);
   }
   if (all.length) rows.push(row('Рекомендуем', all.slice(0, 12), { more: catalogUrl() }));
-  for (const tag of countTags(all).slice(0, GENRE_ROWS)) {
-    const list = all.filter((d) => d.tags.includes(tag));
-    if (list.length) rows.push(row(tag, list.slice(0, 12), { more: catalogUrl(tag) }));
-  }
   $('#rows').replaceChildren(...(rows.length ? rows : [h('div', { class: 'wrap' }, h('p', { class: 'muted' }, 'Сериалы скоро появятся.'))]));
 }
 

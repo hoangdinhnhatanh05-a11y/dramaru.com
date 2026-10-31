@@ -13,12 +13,12 @@ ngoài lúc chạy, vì ở Nga các CDN đó bị bóp băng thông). Thư vi�
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `/` | Trang chủ kiểu ReelShort. Điện thoại: lưới 3 cột «Популярное», không banner. Máy tính: banner tự chuyển + hàng Топ-10. Sau đó hàng Новинки / Рекомендуем / theo thể loại |
+| `/` | Trang chủ kiểu ReelShort. Điện thoại: lưới 3 cột «Популярное», không banner. Máy tính: banner tự chuyển + hàng Топ-10. Sau đó hàng Новинки / Рекомендуем; tag chỉ hiển thị trong bộ lọc Жанры |
 | `/catalog/` | Жанры: lọc theo thể loại, sắp xếp Рекомендуем / Новинки (`?sort=new`) / Популярные (`?sort=top`) |
-| `/drama/?id=…` | Trang phim: bìa, mô tả, thể loại, nút «♡ В мой список», «Продолжить: серия N», nút chuyển «Сезон 1 · Сезон 2» nếu phim có nhiều phần, danh sách tập (tập khóa có biểu tượng), phim tương tự |
-| `/watch/?id=…&ep=N` | Xem tập trên web: trình phát dọc 9:16, tự sang tập sau; tập khóa hiện «доступна с ВИП-доступом». Tạm dừng thì hiện tên phim, tập, tóm tắt và «Подробнее»; bấm vào mở bảng chi tiết kèm «Похожие сериалы» (giống app) |
+| `/drama/?id=…` | Trang phim: bìa, mô tả, nút «♡ В мой список», «Продолжить: серия N» (kể cả tập 1), nút chuyển «Сезон 1 · Сезон 2» nếu phim có nhiều phần, danh sách tập (tập khóa có biểu tượng), phim tương tự |
+| `/watch/?id=…&ep=N` | Xem tập trên web, tự sang tập sau; tập khóa hiện «доступна с ВИП-доступом». Hết bộ hiện «Вы посмотрели все серии!», xem lại từ đầu và tối đa 6 phim gợi ý. Có nút báo lỗi gửi riêng vào admin. Tạm dừng mở được bảng chi tiết và phim tương tự |
 | `/search/` | Tìm theo tên hoặc thể loại |
-| `/my/` | «Моё»: «Продолжить просмотр» (xem tiếp đúng tập đang xem) và «Мой список» (phim đã bấm ♡). Dùng chung với app |
+| `/my/` | «Моё»: «Продолжить просмотр» (xem tiếp đúng tập và giây đang xem) và «Мой список» (phim đã bấm ♡). Dùng chung với app |
 | `/vip/` | Chọn gói VIP, nút «Оплатить» → trang thanh toán của T-Bank |
 | `/login/` | Đăng nhập bằng email và mã gửi qua thư (không mật khẩu); ô đồng ý xử lý dữ liệu (bắt buộc), ô nhận tin (tùy chọn) |
 | `/account/` | Email, hạn VIP, lịch sử thanh toán, đăng xuất, xóa tài khoản |
@@ -156,6 +156,22 @@ Trong văn bản Согласие, chữ trên nút là **«Получить к�
   xác nhận việc chỉ đăng nhập bằng email (xem `docs/legal/README.md`, mục 5.1).
 
 ## Kiểm thử tự động
+
+`npm test` kiểm tra URL thanh toán và luồng trình phát trong DOM cô lập: tiếp tục
+đúng giây, không ghi nhầm tiến độ khi đổi tập, bỏ kết quả tải cũ, kết thúc/xem lại,
+gợi ý lỗi/trống, chuyển mùa, báo lỗi có kiểm tra tài khoản và chống gửi trùng.
+Các bài DOM dùng Linkedom; chúng không thay thế kiểm tra giải mã video trên trình duyệt.
+
+Khi mất mạng, trình phát cho thử lại ngay trong trang, lấy liên kết video mới và giữ
+vị trí xem. Tiến độ chưa gửi được được giữ trong bộ nhớ của trang và gửi lại khi
+có sự kiện kết nối lại; đổi tài khoản sẽ không ghi tiến độ của người cũ sang người mới.
+Đóng hẳn tab trước khi có mạng vẫn có thể mất phần tiến độ chưa đồng bộ.
+Thư viện phân biệt lỗi tải dữ liệu với danh sách thực sự trống và có nút thử lại.
+
+Nút xem tiếp thêm `resume=1`; trình phát đọc `get_drama_progress` của tài khoản
+hiện tại rồi tua sau khi tải metadata. Chọn tập trực tiếp hoặc xem lại luôn bắt đầu
+từ đầu. Gợi ý dùng `get_related_dramas` cùng bộ lọc tuổi với app; báo lỗi dùng
+`submit_episode_report` với `platform=web`, không có bình luận công khai.
 
 `tests/e2e.mjs` chạy trình duyệt ảo (Playwright) qua toàn bộ luồng trên Supabase của máy: số mới →
 mã đăng nhập từ Mailpit → mua VIP → trang Профиль → đăng nhập lại → xóa tài khoản. Nó cũng kiểm tra CSP,

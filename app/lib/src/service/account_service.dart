@@ -57,7 +57,9 @@ class _Account extends ChangeNotifier {
   }
 
   Future<void> refreshWallet() async {
+    final owner = userId;
     final wallet = await Request.rpc(GET_MY_WALLET);
+    if (owner != userId) return;
     if (wallet is Map<String, dynamic>) {
       _coins = wallet['coins'] as int? ?? 0;
       _isVip = wallet['is_vip'] as bool? ?? false;

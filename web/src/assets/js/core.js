@@ -89,15 +89,7 @@ export function safeNext(value, fallback = '/account/') {
 
 export const loginUrl = (next) => `/login/?next=${encodeURIComponent(next)}`;
 
-// the payment form T-Bank returns in PaymentURL (securepayments.tinkoff.ru, *.tbank.ru)
-export function isPaymentUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && /(^|\.)(tinkoff|tbank)\.ru$/.test(url.hostname);
-  } catch {
-    return false;
-  }
-}
+export { isPaymentUrl } from './payment-url.js';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -10,7 +10,8 @@ const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFra
 export const formatViews = (n) => compact.format(Number(n) || 0);
 
 export const dramaUrl = (id) => `/drama/?id=${encodeURIComponent(id)}`;
-export const watchUrl = (id, ep = 1) => `/watch/?id=${encodeURIComponent(id)}&ep=${Number(ep) || 1}`;
+import { watchUrl } from './watch-state.js';
+export { watchUrl };
 export const catalogUrl = (tag, sort) => {
   const q = new URLSearchParams();
   if (tag) q.set('tag', tag);
@@ -170,6 +171,21 @@ export async function loadEpisodes(id) {
   return data ?? [];
 }
 
+export async function loadRelated(id, limit = 6) {
+  const { data, error } = await sb.rpc('get_related_dramas', {
+    p_drama_id: id, p_limit: limit, p_include_adult: adultConfirmed(),
+  });
+  if (error) throw error;
+  return visible((data ?? []).map(fromMeta));
+}
+
+export async function loadProgress(id) {
+  if (!(await sessionUser())) return null;
+  const { data, error } = await sb.rpc('get_drama_progress', { p_drama_id: id });
+  if (error) throw error;
+  return data;
+}
+
 // genres ordered by how many series have them
 export async function loadGenres() {
   let q = sb.from('dramas').select('tags').limit(1000);
@@ -206,8 +222,7 @@ export function card(d, { rank, note } = {}) {
       h('span', { class: 'dcard-views', 'aria-label': `Просмотров: ${formatViews(d.views)}` }, `▶ ${formatViews(d.views)}`),
       h('span', { class: 'dcard-age', 'aria-label': `Возрастная категория ${ageMark(d.ageRating)}` }, ageMark(d.ageRating))),
     h('span', { class: 'dcard-title' }, d.title),
-    note ? h('span', { class: 'dcard-note' }, note)
-      : d.tags.length ? h('span', { class: 'dcard-tags' }, d.tags.slice(0, 2).join(' · ')) : null);
+    note ? h('span', { class: 'dcard-note' }, note) : null);
 }
 
 export function row(title, dramas, { more, ranked, notes } = {}) {

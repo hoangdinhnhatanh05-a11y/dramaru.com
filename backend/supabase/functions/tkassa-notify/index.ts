@@ -15,6 +15,7 @@ import {
   applyPaymentStatus,
   isUuid,
   parseLossless,
+  paymentPayloadForStorage,
   tkassaConfig,
   tkassaEnvironment,
   verifyTkassaToken,
@@ -43,7 +44,7 @@ Deno.serve(async (req) => {
   try {
     const text = await req.text();
     params = parseLossless(text);
-    raw = JSON.parse(text);
+    raw = paymentPayloadForStorage(params);
   } catch {
     return reply('BAD_REQUEST', 400);
   }
@@ -66,7 +67,8 @@ Deno.serve(async (req) => {
     return reply('OK');
   }
 
-  delete raw.Token;
+  if (status === 'CONFIRMED' && params.Success !== true) return reply('BAD_REQUEST', 400);
+
   try {
     const result = await applyPaymentStatus(admin, {
       orderId,

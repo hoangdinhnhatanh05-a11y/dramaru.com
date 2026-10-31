@@ -36,6 +36,9 @@ Người xem ở Nga
 ## Tính năng
 
 - **Thông báo:** nhắc nhận quà theo giờ tự chọn và xem tiếp phim đang dở; bật/tắt riêng trong Hồ sơ. [Cách hoạt động và kiểm tra](docs/notifications.md).
+- **iOS reader:** quản lý tài khoản qua liên kết StoreKit sau khi Apple cấp quyền;
+  tự cập nhật VIP khi quay lại app, có nút cập nhật quyền xem trên tập khóa.
+  [Cấu hình và điều kiện bật liên kết](docs/ios-reader-account-link.md).
 
 - **Trang chủ** kiểu ReelShort: logo + ô tìm kiếm trên một hàng; tab «Популярное · Новинки · Топ», chọn thể loại trong bộ lọc;
   lưới 3 cột ảnh bìa (nhãn «ТОП‑N» / «Новинка» / «Сезон N», nhãn tuổi, lượt xem); thẻ nổi **«Продолжить»**
@@ -142,7 +145,7 @@ nằm trong bảng `store_products`.
 
 ## Chưa làm
 
-- Build và thử Android (cần cài Android Studio), nộp RuStore / Google Play.
+- Nộp bản Android đã kiểm thử lên RuStore / Google Play theo cấu hình cửa hàng.
 - Nút «Управление аккаунтом» dẫn ra trang web trong app iOS: cần Apple cấp External Link Account
   Entitlement trước (xem `app/env/README.md`).
 - Đổi Bundle ID `com.phimnganai.phimNganAi` và icon tạm trước lần tải lên App Store đầu tiên.

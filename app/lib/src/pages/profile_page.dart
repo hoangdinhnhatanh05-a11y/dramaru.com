@@ -12,6 +12,7 @@ import 'package:phim_ngan_ai/src/service/store_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/avatar.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/checkin.dart';
+import 'package:phim_ngan_ai/src/widgets/reader_account_link.dart';
 
 // "Профиль": account, wallet, VIP, check-in, consents and settings.
 // Rewards, wallet and purchase links follow their own feature switches.
@@ -35,6 +36,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _refresh() async {
     await account.refreshWallet();
+    if (!mounted) return;
     setState(() => _generation++);
     await _loadMarketing();
   }
@@ -332,12 +334,7 @@ class _ProfilePageState extends State<ProfilePage> {
           item(Icons.login, l10n.signIn, _signIn)
         else
           item(Icons.logout, l10n.menuSignOut, _signOut),
-        // only for Apple's External Link Account Entitlement, empty in App
-        // Store builds until it is integrated (see iosAccountLinkUrl): one
-        // informational link, no prices or purchase wording around it
-        if (readerMode && iosAccountLinkUrl.isNotEmpty)
-          item(Icons.manage_accounts_outlined, l10n.menuAccountManage,
-              () => open(iosAccountLinkUrl)),
+        if (readerMode) const ReaderAccountLink(),
         SwitchListTile(
           key: const Key('marketing-switch'),
           secondary: const Icon(Icons.campaign_outlined, color: Colors.white70),

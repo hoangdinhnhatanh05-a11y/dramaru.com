@@ -22,6 +22,7 @@ const ERRORS = {
 
 let user = null;
 let products = [];
+let checkoutConfig = null;
 
 const selected = () => products.find((p) => p.id === form.elements.product?.value);
 
@@ -39,7 +40,7 @@ function planCard(p) {
 function update() {
   const p = selected();
   hide(payError);
-  payBtn.disabled = !p;
+  payBtn.disabled = !p || (user && !checkoutConfig);
   total.textContent = p ? formatRub(p.price_rub_kopecks) : '—';
   if (!p) return;
   payBtn.textContent = user ? `Оплатить ${formatRub(p.price_rub_kopecks)}` : 'Войти и оплатить';
@@ -72,9 +73,21 @@ async function render() {
 
 async function renderAccount() {
   if (!user) return;
+  try {
+    checkoutConfig = await callFunction('tkassa-init', { action: 'configuration' });
+    if (checkoutConfig.mode === 'demo') {
+      show($('#payment-mode'), 'Тестовая оплата Т-Банка. Реальные деньги не списываются. Используйте только тестовые реквизиты карты.');
+    } else if (checkoutConfig.mode === 'local') {
+      show($('#payment-mode'), 'Локальная проверка оплаты: банк не вызывается, заказ подтверждается автоматически.');
+    }
+    update();
+  } catch {
+    show(payError, 'Платёжный сервис временно недоступен. Обновите страницу и попробуйте снова.');
+    payBtn.disabled = true;
+  }
   const receipt = $('#receipt-note');
   // 54-FZ art. 1.2 p. 5: the receipt goes to the address the buyer gave before paying
-  if (user.email) show(receipt, `Кассовый чек будет направлен на адрес электронной почты ${user.email}.`);
+  if (user.email && checkoutConfig?.receiptEnabled) show(receipt, `Кассовый чек будет направлен на адрес электронной почты ${user.email}.`);
   const wallet = await rpc('get_my_wallet').catch(() => null);
   if (wallet?.is_vip) {
     show($('#vip-status'), `ВИП-доступ уже действует до ${formatDate(wallet.vip_until)}. Новый срок добавится к текущему.`);
@@ -108,9 +121,8 @@ form.addEventListener('submit', async (event) => {
       await relogin(`/vip/?plan=${encodeURIComponent(p.id)}`);
       return;
     }
-    show(payError, ERRORS[error.code] ?? 'Не удалось начать оплату. Попробуйте ещё раз через несколько минут.');
-    payBtn.disabled = false;
     update();
+    show(payError, ERRORS[error.code] ?? 'Не удалось начать оплату. Попробуйте ещё раз через несколько минут.');
   }
 });
 

@@ -59,6 +59,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   bool _resume = false;
   bool _playbackFinished = false;
   bool _openingDrama = false;
+  Future<void>? _accessRefresh;
 
   Timer? _progressTimer;
   int? _savedOrder;
@@ -278,7 +279,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     });
   }
 
-  changePlayerState(isNeedPause) {
+  changePlayerState(isNeedPause) async {
     if (!mounted) {
       return;
     }
@@ -290,10 +291,15 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       } catch (_) {/* player may still be loading */}
       currentPlaybackController?.pause();
     } else {
+      if (readerMode && currentPlaybackController?.isVip == true) {
+        await _refreshAccess();
+        if (!mounted) return;
+      }
       if (!_playbackFinished &&
           _adultGate == null &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           ModalRoute.of(context)?.isCurrent == true) {
-        currentPlaybackController?.play();
+        playerController.getCurrentVideoController()?.play();
       } else {
         currentPlaybackController?.pause();
       }
@@ -341,29 +347,40 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   // After buying VIP or when the server already treats the viewer as VIP:
   // reload the episode list, which now comes back fully unlocked.
   Future<void> _reloadEpisodes() async {
-    await dramaService.loadDramaList();
-    playerController.updateVideo(dramaService.dramaList);
-    if (!mounted) {
+    final service = dramaService;
+    final player = playerController;
+    await service.loadDramaList();
+    if (!mounted || service != dramaService || player != playerController) {
       return;
     }
+    player.updateVideo(service.dramaList);
     setState(() {});
     Future.microtask(() {
-      playerController.getCurrentVideoController()?.play();
+      if (mounted &&
+          player == playerController &&
+          !_playbackFinished &&
+          _adultGate == null &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        player.getCurrentVideoController()?.play();
+      }
     });
   }
 
   // Reader mode: nothing is sold in the app and unlock_episodes is never
   // called. A locked episode only checks whether the account has VIP by now
   // (bought on the website, or after signing in) and reloads the episodes.
-  Future<void> _refreshAccess() async {
+  Future<void> _refreshAccess() => _accessRefresh ??=
+      _refreshAccessNow().whenComplete(() => _accessRefresh = null);
+
+  Future<void> _refreshAccessNow() async {
     try {
       await account.refreshWallet();
+      if (account.isVip && mounted) {
+        await _reloadEpisodes();
+      }
     } catch (e) {
       _logger.w('refresh wallet failed: $e');
-      return;
-    }
-    if (account.isVip && mounted) {
-      await _reloadEpisodes();
     }
   }
 

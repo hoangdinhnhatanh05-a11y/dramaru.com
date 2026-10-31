@@ -4,6 +4,19 @@ import XCTest
 @testable import Runner
 
 class RunnerTests: XCTestCase {
+  func testReaderAccountLinkRequiresAStaticHttpsDestination() {
+    let valid = "https://drama.example.test/account/"
+    XCTAssertEqual(ReaderAccountLinkBridge.configuredURL(in: ["SKExternalLinkAccount": ["*": valid]]), valid)
+    XCTAssertNil(ReaderAccountLinkBridge.configuredURL(in: [:]))
+    for invalid in ["http://drama.example.test/account/", "https://localhost/account/",
+      "https://drama.example.test/account/?email=private", "https://drama.example.test/account/#offer",
+      "https://user:password@drama.example.test/account/", "not a URL"] {
+      XCTAssertNil(ReaderAccountLinkBridge.configuredURL(in: ["SKExternalLinkAccount": ["*": invalid]]))
+    }
+    XCTAssertNil(ReaderAccountLinkBridge.configuredURL(in: ["SKExternalLinkAccount": ["RU": valid]]))
+    XCTAssertNil(ReaderAccountLinkBridge.configuredURL(in: ["SKExternalLinkAccount": ["*": valid, "RU": "https://other.example.test/"]]))
+  }
+
   @MainActor
   func testNativeCoverFollowsSceneCaptureAndAppSwitcherState() throws {
     guard #available(iOS 17.0, *) else { throw XCTSkip("Scene capture traits require iOS 17") }

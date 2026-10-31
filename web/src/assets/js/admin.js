@@ -6,7 +6,7 @@
 // - данные с сервера попадают на страницу только через textContent (h()/fill());
 // - сервер сам решает, кто админ и что можно сохранить; страница только показывает.
 
-import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETWORK_TEXT } from './core.js';
+import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETWORK_TEXT, initHeader } from './core.js';
 
 import { initReports, loadReports } from './admin-reports.js';
 
@@ -377,6 +377,7 @@ async function saveSettings(e) {
   }
 }
 
+initHeader();
 init().catch((e) => {
   hide($('#admin-loading'));
   show($('#admin-error'), NETWORK_TEXT);

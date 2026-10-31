@@ -7,10 +7,37 @@ import 'package:phim_ngan_ai/src/theme.dart';
 // Reader mode (iOS): shown on a locked episode instead of the unlock dialog.
 // Neutral on purpose: no price, no purchase wording, no link. A guest can
 // sign in to the account that already has VIP.
-class VipOnlyNotice extends StatelessWidget {
+class VipOnlyNotice extends StatefulWidget {
   const VipOnlyNotice({super.key, this.onSignedIn});
 
-  final VoidCallback? onSignedIn;
+  final Future<void> Function()? onSignedIn;
+
+  @override
+  State<VipOnlyNotice> createState() => _VipOnlyNoticeState();
+}
+
+class _VipOnlyNoticeState extends State<VipOnlyNotice> {
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await account.refreshWallet();
+      await widget.onSignedIn?.call();
+      if (mounted && !account.isVip) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.l10n.vipInactive)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.somethingWentWrong)));
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,10 +80,19 @@ class VipOnlyNotice extends StatelessWidget {
                     final signedIn =
                         await showAccountSheet(context, AccountSheetMode.login);
                     if (signedIn == true) {
-                      onSignedIn?.call();
+                      await widget.onSignedIn?.call();
                     }
                   },
                   child: Text(context.l10n.signIn),
+                ),
+              ],
+              if (!account.isAnonymous && widget.onSignedIn != null) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  key: const Key('vip-notice-refresh'),
+                  onPressed: _refreshing ? null : _refresh,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(context.l10n.vipRefreshStatus),
                 ),
               ],
             ]),

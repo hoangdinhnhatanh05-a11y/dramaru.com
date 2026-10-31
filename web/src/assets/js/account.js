@@ -2,7 +2,7 @@
 
 import {
   $, cfg, daysLeft, formatDate, formatDateTime, formatRub, h, hide, initHeader, loadProducts,
-  loginUrl, NETWORK_TEXT, rpc, sb, show, signOutHere, verifiedUser,
+  NETWORK_TEXT, rpc, sb, show, signOutHere, verifiedUser,
 } from './core.js';
 
 const ORDER_STATUS = {
@@ -138,7 +138,7 @@ submit.addEventListener('click', async () => {
 
 $('#signout').addEventListener('click', async () => {
   await signOutHere();
-  location.replace('/');
+  location.replace('/account/');
 });
 
 // ------------------------------------------------------------------ start
@@ -154,9 +154,11 @@ try {
 if (user === undefined) {
   // offline: keep the session, the message above says what happened
 } else if (!user) {
-  // deleted elsewhere / signed out / only a guest session: start a fresh login
+  // The reader account link lands directly on the account page. Let the user
+  // choose sign-in; don't automatically redirect through another landing page.
   await signOutHere();
-  location.replace(loginUrl('/account/'));
+  hide($('#account-loading'));
+  show($('#account-sign-in'));
 } else {
   $('#email').textContent = user.email || '—';
   try {

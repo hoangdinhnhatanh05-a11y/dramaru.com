@@ -1,6 +1,11 @@
 <section class="page">
   <div class="wrap">
     <h1>Моё</h1>
+    <p class="muted" id="my-loading" role="status">Загружаем ваши сериалы…</p>
+    <div class="alert error" id="my-error" role="alert" hidden>
+      <p>Не удалось загрузить ваши сериалы. Проверьте соединение и попробуйте ещё раз.</p>
+      <button type="button" class="btn btn-secondary" id="my-retry">Попробовать ещё раз</button>
+    </div>
     <p class="muted" id="my-guest" hidden>Войдите, чтобы видеть свои сериалы: что вы смотрели и что добавили в список. Список общий с приложением. <a href="/login/?next=%2Fmy%2F">Войти</a></p>
     <section id="my-continue" hidden>
       <h2>Продолжить просмотр</h2>

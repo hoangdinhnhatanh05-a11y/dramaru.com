@@ -4,6 +4,8 @@
 //   { productId }                  -> { orderId, paymentUrl, status: 'pending', order }
 //   { action: 'check', orderId }   -> hỏi lại T-Bank (GetState) khi thông báo về chậm,
 //                                     trả { orderId, paymentUrl, status, order }
+//   { action: 'configuration' }    -> mode/automaticConfirmation/receiptEnabled;
+//                                     only non-secret checkout presentation data
 // order có dạng giống get_payment_order() (kèm số xu và hạn VIP mới nhất).
 //
 // App không gửi giá: giá, quyền mua và người nhận hóa đơn do create_payment_order() quyết định;
@@ -12,19 +14,22 @@
 //
 // Biến môi trường: xem supabase/functions/env.tkassa.example
 //   TKASSA_DEV_AUTOCONFIRM=true -> CHỈ dùng khi chạy thử trên máy: không gọi T-Bank, đơn được
-//   xác nhận đã trả ngay qua đúng confirm_payment_order(). Bị từ chối nếu đã đặt TKASSA_TERMINAL_KEY
-//   mà TKASSA_API_URL lại là API thật (chỉ cho phép khi không có terminal hoặc dùng rest-api-test).
+//   xác nhận đã trả ngay qua đúng confirm_payment_order(). Chỉ chấp nhận bộ thông tin
+//   LocalTestDEMO/local-test-password trên rest-api-test; DEMO thật vẫn phải gọi ngân hàng.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
 import {
   applyPaymentStatus,
   buildReceipt,
   isUuid,
+  isTkassaPaymentUrl,
+  paymentPayloadForStorage,
   type TkassaConfig,
   tkassaConfig,
   tkassaEnvironment,
   tkassaOk,
   tkassaRequest,
+  validateTkassaConfig,
 } from '../_shared/tkassa.ts';
 
 class HttpError extends Error {
@@ -44,7 +49,12 @@ const admin = createClient(
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    },
   });
 
 // errors raised by the SQL functions -> HTTP status for the app
@@ -79,14 +89,7 @@ async function orderState(asUser: SupabaseClient, orderId: string) {
 }
 
 async function createPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: string, productId: string) {
-  if (cfg.devAutoconfirm) {
-    // never next to a terminal on the production API
-    if (cfg.terminalKey && tkassaEnvironment(cfg) !== 'Test') {
-      throw new HttpError(500, 'DEV_AUTOCONFIRM_ON_PRODUCTION');
-    }
-  } else if (!cfg.terminalKey || !cfg.password || !cfg.notifyUrl) {
-    throw new HttpError(500, 'TKASSA_NOT_CONFIGURED');
-  }
+  validateTkassaConfig(cfg);
 
   const { data, error } = await asUser.rpc('create_payment_order', { p_product_id: productId });
   if (error) throw dbError(error.message);
@@ -98,6 +101,7 @@ async function createPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: 
       orderId: order.order_id,
       paymentId: `dev-${order.order_id}`,
       status: 'CONFIRMED',
+      success: true,
       amount: order.amount_kopecks,
       environment: 'Local',
       raw: { dev: true, productId: order.product_id },
@@ -124,7 +128,7 @@ async function createPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: 
     // one-stage: CONFIRMED (money taken) comes without a separate Confirm call
     PayType: 'O',
     Language: 'ru',
-    NotificationURL: cfg.notifyUrl,
+    ...(cfg.notifyUrl ? { NotificationURL: cfg.notifyUrl } : {}),
     ...(cfg.successUrl ? { SuccessURL: withOrder(cfg.successUrl) } : {}),
     ...(cfg.failUrl ? { FailURL: withOrder(cfg.failUrl) } : {}),
     DATA: { userId, productId: order.product_id },
@@ -144,9 +148,12 @@ async function createPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: 
     throw await fail('INIT_UNREACHABLE', { error: String(e) }, 'TKASSA_UNAVAILABLE');
   });
 
-  if (!tkassaOk(init) || !init.PaymentURL || init.PaymentId == null) {
-    console.error('tkassa-init: Init failed', order.order_id, init.ErrorCode, init.Message, init.Details);
-    throw await fail('INIT_ERROR', init, 'TKASSA_INIT_FAILED');
+  if (!tkassaOk(init) || !isTkassaPaymentUrl(init.PaymentURL) ||
+    !/^\d{1,20}$/.test(String(init.PaymentId ?? '')) ||
+    init.TerminalKey !== cfg.terminalKey || init.OrderId !== order.order_id ||
+    Number(init.Amount) !== order.amount_kopecks) {
+    console.error('tkassa-init: invalid Init response', order.order_id, init.ErrorCode);
+    throw await fail('INIT_ERROR', paymentPayloadForStorage(init), 'TKASSA_INIT_FAILED');
   }
 
   const { error: saveError } = await admin.rpc('record_payment_event', {
@@ -155,7 +162,7 @@ async function createPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: 
     p_provider_status: init.Status ?? 'NEW',
     p_payment_id: String(init.PaymentId),
     p_payment_url: init.PaymentURL,
-    p_raw: init,
+    p_raw: paymentPayloadForStorage(init),
   });
   if (saveError) throw new HttpError(500, saveError.message);
   return await orderState(asUser, order.order_id);
@@ -171,8 +178,10 @@ async function checkPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: s
 
   const open = ['new', 'pending', 'failed'].includes(order.status);
   if (open && order.provider_payment_id && cfg.terminalKey && cfg.password && !cfg.devAutoconfirm) {
+    validateTkassaConfig(cfg);
     const state = await tkassaRequest(cfg, 'GetState', { PaymentId: order.provider_payment_id });
-    if (tkassaOk(state) && state.Status && String(state.OrderId) === orderId) {
+    if (tkassaOk(state) && state.Status && String(state.OrderId) === orderId &&
+      state.TerminalKey === cfg.terminalKey && String(state.PaymentId) === order.provider_payment_id) {
       await applyPaymentStatus(admin, {
         orderId,
         paymentId: String(state.PaymentId ?? order.provider_payment_id),
@@ -180,18 +189,21 @@ async function checkPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: s
         success: state.Success,
         amount: state.Amount,
         environment: tkassaEnvironment(cfg),
-        raw: state,
+        raw: paymentPayloadForStorage(state),
       });
     } else {
-      console.warn('tkassa-init: GetState', orderId, state.ErrorCode, state.Message);
+      console.warn('tkassa-init: GetState response rejected', orderId, state.ErrorCode);
     }
   }
   return await orderState(asUser, orderId);
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return json({});
+  if (req.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   try {
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
+    if (!jwt) throw new HttpError(401, 'NOT_AUTHENTICATED');
     const { data: { user } } = await admin.auth.getUser(jwt);
     if (!user) throw new HttpError(401, 'NOT_AUTHENTICATED');
 
@@ -206,8 +218,17 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json().catch(() => ({}));
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'BAD_REQUEST');
     const cfg = tkassaConfig();
 
+    if (body.action === 'configuration') {
+      validateTkassaConfig(cfg);
+      return json({
+        mode: cfg.devAutoconfirm ? 'local' : tkassaEnvironment(cfg) === 'Test' ? 'demo' : 'live',
+        automaticConfirmation: cfg.devAutoconfirm,
+        receiptEnabled: cfg.sendReceipt && !cfg.devAutoconfirm,
+      });
+    }
     if (body.action === 'check') {
       return json(await checkPayment(cfg, asUser, user.id, String(body.orderId ?? '')));
     }

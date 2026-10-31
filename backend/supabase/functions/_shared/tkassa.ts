@@ -30,6 +30,7 @@ export type TkassaConfig = {
   sendReceipt: boolean;
   caCerts: string[];
   devAutoconfirm: boolean;
+  demoPollOnly: boolean;
 };
 
 export function tkassaConfig(
@@ -50,11 +51,57 @@ export function tkassaConfig(
     sendReceipt: get('TKASSA_SEND_RECEIPT', 'true') !== 'false',
     caCerts: splitPem(get('TKASSA_CA_CERTS')),
     devAutoconfirm: get('TKASSA_DEV_AUTOCONFIRM') === 'true',
+    demoPollOnly: get('TKASSA_DEMO_POLL_ONLY') === 'true',
   };
 }
 
 export function tkassaEnvironment(cfg: TkassaConfig): string {
-  return cfg.apiUrl.includes('rest-api-test') ? 'Test' : 'Production';
+  return cfg.terminalKey.endsWith('DEMO') || cfg.apiUrl === TKASSA_TEST_URL ? 'Test' : 'Production';
+}
+
+export function validateTkassaConfig(cfg: TkassaConfig): void {
+  if (![TKASSA_PRODUCTION_URL, TKASSA_TEST_URL].includes(cfg.apiUrl)) {
+    throw new Error('TKASSA_API_URL_INVALID');
+  }
+  if (cfg.devAutoconfirm) {
+    // A real DEMO terminal must contact the bank too. Only the known local
+    // fixture is allowed to pretend a payment succeeded.
+    if (cfg.apiUrl !== TKASSA_TEST_URL || cfg.terminalKey !== 'LocalTestDEMO' ||
+      cfg.password !== 'local-test-password') throw new Error('DEV_AUTOCONFIRM_NOT_LOCAL');
+    return;
+  }
+  if (!cfg.terminalKey || !cfg.password) throw new Error('TKASSA_NOT_CONFIGURED');
+  if (cfg.demoPollOnly && !cfg.terminalKey.endsWith('DEMO')) {
+    throw new Error('DEMO_POLL_ONLY_REQUIRES_DEMO_TERMINAL');
+  }
+  if (!cfg.notifyUrl && !cfg.demoPollOnly) throw new Error('TKASSA_NOTIFY_URL_REQUIRED');
+  if (cfg.notifyUrl) {
+    let url: URL;
+    try { url = new URL(cfg.notifyUrl); } catch { throw new Error('TKASSA_NOTIFY_URL_INVALID'); }
+    const host = url.hostname;
+    if (url.protocol !== 'https:' || (url.port && url.port !== '443') || url.username ||
+      url.password || url.hash || host === 'localhost' || host.endsWith('.local') ||
+      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host === '[::1]') {
+      throw new Error('TKASSA_NOTIFY_URL_INVALID');
+    }
+  }
+}
+
+export function isTkassaPaymentUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443') &&
+      (u.hostname === 'pay.tbank-online.com' ||
+        ['tinkoff.ru', 'tbank.ru'].some((host) => u.hostname === host || u.hostname.endsWith(`.${host}`)));
+  } catch { return false; }
+}
+
+export function paymentPayloadForStorage(value: Record<string, unknown>): Record<string, unknown> {
+  const copy = { ...value };
+  delete copy.Token;
+  delete copy.Password;
+  return copy;
 }
 
 // Accepts a PEM bundle, also written on one line with literal "\n" (handy in .env files).
@@ -94,10 +141,14 @@ export async function verifyTkassaToken(params: Record<string, unknown>, passwor
 
 // JSON.parse that keeps numbers exactly as T-Bank wrote them ("PaymentId": 8742591234 ->
 // "8742591234"), so the token and ids never depend on float formatting. Runtimes without
-// JSON.parse source text access fall back to String(number), which is the same for integers.
+// JSON.parse source text access accept only safe integers and reject lossy values.
 export function parseLossless(text: string): Record<string, unknown> {
-  const reviver = (_key: string, value: unknown, context?: { source?: string }) =>
-    typeof value === 'number' && context?.source ? context.source : value;
+  const reviver = (_key: string, value: unknown, context?: { source?: string }) => {
+    if (typeof value !== 'number') return value;
+    if (context?.source) return context.source;
+    if (!Number.isSafeInteger(value)) throw new Error('UNSAFE_PAYMENT_NUMBER');
+    return String(value);
+  };
   const body = JSON.parse(text, reviver as (key: string, value: unknown) => unknown);
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('BAD_REQUEST');
   return body as Record<string, unknown>;
@@ -132,23 +183,28 @@ export type TkassaResponse = {
 
 export async function tkassaRequest(
   cfg: TkassaConfig,
-  method: 'Init' | 'GetState',
+  method: 'Init' | 'GetState' | 'CheckOrder' | 'Cancel',
   params: Record<string, unknown>,
+  fetcher: typeof fetch = fetch,
 ): Promise<TkassaResponse> {
+  if (![TKASSA_PRODUCTION_URL, TKASSA_TEST_URL].includes(cfg.apiUrl)) {
+    throw new Error('TKASSA_API_URL_INVALID');
+  }
   const body: Record<string, unknown> = { TerminalKey: cfg.terminalKey, ...params };
   body.Token = await tkassaToken(body, cfg.password);
   const client = clientFor(cfg);
-  const res = await fetch(`${cfg.apiUrl}/v2/${method}`, {
+  const res = await fetcher(`${cfg.apiUrl}/v2/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
+    redirect: 'error',
     ...(client ? { client } : {}),
   });
   // lossless like the notifications: a PaymentId above 2^53 must be stored exactly as the later
   // CONFIRMED notification will send it, or confirm_payment_order() sees PAYMENT_MISMATCH
   const data = await res.text().then(parseLossless).catch(() => null);
-  if (!data) throw new Error(`TKASSA_HTTP_${res.status}`);
+  if (!res.ok || !data) throw new Error(`TKASSA_HTTP_${res.status}`);
   return data as TkassaResponse;
 }
 
@@ -226,7 +282,8 @@ export async function applyPaymentStatus(
   },
 ): Promise<Record<string, unknown>> {
   const target = orderStatusFor(p.status);
-  if (target === 'paid' && p.success !== false && p.success !== 'false') {
+  if (target === 'paid') {
+    if (p.success !== true) throw new Error('INVALID_PAYMENT_SUCCESS');
     const amount = Number(p.amount);
     const { data, error } = await admin.rpc('confirm_payment_order', {
       p_order_id: p.orderId,
@@ -240,7 +297,7 @@ export async function applyPaymentStatus(
   }
   const { data, error } = await admin.rpc('record_payment_event', {
     p_order_id: p.orderId,
-    p_status: target === 'paid' ? 'pending' : target,
+    p_status: target,
     p_provider_status: p.status,
     p_payment_id: p.paymentId || null,
     p_payment_url: null,

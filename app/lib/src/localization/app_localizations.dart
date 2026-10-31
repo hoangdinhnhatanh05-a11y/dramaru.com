@@ -1749,6 +1749,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось загрузить рекомендации.'**
   String get relatedDramasFailed;
+
+  /// No description provided for @accountManageOnWebsite.
+  ///
+  /// In ru, this message translates to:
+  /// **'Управление аккаунтом на {domain}'**
+  String accountManageOnWebsite(String domain);
+
+  /// No description provided for @accountLinkUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка управления аккаунтом сейчас недоступна. Повторите попытку позже.'**
+  String get accountLinkUnavailable;
+
+  /// No description provided for @vipRefreshStatus.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить статус доступа'**
+  String get vipRefreshStatus;
 }
 
 class _AppLocalizationsDelegate

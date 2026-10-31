@@ -7,11 +7,13 @@
   "scripts": {
     "build": "node build.mjs",
     "build:release": "node build.mjs --config config.prod.json --release",
-    "serve": "node serve.mjs 8080"
+    "serve": "node serve.mjs 8080",
+    "test": "node --experimental-vm-modules --test tests/*.test.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.118.0",
     "hls.js": "1.6.19",
+    "linkedom": "0.18.14",
     "markdown-it": "14.1.0"
   }
 }

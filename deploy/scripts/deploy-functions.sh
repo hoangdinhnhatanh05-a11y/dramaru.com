@@ -59,7 +59,7 @@ fn_env="$(env_get FUNCTIONS_ENV_FILE ./functions.env)"
 [[ -f "$fn_env" ]] || die "Không thấy $fn_env. Tạo từ mẫu: cp $DEPLOY_DIR/functions.env.example $fn_env && chmod 600 $fn_env"
 
 # Cờ chỉ dành cho máy dev: bật trên server là mất tiền / mất an toàn
-dev_flags="$(grep -E '^[[:space:]]*(IAP_ALLOW_UNVERIFIED|TKASSA_DEV_AUTOCONFIRM)[[:space:]]*=[[:space:]]*["'\'']?true' "$fn_env" || true)"
+dev_flags="$(grep -E '^[[:space:]]*(IAP_ALLOW_UNVERIFIED|TKASSA_DEV_AUTOCONFIRM|TKASSA_DEMO_POLL_ONLY)[[:space:]]*=[[:space:]]*["'\'']?true' "$fn_env" || true)"
 if [[ -n "$dev_flags" ]]; then
   printf '%s\n' "$dev_flags" | sed 's/^/  /' >&2
   if [[ "$force" != true ]]; then
@@ -118,7 +118,7 @@ provided=" SUPABASE_URL SUPABASE_PUBLIC_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_R
 SUPABASE_PUBLISHABLE_KEYS SUPABASE_SECRET_KEYS JWT_SECRET VERIFY_JWT FUNCTIONS_NO_VERIFY_JWT \
 SUPABASE_FUNCTION_SLUG SB_REGION SB_EXECUTION_ID DENO_DEPLOYMENT_ID "
 # Chỉ dùng trên máy dev (thiếu trên server là đúng)
-dev_only=" IAP_ALLOW_UNVERIFIED TKASSA_DEV_AUTOCONFIRM "
+dev_only=" IAP_ALLOW_UNVERIFIED TKASSA_DEV_AUTOCONFIRM TKASSA_DEMO_POLL_ONLY "
 # Tên biến: Deno.env.get('X'), hoặc hàm bọc kiểu env('X') / get('X') với tên viết HOA
 used_vars="$(grep -rhoE --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' \
   "(Deno\.env\.get|[^A-Za-z0-9_.]env|[^A-Za-z0-9_.]get)\([[:space:]]*['\"][A-Z][A-Z0-9_]{2,}['\"]" "$src" 2>/dev/null \

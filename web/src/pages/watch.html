@@ -20,10 +20,22 @@
           </div>
         </div>
         <div class="player-error" id="player-error" hidden></div>
+        <section class="player-finished" id="finished" aria-labelledby="finished-title" tabindex="-1" hidden>
+          <h2 id="finished-title">Вы посмотрели все серии!</h2>
+          <p class="muted">Спасибо, что смотрели с нами.</p>
+          <button type="button" class="btn btn-primary btn-block" id="replay">Смотреть сначала</button>
+          <h3>Что посмотреть дальше</h3>
+          <div id="finished-related" aria-live="polite"></div>
+          <a class="link" href="/catalog/">Все сериалы</a>
+        </section>
+      </div>
+      <div class="player-tools">
+        <button type="button" class="btn btn-ghost" id="report-open" disabled>Сообщить о проблеме</button>
+        <p class="small muted" id="report-status" role="status" hidden></p>
       </div>
       <div class="player-nav">
-        <button type="button" class="btn btn-secondary" id="prev">‹ Предыдущая</button>
-        <button type="button" class="btn btn-secondary" id="next">Следующая ›</button>
+        <button type="button" class="btn btn-secondary" id="prev" disabled>‹ Предыдущая</button>
+        <button type="button" class="btn btn-secondary" id="next" disabled>Следующая ›</button>
       </div>
     </div>
     <aside class="watch-info" id="info" aria-live="polite">
@@ -34,4 +46,31 @@
 
 <dialog class="sheet" id="details" aria-labelledby="details-title">
   <div class="sheet-body" id="details-body"></div>
+</dialog>
+
+<dialog class="dialog" id="report-dialog" aria-labelledby="report-title">
+  <h2 id="report-title">Сообщить о проблеме</h2>
+  <p class="muted" id="report-episode"></p>
+  <div id="report-guest" hidden>
+    <p>Войдите, чтобы отправить сообщение команде поддержки.</p>
+    <a class="btn btn-primary" id="report-login" href="/login/">Войти</a>
+  </div>
+  <form id="report-form" hidden>
+    <label for="report-kind">Что случилось?</label>
+    <select class="field" id="report-kind" required>
+      <option value="playback">Видео не воспроизводится</option>
+      <option value="audio">Проблема со звуком</option>
+      <option value="subtitles">Проблема с субтитрами</option>
+      <option value="wrong_episode">Не та серия</option>
+      <option value="other">Другая проблема</option>
+    </select>
+    <label for="report-description">Описание <span id="report-description-hint">(необязательно)</span></label>
+    <textarea class="field" id="report-description" rows="4" maxlength="1000" aria-describedby="report-description-hint"></textarea>
+    <p class="small muted">Сообщение увидит только команда поддержки.</p>
+    <button type="submit" class="btn btn-primary" id="report-submit">Отправить</button>
+  </form>
+  <p class="alert error" id="report-error" role="alert" hidden></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-secondary" id="report-close">Закрыть</button>
+  </div>
 </dialog>

@@ -1,17 +1,10 @@
 // Series page: poster, description, genres, the episode grid (locks for this viewer), similar series.
 
-import { $, cfg, h, initHeader, sb, sessionUser } from './core.js';
+import { $, cfg, h, initHeader } from './core.js';
 import {
-  ageGate, ageMark, episodeGrid, followButton, formatViews, loadDrama, loadDramas, loadEpisodes, loadSeasons, plural,
-  poster, row, seasonSwitch, tagChip, UUID, visible, watchUrl,
+  ageGate, ageMark, episodeGrid, followButton, formatViews, loadDrama, loadEpisodes, loadProgress, loadRelated, loadSeasons, plural,
+  poster, row, seasonSwitch, UUID, watchUrl,
 } from './catalog-data.js';
-
-// the episode a signed-in viewer stopped at in this series (saved by the app or the site), or 0
-async function lastEpisode(dramaId) {
-  if (!(await sessionUser())) return 0;
-  const { data } = await sb.rpc('get_drama_progress', { p_drama_id: dramaId });
-  return Number(data?.episode_number) || 0;
-}
 
 const id = new URLSearchParams(location.search).get('id') ?? '';
 const box = $('#drama');
@@ -26,7 +19,9 @@ async function render() {
   let resume;
   let follow;
   try {
-    [drama, episodes, resume, follow] = await Promise.all([loadDrama(id), loadEpisodes(id), lastEpisode(id), followButton(id)]);
+    [drama, episodes, resume, follow] = await Promise.all([
+      loadDrama(id), loadEpisodes(id), loadProgress(id).catch(() => null), followButton(id),
+    ]);
   } catch {
     box.replaceChildren(h('p', { class: 'alert error' }, 'Не удалось загрузить сериал. Обновите страницу.'));
     return;
@@ -53,16 +48,15 @@ async function render() {
       h('div', { class: 'drama-info' },
         h('h1', {}, drama.title),
         seasons.length > 1 ? seasonSwitch(seasons, drama.id) : null,
-        drama.tags.length ? h('div', { class: 'chips' }, drama.tags.map((t) => tagChip(t))) : null,
         h('p', { class: 'drama-meta' },
           `${count} ${plural(count, 'серия', 'серии', 'серий')}`,
           free ? ` · первые ${free} бесплатно` : '',
           ` · ▶ ${formatViews(drama.views)}`),
         drama.description ? h('p', { class: 'drama-desc' }, drama.description) : null,
         h('div', { class: 'actions' },
-          resume > 1 && episodes.some((e) => e.order === resume)
-            ? h('a', { class: 'btn btn-primary', href: watchUrl(drama.id, resume) }, `▶ Продолжить: серия ${resume}`)
-            : count ? h('a', { class: 'btn btn-primary', href: watchUrl(drama.id, 1) }, '▶ Смотреть серию 1') : null,
+          resume && episodes.some((e) => e.order === resume.episode_number)
+            ? h('a', { class: 'btn btn-primary', href: watchUrl(drama.id, resume.episode_number, { resume: true }) }, `▶ Продолжить: серия ${resume.episode_number}`)
+            : count ? h('a', { class: 'btn btn-primary', href: watchUrl(drama.id, episodes[0].order) }, `▶ Смотреть серию ${episodes[0].order}`) : null,
           follow,
           locked ? h('a', { class: 'btn btn-gold', href: '/vip/' }, 'Все серии с ВИП') : null),
         h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Создано с использованием технологий искусственного интеллекта.'))),
@@ -71,12 +65,8 @@ async function render() {
       count ? episodeGrid(drama.id, episodes) : h('p', { class: 'muted' }, 'Серии скоро появятся.')),
   );
 
-  // similar: other series of the first genre
-  if (drama.tags.length) {
-    const similar = visible(await loadDramas({ tag: drama.tags[0], limit: 13 }).catch(() => []))
-      .filter((d) => d.id !== drama.id).slice(0, 12);
-    if (similar.length) box.append(row('Похожие сериалы', similar));
-  }
+  const similar = await loadRelated(drama.id, 12).catch(() => []);
+  if (similar.length) box.append(row('Похожие сериалы', similar));
 }
 
 initHeader();

@@ -669,5 +669,9 @@
   "dramaReplay": "Смотреть сначала",
   "relatedDramas": "Вам может понравиться",
   "relatedDramasEmpty": "Других доступных сериалов пока нет.",
-  "relatedDramasFailed": "Не удалось загрузить рекомендации."
+  "relatedDramasFailed": "Не удалось загрузить рекомендации.",
+  "accountManageOnWebsite": "Управление аккаунтом на {domain}",
+  "@accountManageOnWebsite": {"placeholders": {"domain": {"type": "String"}}},
+  "accountLinkUnavailable": "Ссылка управления аккаунтом сейчас недоступна. Повторите попытку позже.",
+  "vipRefreshStatus": "Обновить статус доступа"
 }

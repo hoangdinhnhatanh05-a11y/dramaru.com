@@ -44,10 +44,9 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Production build settings and signing keys stay off git
-env/prod.json
-env/prod-android.json
-env/local-device.json
+# Local/production build settings and signing keys stay off git (keep templates)
+env/*.json
+!env/*.example.json
 android/key.properties
 *.jks
 *.keystore

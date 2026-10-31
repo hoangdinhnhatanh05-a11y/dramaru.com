@@ -3,6 +3,11 @@
     <h1>Профиль</h1>
     <p class="muted" id="account-loading">Загружаем профиль…</p>
     <div class="alert error" id="account-error" role="alert" hidden></div>
+    <div class="card" id="account-sign-in" hidden>
+      <h2 class="card-title">Вход и управление аккаунтом</h2>
+      <p>Войдите с той же электронной почтой, которую используете в приложении «{{APP_NAME}}». Здесь можно управлять аккаунтом и ВИП-доступом.</p>
+      <a class="btn btn-primary" id="account-sign-in-link" href="/login/?next=%2Faccount%2F">Войти или создать аккаунт</a>
+    </div>
 
     <div id="account" hidden>
       <div class="card">

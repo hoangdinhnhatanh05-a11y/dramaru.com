@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import UserNotifications
+import StoreKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -17,6 +18,75 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     ScreenCaptureProtection.shared.register(with: engineBridge.pluginRegistry)
     StoreBillingGate.listen(on: engineBridge.pluginRegistry)
+    ReaderAccountLinkBridge.register(with: engineBridge.pluginRegistry)
+  }
+}
+
+// Apple's approved reader account link: never fall back to UIApplication.open.
+// Without a configured plist and StoreKit eligibility, no URL reaches Flutter.
+enum ReaderAccountLinkBridge {
+  private static var opening = false
+  private static var eligibleURL: String?
+
+  static func configuredURL(in info: [String: Any]) -> String? {
+    guard let links = info["SKExternalLinkAccount"] as? [String: String],
+      let value = links["*"], !value.isEmpty, value.utf8.count <= 1000,
+      value.unicodeScalars.allSatisfy({ $0.isASCII }),
+      let url = URLComponents(string: value), url.scheme == "https",
+      let host = url.host, !host.isEmpty, host != "localhost", !host.hasSuffix(".local"),
+      url.query == nil, url.fragment == nil, url.user == nil, url.password == nil,
+      links.values.allSatisfy({ $0 == value })
+    else { return nil }
+    // One static account destination for all storefronts in this build.
+    return value
+  }
+
+  @MainActor
+  private static func availableURL() async -> String? {
+    guard #available(iOS 16.0, *),
+      let url = configuredURL(in: Bundle.main.infoDictionary ?? [:]),
+      AppStore.canMakePayments, await ExternalLinkAccount.canOpen
+    else { return nil }
+    return url
+  }
+
+  static func register(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "ReaderAccountLinkBridge") else { return }
+    let channel = FlutterMethodChannel(name: "dramaru/reader_account_link", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      Task { @MainActor in
+        switch call.method {
+        case "availableUrl":
+          eligibleURL = await availableURL()
+          result(eligibleURL)
+        case "open":
+          guard #available(iOS 16.0, *), !opening,
+            let expected = call.arguments as? String
+          else {
+            result(FlutterError(code: "UNAVAILABLE", message: "Account link is unavailable", details: nil))
+            return
+          }
+          opening = true
+          defer { opening = false }
+          guard expected == eligibleURL, AppStore.canMakePayments,
+            expected == configuredURL(in: Bundle.main.infoDictionary ?? [:]) else {
+            result(FlutterError(code: "UNAVAILABLE", message: "Account link is unavailable", details: nil))
+            return
+          }
+          do {
+            // StoreKit shows the required disclosure and opens the configured
+            // website in the default browser only after the user's choice.
+            try await ExternalLinkAccount.open()
+            result(true)
+          } catch StoreKitError.userCancelled {
+            result(false)
+          } catch {
+            result(FlutterError(code: "OPEN_FAILED", message: "Could not open account link", details: nil))
+          }
+        default: result(FlutterMethodNotImplemented)
+        }
+      }
+    }
   }
 }
 
