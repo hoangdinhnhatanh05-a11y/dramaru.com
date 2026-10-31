@@ -136,6 +136,8 @@ kiểm thử như một dịch vụ thanh toán, gửi email hay phát video đa
 
 - Build website preview và toàn bộ 17 kiểm thử web có sẵn đều đạt.
 - Áp đủ 24 migration; website, Auth health và truy vấn REST trả HTTP 200.
+- Cả 9 dịch vụ đang chạy; 8 dịch vụ có healthcheck đều healthy. Studio profile trả HTTP 200.
+- `dramaru.service` đã khởi động thành công và được enable cùng Docker và backup timer.
 - Đăng ký khách, JWT và trigger tạo hồ sơ hoạt động; đã xóa tài khoản thử sau kiểm tra.
 - Các Edge Functions được bảo vệ trả 401 khi thiếu JWT; webhook vẫn yêu cầu xác thực riêng của T-Kassa.
 - Preview không chứa password database, JWT secret, service-role key hoặc password Studio.
