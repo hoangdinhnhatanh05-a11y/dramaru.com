@@ -68,6 +68,7 @@ function localStackConfig() {
     SITE_URL: '',
     SUPABASE_URL: get('API_URL'),
     SUPABASE_ANON_KEY: get('PUBLISHABLE_KEY') || get('ANON_KEY'),
+    CHECKOUT_ENABLED: true,
     // public test streams used by backend/supabase/seed.sql
     // plus the real video CDN (docs/video-pipeline.md), for episodes that already have video_path
     VIDEO_ORIGINS: ['https://devstreaming-cdn.apple.com', 'https://test-streams.mux.dev', 'https://video.dramaru.aadc.ru'],

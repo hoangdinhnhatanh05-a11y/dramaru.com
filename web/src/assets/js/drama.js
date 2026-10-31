@@ -59,7 +59,7 @@ async function render() {
             : count ? h('a', { class: 'btn btn-primary', href: watchUrl(drama.id, episodes[0].order) }, `▶ Смотреть серию ${episodes[0].order}`) : null,
           follow,
           locked ? h('a', { class: 'btn btn-gold', href: '/vip/' }, 'Все серии с ВИП') : null),
-        h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Создано с использованием технологий искусственного интеллекта.'))),
+        h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Возрастная категория'))),
     h('section', { class: 'drama-episodes' },
       h('h2', {}, 'Серии'),
       count ? episodeGrid(drama.id, episodes) : h('p', { class: 'muted' }, 'Серии скоро появятся.')),

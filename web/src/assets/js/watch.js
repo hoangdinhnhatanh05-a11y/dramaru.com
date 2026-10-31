@@ -200,7 +200,7 @@ function renderInfo(e) {
     drama.description ? h('p', { class: 'drama-desc' }, drama.description) : null,
     h('h2', { class: 'watch-episodes-title' }, `Серии (${episodes.length})`),
     episodeGrid(drama.id, episodes, ep),
-    h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Создано с использованием технологий искусственного интеллекта.'),
+    h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Возрастная категория'),
   );
   // in-page navigation between episodes, keeping the player
   for (const a of info.querySelectorAll('.episodes a')) {
@@ -226,6 +226,7 @@ function show(e, autoplay, seconds = 0) {
   finished.hidden = true;
   video.hidden = false;
   video.inert = false;
+  video.removeAttribute('aria-hidden');
   paused.hidden = true;
   playerError.hidden = true;
   video.poster = isMediaUrl(e?.cover_url) ? e.cover_url : '';
@@ -236,6 +237,8 @@ function show(e, autoplay, seconds = 0) {
     return;
   }
   if (e.vip || !e.play_url) {
+    video.inert = true;
+    video.setAttribute('aria-hidden', 'true');
     // locked for this viewer: no URL was sent, nothing to play
     $('#lock-title').textContent = `Серия ${e.order} доступна с ВИП-доступом`;
     $('#lock-buy').textContent = cfg.CHECKOUT_ENABLED === true ? 'Оформить ВИП-доступ' : 'О ВИП-доступе';

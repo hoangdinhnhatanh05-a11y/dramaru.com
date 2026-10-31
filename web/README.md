@@ -1,5 +1,8 @@
 # Trang web DramaRU (tiếng Nga): xem phim và mua VIP
 
+Tình trạng bản trên server mới và những dữ liệu cần bổ sung trước khi mở bán:
+[website preview 01/11/2026](../deploy/website-preview.md).
+
 Trang web tĩnh: HTML, CSS, JavaScript thuần. Không có code chạy trên máy chủ của riêng nó: đăng nhập
 bằng email, tạo đơn T-Kassa, bật VIP đều do backend Supabase làm (`backend/`). Trên máy chủ, Caddy phục vụ
 các file trong `web/dist`.
@@ -77,6 +80,7 @@ thành công ngay (chế độ `TKASSA_DEV_AUTOCONFIRM`), không mở trang T-Ba
 | `SUPPORT_EMAIL`, `SUPPORT_HOURS` | Liên hệ hỗ trợ |
 | `SELLER_NAME`, `SELLER_INN`, `SELLER_OGRNIP`, `SELLER_ADDRESS` | Thông tin ИП ở chân trang (T-Bank và luật bảo vệ người tiêu dùng yêu cầu) |
 | `SELL_COINS` | `false`: chỉ bán VIP. `true`: bán thêm gói xu (xu không dùng được trên iOS) |
+| `CHECKOUT_ENABLED` | `false` mặc định: hiển thị trang VIP chưa mở bán, không khởi tạo thanh toán. Khi mở bán cần bật đồng thời `TKASSA_CHECKOUT_ENABLED=true` trên server |
 | `RESEND_SECONDS` | Thời gian chờ trước khi gửi lại mã (khớp giới hạn gửi thư của máy chủ) |
 | `OTP_LENGTH` | Số chữ số của mã đăng nhập (khớp `otp_length` / `MAILER_OTP_LENGTH` của Auth, mặc định 6) |
 
