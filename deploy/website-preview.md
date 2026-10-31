@@ -15,8 +15,10 @@ chi tiết/tập phim, đăng nhập bằng email, tài khoản, lịch sử tha
 - Video: bucket `dramaru-video`; ảnh bìa: `dramaru-covers`.
 - CDN đang dùng: `https://video.dramaru.aadc.ru` — giữ nguyên tài nguyên đang hoạt động.
 - Đã đưa 3 video ở `videos/me-vo-va-con-dau/ep-001.mp4` đến `ep-003.mp4` vào database mới.
-- Metadata cũ là dữ liệu thử (tên/thẻ không khớp nội dung). Bản preview đặt tên rõ
-  `Тестовая подборка`, dùng ảnh bìa S3, bỏ thẻ thử và số lượt xem cũ; không sửa database nguồn.
+- Tên và mô tả giữ nguyên dữ liệu chủ dự án đã nhập: `Mẹ vợ và con dâu`,
+  `đang đánh nhau cực kỳ căng`. Ảnh bìa lấy từ S3.
+- Không tự đổi tên, mô tả hay gắn nhãn nội dung thử nghiệm. Khi nội dung chưa rõ,
+  hỏi chủ dự án trước khi thay đổi.
 - Giữ 1 tập miễn phí để kiểm tra phát video, 2 tập khóa để kiểm tra quyền VIP.
 - Đường dẫn video trả cho khách là URL CDN có chữ ký. Khóa CDN chỉ nằm trong database;
   khóa S3 cho upload nằm trong `deploy/functions.env` (600), không nằm trong website/Git.
