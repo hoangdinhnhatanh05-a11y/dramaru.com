@@ -81,6 +81,11 @@ services:
     logging: *logging
     ports:
       - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
     depends_on:
       kong:
         condition: service_healthy
