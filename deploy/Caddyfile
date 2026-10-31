@@ -23,6 +23,11 @@
 	log
 }
 
+www.dramaru.com {
+	import common
+	redir {$SITE_URL}{uri} permanent
+}
+
 {$API_HOST} {
 	import common
 
