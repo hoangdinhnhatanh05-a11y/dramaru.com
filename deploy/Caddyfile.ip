@@ -1,0 +1,48 @@
+{
+	admin off
+	email {$ACME_EMAIL}
+}
+
+# A public ACME IP certificate makes this URL usable before domain DNS is moved.
+https://{$PUBLIC_IP} {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	encode zstd gzip
+	root * /srv/web
+	header {
+		-Server
+		Cache-Control "no-cache"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+	@api path /auth/v1/* /rest/v1/* /functions/v1/* /graphql/v1/*
+	handle @api {
+		reverse_proxy kong:8000 {
+			header_up -Sb-Forwarded-For
+		}
+	}
+	handle {
+		file_server
+	}
+	handle_errors {
+		@doc path /doc /doc/*
+		handle @doc {
+			rewrite * /doc/404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
+	}
+}
+
+# Container-only liveness endpoint. This port is not published on the host.
+http://:2015 {
+	respond /health "ok" 200
+}

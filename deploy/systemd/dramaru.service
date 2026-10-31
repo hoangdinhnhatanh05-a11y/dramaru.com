@@ -9,7 +9,7 @@ Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/opt/stacks/dramaru.com/deploy
 ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout 180
-ExecStop=/usr/bin/docker compose --profile public stop
+ExecStop=/usr/bin/docker compose --profile public --profile server-ip stop
 TimeoutStartSec=300
 TimeoutStopSec=120
 

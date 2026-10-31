@@ -74,7 +74,34 @@ services:
       - ${DATA_DIR}/caddy/data:/data
       - ${DATA_DIR}/caddy/config:/config
 
-  # Bản xem thử chỉ qua SSH tunnel, dùng cùng backend và không cần DNS/HTTPS công khai.
+  # Website công khai qua IP, dùng HTTPS trước khi chuyển DNS tên miền.
+  server-web:
+    profiles: [server-ip]
+    image: caddy:2.11.7
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:-45.81.33.78}
+      ACME_EMAIL: ${ACME_EMAIL}
+    depends_on:
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:2015/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    volumes:
+      - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR}/web-public:/srv/web:ro
+      - ${DATA_DIR}/caddy-ip/data:/data
+      - ${DATA_DIR}/caddy-ip/config:/config
+
+  # Bản nội bộ qua SSH tunnel.
   preview:
     image: caddy:2.11.7
     restart: unless-stopped

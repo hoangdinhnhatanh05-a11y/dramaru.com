@@ -4,5 +4,6 @@ dist/
 config.json
 config.prod.json
 config.preview.json
+config.server.json
 # video demo cắt từ phim mở (node scripts/demo.mjs media), không commit
 demo-media/
