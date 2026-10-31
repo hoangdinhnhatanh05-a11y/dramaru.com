@@ -400,6 +400,46 @@ services:
         "/home/deno/functions/main"
       ]
 
+  email-worker:
+    image: python:3.14-slim@sha256:cd89c30eda26ee911a4611b18680086e0ea42e6f5f8cbe653d07fa7958c9cec8
+    restart: unless-stopped
+    logging: *logging
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=1m
+    stop_grace_period: 45s
+    depends_on:
+      rest:
+        condition: service_healthy
+      kong:
+        condition: service_healthy
+    command: ["python", "/app/payment_email_worker.py"]
+    healthcheck:
+      test: ["CMD", "python", "/app/payment_email_worker.py", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - ./scripts/payment_email_worker.py:/app/payment_email_worker.py:ro
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SITE_URL: ${SITE_URL}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-DramaRU}
+      PAYMENT_EMAIL_ENABLED: "${PAYMENT_EMAIL_ENABLED:-false}"
+      PAYMENT_EMAIL_MAX_PER_HOUR: ${PAYMENT_EMAIL_MAX_PER_HOUR:-20}
+
   db:
     container_name: supabase-db
     image: supabase/postgres:17.6.1.136

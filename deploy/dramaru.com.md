@@ -121,7 +121,7 @@ không sinh lại JWT/password khi database đã có dữ liệu. Khôi phục: 
 
 ## Những thông tin cần bổ sung để vận hành công khai
 
-- SMTP: `SMTP_USER`, `SMTP_PASS` và domain gửi thư đã xác minh để gửi mã đăng nhập.
+- SMTP đã cấu hình từ hộp thư Yandex của WB; [chi tiết email đăng nhập và xác nhận thanh toán](email.md).
 - T-Kassa: terminal/password, cấu hình hóa đơn và chứng chỉ CA trong `functions.env`.
   Các cờ tự xác nhận thanh toán dành cho dev đều tắt.
 - Kho video/CDN: `YC_*`, bucket ảnh bìa và địa chỉ CDN thật. `video.dramaru.com`
