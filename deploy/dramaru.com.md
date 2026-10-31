@@ -27,7 +27,7 @@ systemctl status dramaru.service
 ```
 
 Stack mặc định chạy Postgres, Auth, REST, Kong, Studio, Meta, Edge Functions,
-mẫu email và Caddy preview. Postgres dùng `shared_buffers=2GB`,
+mẫu email, worker xác nhận thanh toán và Caddy preview. Postgres dùng `shared_buffers=2GB`,
 `effective_cache_size=8GB`. Các image giữ phiên bản cố định của dự án.
 
 Chỉ SSH `22`, HTTP `80`, HTTPS `443/tcp` và HTTP/3 `443/udp` được UFW cho phép từ ngoài.
@@ -135,14 +135,14 @@ kiểm thử như một dịch vụ thanh toán, gửi email hay phát video đa
 ## Kiểm tra đã thực hiện
 
 - Build website preview và toàn bộ 17 kiểm thử web có sẵn đều đạt.
-- Áp đủ 24 migration; website, Auth health và truy vấn REST trả HTTP 200.
-- Cả 9 dịch vụ đang chạy; 8 dịch vụ có healthcheck đều healthy. Studio profile trả HTTP 200.
+- Áp đủ 25 migration; website, Auth health và truy vấn REST trả HTTP 200.
+- Cả 10 dịch vụ đang chạy; 9 dịch vụ có healthcheck đều healthy. Studio profile trả HTTP 200.
 - `dramaru.service` đã khởi động thành công và được enable cùng Docker và backup timer.
 - Đăng ký khách, JWT và trigger tạo hồ sơ hoạt động; đã xóa tài khoản thử sau kiểm tra.
 - Các Edge Functions được bảo vệ trả 401 khi thiếu JWT; webhook vẫn yêu cầu xác thực riêng của T-Kassa.
 - Preview không chứa password database, JWT secret, service-role key hoặc password Studio.
 - Caddy preview/public và systemd units đã được kiểm tra cấu hình.
-- Backup đầu tiên thành công, có 16 bảng public; script xác minh mục lục dump và lưu SHA-256.
+- Backup sau khi thêm email thành công, có 17 bảng public; script xác minh mục lục dump và lưu SHA-256.
 - Bind Docker và luật NAT chỉ công bố cổng nội bộ trên `127.0.0.1`; thử giao thức từ Mac
   không nhận được phản hồi dịch vụ ở các cổng 5432, 8000, 3000, 8080 trên IP công khai.
 

@@ -99,3 +99,9 @@ docker compose exec -T email-worker python /app/payment_email_worker.py --send-t
 
 T-Kassa chưa có terminal/password production trên server. Worker đã sẵn sàng xử lý
 đơn được xác nhận về sau; chưa thực hiện một thanh toán ngân hàng thật để thử luồng này.
+
+Ngày 01/11/2026 đã kiểm tra TLS/SMTP login, gửi OTP qua Supabase Auth và gửi thư mẫu
+thanh toán `[ТЕСТ]` tới địa chỉ do chủ dự án cung cấp. SMTP đã chấp nhận gửi; chưa xác minh
+vị trí thư trong Inbox/Spam của người nhận. Cả 6 unit test đều đạt trên Python của container,
+SQL integration đạt trên server và rollback toàn bộ fixture. Không còn tài khoản/đơn thử.
+Worker hiện bật và healthy; backup đã bao gồm bảng hàng đợi mới.
