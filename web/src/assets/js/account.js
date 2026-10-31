@@ -30,13 +30,14 @@ function renderVip() {
       : 'Не подключён. С ВИП-доступом открыты все серии всех сериалов.';
     action.textContent = 'Оформить ВИП-доступ';
   }
+  if (cfg.CHECKOUT_ENABLED !== true) action.textContent = 'О ВИП-доступе';
 }
 
 async function renderOrders() {
   const list = $('#orders');
   const [{ data: orders, error }, products] = await Promise.all([
     sb.from('payment_orders')
-      .select('id, product_id, amount_kopecks, status, created_at')
+      .select('id, product_id, product_snapshot, amount_kopecks, status, created_at')
       .order('created_at', { ascending: false })
       .limit(20),
     loadProducts(['vip', 'coins']).catch(() => []),
@@ -54,12 +55,10 @@ async function renderOrders() {
     const [label, cls] = ORDER_STATUS[o.status] ?? [o.status, 'wait'];
     const open = o.status === 'pending' || o.status === 'new';
     return h('li', {},
-      h('span', { class: 'order-title' }, titles.get(o.product_id) ?? o.product_id),
+      h('span', { class: 'order-title' }, o.product_snapshot?.title ?? titles.get(o.product_id) ?? o.product_id),
       h('span', { class: 'order-amount' }, formatRub(o.amount_kopecks)),
       h('span', { class: 'order-meta' }, formatDateTime(o.created_at)),
-      open
-        ? h('a', { class: `order-status ${cls}`, href: `/pay/success/?order=${encodeURIComponent(o.id)}` }, `${label} · проверить`)
-        : h('span', { class: `order-status ${cls}` }, label));
+      h('a', { class: `order-status ${cls}`, href: `/pay/success/?order=${encodeURIComponent(o.id)}` }, `${label} · ${open ? 'проверить' : 'подробнее'}`));
   }));
 }
 
@@ -166,7 +165,11 @@ if (user === undefined) {
   } catch {
     show($('#account-error'), 'Не удалось загрузить данные профиля. Обновите страницу.');
   }
-  renderVip();
+  if (wallet) renderVip();
+  else {
+    $('#vip-state').textContent = 'Не удалось проверить статус ВИП-доступа. Попробуйте обновить страницу.';
+    hide($('#vip-action'));
+  }
   hide($('#account-loading'));
   show($('#account'));
   renderOrders();

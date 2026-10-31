@@ -12,6 +12,7 @@ const payBtn = $('#pay-btn');
 const total = $('#total');
 const payError = $('#pay-error');
 const requested = new URLSearchParams(location.search).get('plan');
+const checkoutEnabled = cfg.CHECKOUT_ENABLED === true;
 
 const ERRORS = {
   TOO_MANY_ORDERS: 'Слишком много попыток оплаты. Подождите 10 минут и попробуйте снова.',
@@ -40,7 +41,7 @@ function planCard(p) {
 function update() {
   const p = selected();
   hide(payError);
-  payBtn.disabled = !p || (user && !checkoutConfig);
+  payBtn.disabled = !checkoutEnabled || !p || Boolean(user && !checkoutConfig);
   total.textContent = p ? formatRub(p.price_rub_kopecks) : '—';
   if (!p) return;
   payBtn.textContent = user ? `Оплатить ${formatRub(p.price_rub_kopecks)}` : 'Войти и оплатить';
@@ -73,7 +74,7 @@ async function render() {
 
 async function renderAccount() {
   if (!user) return;
-  try {
+  if (checkoutEnabled) try {
     checkoutConfig = await callFunction('tkassa-init', { action: 'configuration' });
     if (checkoutConfig.mode === 'demo') {
       show($('#payment-mode'), 'Тестовая оплата Т-Банка. Реальные деньги не списываются. Используйте только тестовые реквизиты карты.');
@@ -96,6 +97,7 @@ async function renderAccount() {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (!checkoutEnabled || (user && !checkoutConfig)) return;
   const p = selected();
   if (!p) return;
   if (!user) {
@@ -133,5 +135,9 @@ window.addEventListener('pageshow', (event) => {
 
 user = await sessionUser();
 initHeader();
-await render();
+if (checkoutEnabled) await render();
+else {
+  form.hidden = true;
+  show($('#checkout-paused'));
+}
 renderAccount();

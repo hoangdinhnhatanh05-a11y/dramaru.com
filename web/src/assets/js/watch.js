@@ -238,6 +238,7 @@ function show(e, autoplay, seconds = 0) {
   if (e.vip || !e.play_url) {
     // locked for this viewer: no URL was sent, nothing to play
     $('#lock-title').textContent = `Серия ${e.order} доступна с ВИП-доступом`;
+    $('#lock-buy').textContent = cfg.CHECKOUT_ENABLED === true ? 'Оформить ВИП-доступ' : 'О ВИП-доступе';
     $('#lock-login').hidden = Boolean(user);
     $('#lock-login').href = `/login/?next=${encodeURIComponent(watchUrl(drama.id, e.order))}`;
     lock.hidden = false;

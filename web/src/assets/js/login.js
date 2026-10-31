@@ -163,9 +163,6 @@ $('#change-email').addEventListener('click', () => {
   emailInput.focus();
 });
 
-const apiHost = new URL(cfg.SUPABASE_URL).hostname;
-if (['127.0.0.1', 'localhost'].includes(apiHost)) show($('#dev-hint'));
-
 // already signed in: nothing to do here
 if (await sessionUser()) location.replace(next);
 initHeader();

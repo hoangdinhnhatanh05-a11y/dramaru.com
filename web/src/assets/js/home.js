@@ -29,6 +29,7 @@ function carousel(dramas) {
     $('#hero').hidden = true;
     return;
   }
+  $('#hero').hidden = false;
   const slides = dramas.map((d, i) => slide(d, i, dramas.length));
   track.replaceChildren(...slides);
   let current = 0;
@@ -79,7 +80,10 @@ async function render() {
   try {
     channel = await loadChannel();
   } catch {
-    $('#rows').replaceChildren(h('div', { class: 'wrap' }, h('p', { class: 'alert error' }, 'Не удалось загрузить сериалы. Обновите страницу.')));
+    $('#rows').replaceChildren(h('div', { class: 'wrap catalog-empty' },
+      h('h2', {}, 'Не удалось загрузить сериалы'),
+      h('p', { class: 'muted' }, 'Проверьте подключение к интернету и попробуйте ещё раз.'),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: async (event) => { event.currentTarget.disabled = true; await render(); } }, 'Попробовать снова')));
     $('#hero').hidden = true;
     return;
   }
@@ -101,14 +105,23 @@ async function render() {
   const topIds = new Set(top.map((d) => d.id));
   const popular = [...top, ...all.filter((d) => !topIds.has(d.id))].slice(0, PHONE_GRID);
   if (popular.length) rows.push(popularGrid(popular));
-  if (fresh.length) rows.push(row('Новинки', fresh, { more: catalogUrl('', 'new') }));
-  if (top.length) {
+  if (all.length < 4 && all.length) {
+    const r = row('Смотреть сейчас', all, { more: catalogUrl() });
+    r.classList.add('desktop-only');
+    rows.push(r);
+  }
+  if (fresh.length && all.length >= 4) rows.push(row('Новинки', fresh, { more: catalogUrl('', 'new') }));
+  if (top.length && all.length >= 4) {
     const r = row('Топ-10', top, { more: catalogUrl('', 'top'), ranked: true });
     r.classList.add('desktop-only');
     rows.push(r);
   }
-  if (all.length) rows.push(row('Рекомендуем', all.slice(0, 12), { more: catalogUrl() }));
-  $('#rows').replaceChildren(...(rows.length ? rows : [h('div', { class: 'wrap' }, h('p', { class: 'muted' }, 'Сериалы скоро появятся.'))]));
+  if (all.length >= 4) rows.push(row('Рекомендуем', all.slice(0, 12), { more: catalogUrl() }));
+  $('#rows').replaceChildren(...(rows.length ? rows : [h('section', { class: 'wrap catalog-empty' },
+    h('span', { class: 'eyebrow' }, 'Скоро на DramaRU'),
+    h('h2', {}, 'Новая история уже близко'),
+    h('p', { class: 'muted' }, 'Готовим первые сериалы. Здесь появятся новые истории, короткие серии и продолжение ваших любимых сюжетов.'),
+    h('a', { class: 'btn btn-secondary', href: '/support/' }, 'Связаться с нами'))]));
 }
 
 initHeader();

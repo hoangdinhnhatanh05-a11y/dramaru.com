@@ -203,6 +203,9 @@ function listFiles(dir) {
 }
 
 function sellerLines(c) {
+  if (!c.SELLER_INN || !c.SELLER_OGRNIP || !c.SELLER_ADDRESS) {
+    return `<p>Короткие сериалы для вашего свободного времени.</p><p>Предварительная версия. Продажи пока не открыты.</p><p><a href="mailto:${esc(c.SUPPORT_EMAIL)}">${esc(c.SUPPORT_EMAIL)}</a></p>`;
+  }
   const missing = '<span class="todo">укажите в web/config.json</span>';
   const v = (value) => (value ? esc(value) : missing);
   const mail = c.SUPPORT_EMAIL ? `<a href="mailto:${esc(c.SUPPORT_EMAIL)}">${esc(c.SUPPORT_EMAIL)}</a>` : missing;
@@ -306,6 +309,7 @@ function build() {
     SUPPORT_EMAIL: c.SUPPORT_EMAIL,
     AGE_MARK: c.AGE_MARK,
     SELL_COINS: Boolean(c.SELL_COINS),
+    CHECKOUT_ENABLED: c.CHECKOUT_ENABLED === true,
     RESEND_SECONDS: Number(c.RESEND_SECONDS) || 60,
     OTP_LENGTH: Number(c.OTP_LENGTH) || 6,
     LEGAL_VERSIONS: legalVersions,
@@ -338,6 +342,9 @@ function build() {
     AGE_MIN: Math.max(14, Number.parseInt(c.AGE_MARK, 10) || 0),
     SUPPORT_EMAIL: c.SUPPORT_EMAIL,
     SUPPORT_HOURS: c.SUPPORT_HOURS,
+    SUPPORT_HOURS_NOTE: c.SUPPORT_HOURS ? `Отвечаем ${c.SUPPORT_HOURS}.` : 'Мы ответим на ваше обращение по электронной почте.',
+    VIP_CTA: c.CHECKOUT_ENABLED === true ? 'Подключить' : 'Подробнее',
+    PAYMENT_NOTE: c.CHECKOUT_ENABLED === true ? 'Оплата банковской картой или через СБП. Приём платежей — АО «ТБанк».' : 'Смотрите доступные серии бесплатно. Продажи ВИП-доступа пока не открыты.',
     VAT_NOTE: c.VAT_NOTE,
     YEAR: new Date().getFullYear(),
     SELLER: sellerLines(c),
@@ -350,7 +357,7 @@ function build() {
   };
 
   const page = ({ out, title, description, noindex, script, video, body = {}, content, variant = 'site', draft = false }) => {
-    const indexed = !noindex && variant === 'site';
+    const indexed = release && !noindex && variant === 'site';
     const canonical = c.SITE_URL && indexed ? `${c.SITE_URL}/${out ? `${out}/` : ''}` : '';
     const head = [
       `<meta http-equiv="Content-Security-Policy" content="${esc(csp(c))}">`,
@@ -429,11 +436,11 @@ function build() {
       + '<p class="lead">Возможно, ссылка устарела.</p><div class="actions"><a class="btn btn-secondary" href="/doc/">Документы</a></div></div></section>',
   });
 
-  const indexable = ['', 'vip', 'support', ...LEGAL.map((d) => d.slug)];
-  const robots = ['User-agent: *', 'Disallow: /account/', 'Disallow: /login/', 'Disallow: /pay/', 'Disallow: /admin/', 'Disallow: /doc/'];
-  if (c.SITE_URL) robots.push(`Sitemap: ${c.SITE_URL}/sitemap.xml`);
+  const indexable = ['', 'catalog', 'vip', 'support', ...LEGAL.map((d) => d.slug)];
+  const robots = release ? ['User-agent: *', 'Disallow: /account/', 'Disallow: /login/', 'Disallow: /pay/', 'Disallow: /admin/', 'Disallow: /doc/'] : ['User-agent: *', 'Disallow: /'];
+  if (release && c.SITE_URL) robots.push(`Sitemap: ${c.SITE_URL}/sitemap.xml`);
   write('robots.txt', `${robots.join('\n')}\n`);
-  if (c.SITE_URL) {
+  if (release && c.SITE_URL) {
     write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
       indexable.map((p) => `  <url><loc>${esc(`${c.SITE_URL}/${p}${p ? '/' : ''}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
   }

@@ -22,6 +22,7 @@
   "VAT_NOTE": "НДС не облагается",
 
   "SELL_COINS": false,
+  "CHECKOUT_ENABLED": false,
   "RESEND_SECONDS": 60,
   "OTP_LENGTH": 6
 }

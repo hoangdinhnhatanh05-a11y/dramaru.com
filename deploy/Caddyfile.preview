@@ -5,7 +5,9 @@
 
 :8080 {
 	encode zstd gzip
+	root * /srv/web
 	header {
+		Cache-Control "no-cache"
 		X-Robots-Tag "noindex, nofollow"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
@@ -17,7 +19,17 @@
 		}
 	}
 	handle {
-		root * /srv/web
 		file_server
+	}
+	handle_errors {
+		@doc path /doc /doc/*
+		handle @doc {
+			rewrite * /doc/404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
 	}
 }

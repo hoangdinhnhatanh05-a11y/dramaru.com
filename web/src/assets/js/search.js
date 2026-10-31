@@ -6,8 +6,10 @@ import { adultConfirmed, card, fromMeta, visible } from './catalog-data.js';
 const form = $('#search-form');
 const input = $('#q');
 const results = $('#results');
+let generation = 0;
 
 async function search(query) {
+  const current = ++generation;
   const q = query.trim().slice(0, 100);
   if (!q) {
     results.replaceChildren();
@@ -16,6 +18,7 @@ async function search(query) {
   results.replaceChildren(h('p', { class: 'muted' }, 'Ищем…'));
   // the server leaves 18+ out unless the viewer has opted in on this device
   const { data, error } = await sb.rpc('search_dramas', { p_query: q, p_include_adult: adultConfirmed() });
+  if (current !== generation) return;
   if (error) {
     results.replaceChildren(h('p', { class: 'alert error' }, 'Поиск временно недоступен. Попробуйте позже.'));
     return;

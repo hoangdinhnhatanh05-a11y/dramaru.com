@@ -89,6 +89,7 @@ async function orderState(asUser: SupabaseClient, orderId: string) {
 }
 
 async function createPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: string, productId: string) {
+  if (Deno.env.get('TKASSA_CHECKOUT_ENABLED') === 'false') throw new HttpError(503, 'CHECKOUT_PAUSED');
   validateTkassaConfig(cfg);
 
   const { data, error } = await asUser.rpc('create_payment_order', { p_product_id: productId });
@@ -222,6 +223,7 @@ Deno.serve(async (req) => {
     const cfg = tkassaConfig();
 
     if (body.action === 'configuration') {
+      if (Deno.env.get('TKASSA_CHECKOUT_ENABLED') === 'false') throw new HttpError(503, 'CHECKOUT_PAUSED');
       validateTkassaConfig(cfg);
       return json({
         mode: cfg.devAutoconfirm ? 'local' : tkassaEnvironment(cfg) === 'Test' ? 'demo' : 'live',

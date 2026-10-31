@@ -164,6 +164,13 @@ p.fineprint { padding-left: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
 .card-title { font-size: 18px; margin-bottom: 8px; }
 .card p:last-child { margin-bottom: 0; }
+.eyebrow { display: inline-block; margin-bottom: 12px; color: var(--gold); font-size: 12px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+.launch-card { padding: clamp(24px, 5vw, 42px); background: radial-gradient(ellipse at top right, rgba(254,44,85,.13), transparent 65%), var(--surface); }
+.launch-card h2 { font-size: clamp(25px, 4vw, 35px); line-height: 1.2; max-width: 480px; margin-bottom: 20px; }
+.launch-card .actions { margin-top: 24px; }
+.catalog-empty { padding-top: 68px; padding-bottom: 68px; }
+.catalog-empty h2 { font-size: clamp(28px, 5vw, 48px); letter-spacing: -.03em; margin-bottom: 16px; }
+.catalog-empty p { max-width: 560px; font-size: 18px; margin-bottom: 24px; }
 
 .hero-note { color: var(--faint); font-size: 13px; margin-top: 18px; }
 .hero-note .age-mark { color: var(--muted); margin-right: 6px; }
