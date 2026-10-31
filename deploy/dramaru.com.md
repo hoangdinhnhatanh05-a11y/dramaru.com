@@ -131,3 +131,19 @@ không sinh lại JWT/password khi database đã có dữ liệu. Khôi phục: 
 
 Các mục này không ngăn backend và bản preview qua SSH khởi động. Chúng chưa được
 kiểm thử như một dịch vụ thanh toán, gửi email hay phát video đang vận hành thật.
+
+## Kiểm tra đã thực hiện
+
+- Build website preview và toàn bộ 17 kiểm thử web có sẵn đều đạt.
+- Áp đủ 24 migration; website, Auth health và truy vấn REST trả HTTP 200.
+- Đăng ký khách, JWT và trigger tạo hồ sơ hoạt động; đã xóa tài khoản thử sau kiểm tra.
+- Các Edge Functions được bảo vệ trả 401 khi thiếu JWT; webhook vẫn yêu cầu xác thực riêng của T-Kassa.
+- Preview không chứa password database, JWT secret, service-role key hoặc password Studio.
+- Caddy preview/public và systemd units đã được kiểm tra cấu hình.
+- Backup đầu tiên thành công, có 16 bảng public; script xác minh mục lục dump và lưu SHA-256.
+- Bind Docker và luật NAT chỉ công bố cổng nội bộ trên `127.0.0.1`; thử giao thức từ Mac
+  không nhận được phản hồi dịch vụ ở các cổng 5432, 8000, 3000, 8080 trên IP công khai.
+
+Script `deploy-functions.sh` đã được sửa để chờ container healthy sau restart và
+báo lỗi nếu endpoint chưa sẵn sàng. Phản hồi 401/403 (cần token), 405 (chỉ nhận POST)
+được phân biệt với lỗi kết nối/404/5xx khi kiểm tra bằng OPTIONS không có token.
