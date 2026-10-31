@@ -19,6 +19,23 @@ Repo gốc `phim-ngan-ai` được giữ nguyên.
 
 ## Dịch vụ và truy cập
 
+Website công khai: <https://45.81.33.78/>. Không cần SSH hoặc tên miền.
+HTTP cổng 80 chuyển sang HTTPS cổng 443. `server-web` dùng chứng chỉ IP Let's Encrypt
+profile `shortlived`, Caddy tự quản lý gia hạn trong `/srv/dramaru.com/caddy-ip`.
+Server `.env` đặt `COMPOSE_PROFILES=server-ip`; API của bản build dùng cùng origin IP.
+Postgres và Studio vẫn chỉ truy cập nội bộ.
+
+Build/cập nhật bản IP:
+
+```bash
+cd /Users/foc/Projects/dramaru.com/web
+npm run build -- --config config.server.json
+rsync -a --delete dist/ dramaru.com:/srv/dramaru.com/web-public/
+```
+
+`config.server.json` được Git bỏ qua. `SITE_URL` và `SUPABASE_URL` cùng là
+`https://45.81.33.78`. Bản nội bộ qua SSH vẫn ở `web-preview` và dùng cấu hình riêng.
+
 ```bash
 ssh dramaru.com
 cd /opt/stacks/dramaru.com/deploy
@@ -42,8 +59,8 @@ ssh -N -L 8080:127.0.0.1:8080 -L 3000:127.0.0.1:3000 dramaru.com
 
 Mở <http://127.0.0.1:8080> (website) hoặc <http://127.0.0.1:3000> (Studio).
 Website preview gọi API qua cùng tunnel; không cần đổi DNS hay file hosts.
-Đây là bản build xem thử, tài liệu pháp lý vẫn hiện nhãn bản nháp. Database mới
-chỉ có schema/cấu hình từ migration, không nhập seed phim demo hoặc dữ liệu server cũ.
+Nội dung pháp lý được giữ nguyên theo yêu cầu chủ dự án. Danh mục dùng dữ liệu
+đã nhập của chủ dự án; xem thêm `website-preview.md`.
 
 ## DNS và HTTPS
 
@@ -72,6 +89,8 @@ npm run build:release
 rsync -a dist/ dramaru.com:/opt/stacks/dramaru.com/web/dist/
 ```
 
+Khi chuyển sang tên miền: đặt `COMPOSE_PROFILES=public` trong `.env`, dừng
+`server-web` bằng `docker compose --profile server-ip stop server-web` để nhường cổng 80/443.
 Khi DNS đã đúng và bản release đã chép lên:
 
 ```bash

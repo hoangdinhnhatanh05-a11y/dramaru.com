@@ -1,7 +1,9 @@
 # Website preview — 01/11/2026
 
 Mã nguồn ở `/opt/stacks/dramaru.com`, website preview ở `/srv/dramaru.com/web-preview`.
-Website hiện hoạt động qua SSH, chưa bật HTTPS công khai vì DNS và hồ sơ người bán chưa sẵn sàng.
+Website đã mở công khai qua IP tại <https://45.81.33.78/>; không cần kết nối SSH.
+Bản public nằm ở `/srv/dramaru.com/web-public`, build bằng `config.server.json`.
+Bản qua SSH bên dưới là địa chỉ nội bộ riêng. Tên miền chưa được chuyển; thanh toán vẫn tắt.
 
 ```bash
 ssh -N -L 8080:127.0.0.1:8080 dramaru.com
