@@ -1,0 +1,23 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	encode zstd gzip
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+	}
+	@api path /auth/v1/* /rest/v1/* /functions/v1/* /graphql/v1/*
+	handle @api {
+		reverse_proxy kong:8000 {
+			header_up -Sb-Forwarded-For
+		}
+	}
+	handle {
+		root * /srv/web
+		file_server
+	}
+}

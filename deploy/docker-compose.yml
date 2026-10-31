@@ -24,7 +24,7 @@
 #   docker compose logs -f auth   xem log một dịch vụ
 # Hướng dẫn đầy đủ: deploy/README.md
 
-name: phim-ngan-ai-prod
+name: dramaru-com
 
 x-logging: &logging
   driver: json-file
@@ -36,6 +36,8 @@ services:
 
   # HTTPS tự động (Let's Encrypt). api.<tên miền> -> kong, studio.<tên miền> -> studio.
   caddy:
+    # Bật khi DNS và bản build release đã sẵn sàng: docker compose --profile public up -d caddy
+    profiles: [public]
     container_name: supabase-caddy
     image: caddy:2.11.7
     restart: unless-stopped
@@ -71,6 +73,20 @@ services:
       - ../web/dist:/srv/web:ro
       - ${DATA_DIR}/caddy/data:/data
       - ${DATA_DIR}/caddy/config:/config
+
+  # Bản xem thử chỉ qua SSH tunnel, dùng cùng backend và không cần DNS/HTTPS công khai.
+  preview:
+    image: caddy:2.11.7
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      kong:
+        condition: service_healthy
+    volumes:
+      - ./Caddyfile.preview:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR}/web-preview:/srv/web:ro
 
   studio:
     container_name: supabase-studio

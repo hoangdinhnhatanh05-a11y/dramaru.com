@@ -1,5 +1,8 @@
 # DramaRU
 
+Server mới `45.81.33.78`, mã nguồn `/opt/stacks/dramaru.com`:
+[cấu hình, xem thử qua SSH, DNS/HTTPS và sao lưu](deploy/dramaru.com.md).
+
 Dịch vụ xem phim ngắn dọc (kiểu DramaBox / ReelShort) cho người xem ở **Nga**: app iOS, app Android và
 trang web, giao diện tiếng Nga. Mọi máy chủ và dữ liệu nằm ở Nga (Yandex Cloud), đúng luật 152-ФЗ.
 

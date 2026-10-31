@@ -1,0 +1,13 @@
+[Unit]
+Description=DramaRU local database backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/stacks/dramaru.com/deploy/scripts/backup.sh --local-only
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=2h
