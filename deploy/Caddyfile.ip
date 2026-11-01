@@ -4,6 +4,42 @@
 	default_sni {$PUBLIC_IP}
 }
 
+# Canonical domain deployment. Caddy obtains certificates once DNS points here.
+{$SITE_URL} {
+	encode zstd gzip
+	root * /srv/domain
+	header {
+		-Server
+		Cache-Control "no-cache"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+	file_server
+	handle_errors {
+		@doc path /doc /doc/*
+		handle @doc {
+			rewrite * /doc/404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
+	}
+}
+
+www.dramaru.com {
+	redir {$SITE_URL}{uri} permanent
+}
+
+{$API_HOST} {
+	reverse_proxy kong:8000 {
+		header_up -Sb-Forwarded-For
+	}
+}
+
 # A public ACME IP certificate makes this URL usable before domain DNS is moved.
 https://{$PUBLIC_IP} {
 	tls {

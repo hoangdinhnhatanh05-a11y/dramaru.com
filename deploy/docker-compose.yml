@@ -74,7 +74,7 @@ services:
       - ${DATA_DIR}/caddy/data:/data
       - ${DATA_DIR}/caddy/config:/config
 
-  # Website công khai qua IP, dùng HTTPS trước khi chuyển DNS tên miền.
+  # Website/API tên miền và địa chỉ IP dự phòng trong lúc chuyển DNS.
   server-web:
     profiles: [server-ip]
     image: caddy:2.11.7
@@ -87,6 +87,8 @@ services:
     environment:
       PUBLIC_IP: ${PUBLIC_IP:-45.81.33.78}
       ACME_EMAIL: ${ACME_EMAIL}
+      SITE_URL: ${SITE_URL}
+      API_HOST: ${API_HOST}
     depends_on:
       kong:
         condition: service_healthy
@@ -98,6 +100,7 @@ services:
     volumes:
       - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
       - ${DATA_DIR}/web-public:/srv/web:ro
+      - ${DATA_DIR}/web-domain:/srv/domain:ro
       - ${DATA_DIR}/caddy-ip/data:/data
       - ${DATA_DIR}/caddy-ip/config:/config
 

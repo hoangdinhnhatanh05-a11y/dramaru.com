@@ -1,7 +1,7 @@
 # Triển khai Phim Ngắn AI lên Yandex Cloud (Supabase tự host)
 
 **VPS dramaru.com (`45.81.33.78`):** dùng [hướng dẫn riêng](dramaru.com.md).
-Website truy cập trực tiếp tại `https://45.81.33.78` với profile `server-ip`.
+Website chính: `https://dramaru.com`, API: `https://api.dramaru.com`. Profile `server-ip` hiện phục vụ cả tên miền và địa chỉ IP dự phòng.
 Cấu hình tên miền dùng profile `public`; không bật cả hai profile cùng lúc vì dùng chung cổng 80/443.
 
 Thư mục `deploy/` dựng toàn bộ backend của app trên **một máy ảo Ubuntu 24.04 ở Yandex Compute Cloud**

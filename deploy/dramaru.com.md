@@ -19,22 +19,25 @@ Repo gốc `phim-ngan-ai` được giữ nguyên.
 
 ## Dịch vụ và truy cập
 
-Website công khai: <https://45.81.33.78/>. Không cần SSH hoặc tên miền.
-HTTP cổng 80 chuyển sang HTTPS cổng 443. `server-web` dùng chứng chỉ IP Let's Encrypt
-profile `shortlived`, Caddy tự quản lý gia hạn trong `/srv/dramaru.com/caddy-ip`.
-Server `.env` đặt `COMPOSE_PROFILES=server-ip`; API của bản build dùng cùng origin IP.
-Postgres và Studio vẫn chỉ truy cập nội bộ.
+Website chính: <https://dramaru.com/>. API của web, iOS và Android:
+<https://api.dramaru.com>. `www.dramaru.com` chuyển về tên miền chính.
+Profile `server-ip` phục vụ cả tên miền và IP dự phòng trên cùng Caddy; không bật
+thêm profile `public` vì sẽ tranh cổng 80/443. Studio vẫn chỉ truy cập qua SSH.
 
-Build/cập nhật bản IP:
+Build/cập nhật bản tên miền:
 
 ```bash
 cd /Users/foc/Projects/dramaru.com/web
-npm run build -- --config config.server.json
-rsync -a --delete dist/ dramaru.com:/srv/dramaru.com/web-public/
+npm run build -- --config config.prod.json
+rsync -a --delete dist/ dramaru.com:/srv/dramaru.com/web-domain/
+cd ..
+node app/tool/sync-server-config.mjs
 ```
 
-`config.server.json` được Git bỏ qua. `SITE_URL` và `SUPABASE_URL` cùng là
-`https://45.81.33.78`. Bản nội bộ qua SSH vẫn ở `web-preview` và dùng cấu hình riêng.
+`config.prod.json` và `config.server.json` đều dùng tên miền, được Git bỏ qua.
+Bản IP đã triển khai trước đó được giữ riêng tại `/srv/dramaru.com/web-public`
+để truy cập trong lúc đổi DNS; không chép build dùng API tên miền vào thư mục này
+khi DNS chưa sẵn sàng. Preview qua SSH vẫn dùng cấu hình localhost riêng.
 
 ```bash
 ssh dramaru.com
@@ -64,45 +67,32 @@ Nội dung pháp lý được giữ nguyên theo yêu cầu chủ dự án. Danh
 
 ## DNS và HTTPS
 
-Ngày chuẩn bị, `dramaru.com` và `www.dramaru.com` còn trỏ tới `5.129.205.85`.
-Chủ dự án dự định đổi DNS ngày 02/11/2026. Các bản ghi cần có:
+Các bản ghi DNS cần trỏ về server này:
 
 | Tên | Loại | Giá trị |
 | --- | --- | --- |
 | `@` | A | `45.81.33.78` |
 | `www` | A | `45.81.33.78` |
 | `api` | A | `45.81.33.78` |
-| `studio` | A | `45.81.33.78` |
 
-Nếu có AAAA cũ, chỉ giữ khi IPv6 thực sự thuộc server này. Domain `video` dành cho
-CDN, không tự động trỏ về VPS. Caddy công khai dùng profile `public`, chưa bật khi
-DNS còn trỏ server cũ. File `Caddyfile` đã cấu hình API, Studio có Basic Auth và website.
+Nếu có AAAA cũ, chỉ giữ khi IPv6 thực sự thuộc server này. CDN video vẫn là
+`video.dramaru.aadc.ru`; không đổi bản ghi của CDN sang VPS.
 
-Trước khi bật website, hoàn thiện `web/config.prod.json`, thông tin người bán và các
-tài liệu pháp lý. Build release sẽ kiểm tra các mục bắt buộc; không bỏ `--release`.
-Trên Mac:
+`server-web` tự lấy chứng chỉ cho tên miền khi DNS đã trỏ đúng. Trước đó có thể
+thấy lỗi ACME do DNS còn trỏ nơi khác; địa chỉ IP vẫn dùng chứng chỉ IP riêng.
+Cập nhật cấu hình proxy sau khi pull mã mới:
 
 ```bash
-cd /Users/foc/Projects/dramaru.com/web
-npm ci --ignore-scripts
-npm run build:release
-rsync -a dist/ dramaru.com:/opt/stacks/dramaru.com/web/dist/
-```
-
-Khi chuyển sang tên miền: đặt `COMPOSE_PROFILES=public` trong `.env`, dừng
-`server-web` bằng `docker compose --profile server-ip stop server-web` để nhường cổng 80/443.
-Khi DNS đã đúng và bản release đã chép lên:
-
-```bash
-ssh dramaru.com
 cd /opt/stacks/dramaru.com/deploy
-docker compose --profile public up -d caddy
-docker compose logs --tail 50 caddy
+docker compose up -d --no-deps --wait server-web
 ```
 
-Caddy tự xin và gia hạn chứng chỉ. Kiểm tra `https://dramaru.com`,
-`https://api.dramaru.com/auth/v1/health` (kèm anon key), và `https://studio.dramaru.com`.
-Username/password Studio ở `deploy/.env`; không đưa secrets vào repo hoặc chat.
+Thư mục build tên miền gắn vào `/srv/domain`; thư mục dự phòng IP gắn vào `/srv/web`.
+`SITE_URL`, `API_HOST`, địa chỉ Auth, email và callback T-Kassa đều dùng tên miền.
+Không sinh lại JWT/VAPID khi chuyển địa chỉ. Phiên đăng nhập và quyền Web Push thuộc
+origin của trình duyệt: người xem cần đăng nhập và bật thông báo lại trên tên miền.
+Văn bản pháp lý nguồn được giữ nguyên; chỉ dùng build `--release` khi thông tin
+người bán và văn bản đã hoàn thiện.
 
 ## Sao lưu và cập nhật
 
@@ -134,7 +124,7 @@ docker compose ps
 ```
 
 Nếu sửa cấu hình Caddy công khai: `docker compose --profile public up -d caddy`.
-Build và chép website riêng theo hướng dẫn trên. Không chạy `docker compose down -v`,
+Build và chép website tên miền vào `web-domain` theo hướng dẫn trên. Không chạy `docker compose down -v`,
 không sinh lại JWT/password khi database đã có dữ liệu. Khôi phục: xem
 `scripts/restore.sh --help` và `deploy/README.md`.
 
@@ -188,8 +178,8 @@ Script cấu hình chỉ sinh VAPID nếu chưa có, giữ nguyên khóa ở nh�
 lưu `WEB_PUSH_*` trong `.env` quyền 600 và chỉ in **public key**. Sao lưu lại `.env`
 vào kho secrets hiện có; mất hoặc đổi private key khiến đăng ký cũ không dùng được.
 Không đưa private key vào Git hoặc website. Đặt public key vào `WEB_PUSH_PUBLIC_KEY`
-của cấu hình web, bật `WEB_PUSH_ENABLED`, `ENABLE_COIN_WALLET`,
-`ENABLE_DAILY_REWARDS`, rồi build/chép bản IP theo phần đầu tài liệu.
+của cấu hình web tên miền, bật `WEB_PUSH_ENABLED`, `ENABLE_COIN_WALLET`,
+`ENABLE_DAILY_REWARDS`, rồi build/chép bản tên miền theo phần đầu tài liệu.
 
 `push-worker` không mở cổng, chạy không phải root, đọc hàng đợi qua API nội bộ mỗi
 30 giây. Chỉ gửi tới dịch vụ push của trình duyệt được cho phép. Job có thời hạn,

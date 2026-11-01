@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-const source=path.resolve(root,process.argv[2]??'web/config.server.json');
+const source=path.resolve(root,process.argv[2]??'web/config.prod.json');
 const web=JSON.parse(readFileSync(source,'utf8'));
 for(const key of ['SITE_URL','SUPABASE_URL']) {
   if(new URL(web[key]).protocol!=='https:')throw new Error(`${key} must use HTTPS`);

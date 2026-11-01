@@ -96,10 +96,10 @@ như mô hình reader trước đây. Mẫu `prod.example.json` giữ cấu hìn
 ## Server hiện tại (web và app dùng cùng backend)
 
 Chạy tại gốc repository: `node app/tool/sync-server-config.mjs`. Script lấy URL/API key
-công khai từ `web/config.server.json`, cập nhật các file env được Git bỏ qua và không
+công khai từ `web/config.prod.json`, cập nhật các file env được Git bỏ qua và không
 đọc secrets của server. `prod.json` giữ các cờ reader hiện có; `server-ios.json` và
 `server-android.json` bật ví/thưởng để kiểm tra tương đương bản điện thoại local.
-Cả hai kết nối HTTPS trực tiếp `45.81.33.78`. Mua hàng vẫn tắt khi checkout chưa mở.
+Cả hai dùng website `https://dramaru.com` và API `https://api.dramaru.com`. Mua hàng vẫn tắt khi checkout chưa mở.
 
 ```bash
 cd app
