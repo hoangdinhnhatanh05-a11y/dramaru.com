@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import {parseHTML} from 'linkedom';
 
-async function browserPush({permission='granted'}={}) {
+async function browserPush({permission='granted',permissionPending=false}={}) {
   const {window,document}=parseHTML(`<html><body>${readFileSync(new URL('../src/pages/account.html',import.meta.url),'utf8')}</body></html>`);
   const state={permission,requests:0,subscriptions:0,unsubscribed:0,calls:[],identities:[],current:true,sub:null,preferences:null};
   const registration={active:{postMessage:data=>state.identities.push(data.userId)},pushManager:{
@@ -14,9 +14,10 @@ async function browserPush({permission='granted'}={}) {
       unsubscribe:async()=>{state.unsubscribed++;state.sub=null;return true;}};return state.sub;},
   }};
   const serviceWorker={controller:registration.active,register:async()=>registration,ready:Promise.resolve(registration),getRegistration:async()=>registration};
-  const Notification={permission:'default',requestPermission:async()=>{state.requests++;Notification.permission=state.permission;return state.permission;}};
+  const Notification={permission:'default',requestPermission:async()=>{state.requests++;if(permissionPending)return new Promise(()=>{});Notification.permission=state.permission;return state.permission;}};
   window.isSecureContext=true;window.PushManager={};window.Notification=Notification;
-  const context=vm.createContext({window,document,navigator:{serviceWorker},Notification,Intl,atob,setTimeout,clearTimeout});
+  const context=vm.createContext({window,document,navigator:{serviceWorker},Notification,Intl,atob,
+    setTimeout:(fn,ms)=>setTimeout(fn,permissionPending && ms===30000 ? 0 : ms),clearTimeout});
   const entry=new vm.SourceTextModule(readFileSync(new URL('../src/assets/js/push-client.js',import.meta.url),'utf8'),{context});
   await entry.link(()=>{});await entry.evaluate();
   const client={rpc:async(name,args)=>{
@@ -31,6 +32,11 @@ test('permission is requested only on click; denial does not register a server s
   const p=await browserPush({permission:'denied'});assert.equal(p.state.requests,0);
   await p.$('push-enable').onclick();assert.equal(p.state.requests,1);assert.equal(p.state.subscriptions,0);
   assert.equal(p.state.calls.length,0);assert.match(p.$('push-state').textContent,/заблокированы/);
+});
+test('an unanswered permission request restores controls without subscribing',async()=>{
+  const p=await browserPush({permissionPending:true});await p.$('push-enable').onclick();
+  assert.equal(p.$('push-enable').disabled,false);assert.equal(p.state.subscriptions,0);
+  assert.match(p.$('push-message').textContent,/Браузер не ответил/);
 });
 test('enable, disable and re-enable restore the active account identity',async()=>{
   const p=await browserPush();await p.$('push-enable').onclick();

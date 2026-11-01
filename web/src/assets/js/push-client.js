@@ -103,11 +103,20 @@ export async function initBrowserPush({user,config,client,isCurrent}) {
 
   enable.onclick = async () => {
     if (busy || !isCurrent()) return;
-    controls(true); message.textContent = '';
+    controls(true); message.textContent = 'Разрешите уведомления в запросе браузера. Если запрос не появился, проверьте разрешение в настройках сайта.';
     try {
-      const permission = await Notification.requestPermission();
+      let permissionTimer, permission;
+      try {
+        permission = await Promise.race([Notification.requestPermission(),new Promise((_,reject) => {
+          permissionTimer = setTimeout(() => reject(new Error('PERMISSION_TIMEOUT')),30000);
+        })]);
+      } finally { clearTimeout(permissionTimer); }
       if (!isCurrent()) return;
-      if (permission !== 'granted') { status(false); return; }
+      if (permission !== 'granted') {
+        status(false);
+        message.textContent = 'Разрешение не получено. Проверьте настройки уведомлений для этого сайта в браузере.';
+        return;
+      }
       subscription = await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKeyBytes(config.WEB_PUSH_PUBLIC_KEY)});
       if (!isCurrent()) { await subscription.unsubscribe(); return; }
       try { await save(); }
@@ -116,8 +125,10 @@ export async function initBrowserPush({user,config,client,isCurrent}) {
         registration.active?.postMessage({type:'AUTH_CHANGED',userId:user.id});
         status(true); message.textContent = 'Выберите, какие напоминания получать, и сохраните настройки.';
       }
-    } catch {
-      if (isCurrent()) message.textContent = 'Не удалось включить уведомления. Проверьте разрешения браузера и соединение.';
+    } catch (error) {
+      if (isCurrent()) message.textContent = error.message === 'PERMISSION_TIMEOUT'
+        ? 'Браузер не ответил на запрос. Разрешите уведомления в настройках сайта и попробуйте снова. Если вы открыли сайт внутри другого приложения, используйте обычный браузер.'
+        : 'Не удалось включить уведомления. Проверьте разрешения браузера и соединение.';
     } finally { if (isCurrent()) controls(false); }
   };
   form.onsubmit = async event => {
