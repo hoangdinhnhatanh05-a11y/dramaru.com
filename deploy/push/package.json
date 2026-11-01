@@ -1,0 +1,7 @@
+{
+  "name": "dramaru-web-push-worker",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test worker.test.mjs" },
+  "dependencies": { "web-push": "3.6.7" }
+}

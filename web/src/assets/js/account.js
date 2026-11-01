@@ -1,177 +1,282 @@
-// Profile: e-mail, VIP status, payment history, consents, sign out, account deletion.
-
+// Account controls share the phone app's wallet, reward, history and consent APIs.
 import {
-  $, cfg, daysLeft, formatDate, formatDateTime, formatRub, h, hide, initHeader, loadProducts,
+  $, cfg, daysLeft, formatDate, formatDateTime, formatRub, h, hide, initHeader,
   NETWORK_TEXT, rpc, sb, show, signOutHere, verifiedUser,
 } from './core.js';
+import { avatarUrl, checkinDays, coinText, transactionLabels } from './account-model.js';
+import { initBrowserPush } from './push-client.js';
 
-const ORDER_STATUS = {
-  paid: ['Оплачен', 'paid'],
-  pending: ['Не оплачен', 'wait'],
-  new: ['Не оплачен', 'wait'],
-  failed: ['Не прошёл', 'bad'],
-  canceled: ['Отменён', 'bad'],
-  refunded: ['Возвращён', 'bad'],
-  review: ['На проверке', 'wait'],
-};
+const ORDER_STATUS = { paid:['Оплачен','paid'], pending:['Не оплачен','wait'], new:['Не оплачен','wait'],
+  failed:['Не прошёл','bad'], canceled:['Отменён','bad'], refunded:['Возвращён','bad'], review:['На проверке','wait'] };
+let wallet = null, activeUser = null, generation = 0, claiming = false, leaving = false;
+let checkin = null, marketingGranted = null, savingMarketing = false, deleting = false;
+const requests = { wallet:0, orders:0, coins:0, checkin:0, consents:0 };
+const current = (epoch) => epoch === generation && activeUser && !leaving;
+const enabled = (name) => cfg[name] === true;
 
-let wallet = null;
-
-function renderVip() {
-  const state = $('#vip-state');
+function renderWallet() {
+  $('#coin-balance').textContent = wallet ? coinText(wallet.coins ?? 0) : '—';
+  $('#profile-vip-badge').hidden = !wallet?.is_vip;
+  if (!wallet) {
+    $('#vip-state').textContent = 'Не удалось проверить статус доступа.';
+    hide($('#vip-action'));
+    return;
+  }
   const action = $('#vip-action');
-  if (wallet?.is_vip) {
-    const left = daysLeft(wallet.vip_until);
-    state.textContent = `Действует до ${formatDate(wallet.vip_until)} (осталось дней: ${left}).`;
-    action.textContent = 'Продлить';
-  } else {
-    state.textContent = wallet?.vip_until
-      ? `Закончился ${formatDate(wallet.vip_until)}.`
-      : 'Не подключён. С ВИП-доступом открыты все серии всех сериалов.';
-    action.textContent = 'Оформить ВИП-доступ';
-  }
-  if (cfg.CHECKOUT_ENABLED !== true) action.textContent = 'О ВИП-доступе';
+  show(action);
+  $('#vip-state').textContent = wallet.is_vip
+    ? `Действует до ${formatDate(wallet.vip_until)} (осталось дней: ${daysLeft(wallet.vip_until)}).`
+    : wallet.vip_until ? `Закончился ${formatDate(wallet.vip_until)}.`
+    : 'Не подключён. С ВИП-доступом открыты все серии всех сериалов.';
+  action.textContent = cfg.CHECKOUT_ENABLED !== true ? 'О ВИП-доступе'
+    : wallet.is_vip ? 'Продлить' : 'Оформить ВИП-доступ';
 }
 
-async function renderOrders() {
-  const list = $('#orders');
-  const [{ data: orders, error }, products] = await Promise.all([
-    sb.from('payment_orders')
+async function loadWallet(epoch) {
+  const ticket = ++requests.wallet;
+  try {
+    const result = await rpc('get_my_wallet');
+    if (!current(epoch) || ticket !== requests.wallet) return;
+    wallet = result;
+  } catch {
+    if (!current(epoch) || ticket !== requests.wallet) return;
+    wallet = null;
+    show($('#account-error'), 'Не удалось обновить баланс и ВИП-доступ. Нажмите «Обновить».');
+  }
+  renderWallet();
+}
+
+async function loadOrders(epoch) {
+  const ticket = ++requests.orders;
+  hide($('#orders-retry'));
+  try {
+    const { data, error } = await sb.from('payment_orders')
       .select('id, product_id, product_snapshot, amount_kopecks, status, created_at')
-      .order('created_at', { ascending: false })
-      .limit(20),
-    loadProducts(['vip', 'coins']).catch(() => []),
-  ]);
-  if (error) {
-    list.replaceChildren(h('li', { class: 'muted' }, 'Не удалось загрузить историю платежей.'));
-    return;
+      .order('created_at', { ascending:false }).limit(20);
+    if (error) throw error;
+    if (!current(epoch) || ticket !== requests.orders) return;
+    $('#orders').replaceChildren(...(data?.length ? data.map((order) => {
+      const [label, cls] = ORDER_STATUS[order.status] ?? [order.status, 'wait'];
+      return h('li', {}, h('span', {class:'order-title'}, order.product_snapshot?.title ?? order.product_id),
+        h('span', {class:'order-amount'}, formatRub(order.amount_kopecks)),
+        h('span', {class:'order-meta'}, formatDateTime(order.created_at)),
+        h('a', {class:`order-status ${cls}`, href:`/pay/success/?order=${encodeURIComponent(order.id)}`}, `${label} · подробнее`));
+    }) : [h('li', {class:'muted'}, 'Нет платежей.')]));
+  } catch {
+    if (!current(epoch) || ticket !== requests.orders) return;
+    $('#orders').replaceChildren(h('li', {class:'muted'}, 'Не удалось загрузить историю платежей.'));
+    show($('#orders-retry'));
   }
-  if (!orders.length) {
-    list.replaceChildren(h('li', { class: 'muted' }, 'Нет платежей.'));
-    return;
-  }
-  const titles = new Map(products.map((p) => [p.id, p.title]));
-  list.replaceChildren(...orders.map((o) => {
-    const [label, cls] = ORDER_STATUS[o.status] ?? [o.status, 'wait'];
-    const open = o.status === 'pending' || o.status === 'new';
-    return h('li', {},
-      h('span', { class: 'order-title' }, o.product_snapshot?.title ?? titles.get(o.product_id) ?? o.product_id),
-      h('span', { class: 'order-amount' }, formatRub(o.amount_kopecks)),
-      h('span', { class: 'order-meta' }, formatDateTime(o.created_at)),
-      h('a', { class: `order-status ${cls}`, href: `/pay/success/?order=${encodeURIComponent(o.id)}` }, `${label} · ${open ? 'проверить' : 'подробнее'}`));
-  }));
 }
 
-// ------------------------------------------------------------------ consents
+async function loadCoins(epoch) {
+  if (!enabled('ENABLE_COIN_WALLET')) return;
+  const ticket = ++requests.coins;
+  hide($('#coins-retry'));
+  try {
+    const { data, error } = await sb.from('coin_transactions').select('amount, reason, created_at')
+      .order('created_at', {ascending:false}).limit(100);
+    if (error) throw error;
+    if (!current(epoch) || ticket !== requests.coins) return;
+    $('#coin-transactions').replaceChildren(...(data?.length ? data.map(tx => h('li', {},
+      h('span', {class:'order-title'}, transactionLabels[tx.reason] ?? tx.reason),
+      h('span', {class:`order-amount ${tx.amount > 0 ? 'coin-credit' : ''}`}, `${tx.amount > 0 ? '+' : tx.amount < 0 ? '−' : ''}${coinText(tx.amount)}`),
+      h('span', {class:'order-meta'}, formatDateTime(tx.created_at))))
+      : [h('li', {class:'muted'}, 'Нет операций.')]));
+  } catch {
+    if (!current(epoch) || ticket !== requests.coins) return;
+    $('#coin-transactions').replaceChildren(h('li', {class:'muted'}, 'Не удалось загрузить историю монет.'));
+    show($('#coins-retry'));
+  }
+}
 
-// Marketing can be switched on and off here; each change is a new row in the server-side consent log,
-// and a withdrawal applies at once (38-FZ art. 18). Hidden if the log is not available.
-async function renderConsents() {
-  const { data, error } = await sb.rpc('get_my_consents');
-  if (error) return;
-  const latest = Object.fromEntries((data ?? []).map((r) => [r.consent_type, r]));
-  const toggle = $('#marketing-toggle');
-  const state = $('#marketing-state');
-  toggle.checked = Boolean(latest.marketing?.granted);
-  const pd = latest.pd_processing;
-  $('#pd-state').textContent = pd?.granted
-    ? `Согласие на обработку персональных данных дано ${formatDateTime(pd.created_at)}.`
-    : '';
-  toggle.addEventListener('change', async () => {
-    toggle.disabled = true;
-    state.textContent = 'Сохраняем…';
-    const { error: saveError } = await sb.rpc('record_consent', {
-      p_type: 'marketing', p_version: cfg.LEGAL_VERSIONS.consent, p_source: 'web', p_granted: toggle.checked,
-    });
-    if (saveError) {
-      toggle.checked = !toggle.checked;
-      state.textContent = 'Не удалось сохранить. Попробуйте ещё раз.';
-    } else {
-      state.textContent = toggle.checked ? 'Подписка включена.' : 'Вы отписались от рассылки.';
+async function loadCheckin(epoch, preserveMessage = false) {
+  if (!enabled('ENABLE_DAILY_REWARDS')) return;
+  const ticket = ++requests.checkin;
+  hide($('#checkin-retry'));
+  $('#checkin-claim').disabled = true;
+  try {
+    const status = await rpc('get_checkin_status');
+    if (!current(epoch) || ticket !== requests.checkin) return;
+    checkin = status;
+    if (!preserveMessage) $('#checkin-message').textContent = '';
+    $('#checkin-streak').textContent = status.streak ? `Дней подряд: ${status.streak}` : '';
+    $('#checkin-days').replaceChildren(...checkinDays(status).map(day => h('div', {
+      class:`checkin-day${day.done ? ' done' : ''}${day.next ? ' next' : ''}`,
+      'aria-label':`День ${day.day}: ${day.reward} монет${day.done ? ', получено' : ''}`,
+    }, h('strong', {}, day.done ? `✓ +${day.reward}` : `+${day.reward}`), h('small', {}, `День ${day.day}`))));
+    $('#checkin-next').textContent = status.claimed_today && status.next_claim_at
+      ? `Следующий бонус: ${formatDateTime(status.next_claim_at)}.` : '';
+    $('#checkin-claim').textContent = status.claimed_today ? 'Бонус получен' : `Забрать +${status.next_reward} монет`;
+    $('#checkin-claim').disabled = claiming || status.claimed_today;
+  } catch {
+    if (!current(epoch) || ticket !== requests.checkin) return;
+    checkin = null;
+    $('#checkin-claim').textContent = 'Бонус недоступен';
+    $('#checkin-message').textContent = 'Не удалось загрузить ежедневный бонус.';
+    show($('#checkin-retry'));
+  }
+}
+
+$('#checkin-claim').addEventListener('click', async () => {
+  if (!activeUser || claiming || !checkin || checkin.claimed_today) return;
+  const epoch = generation;
+  claiming = true;
+  $('#checkin-claim').disabled = true;
+  $('#checkin-message').textContent = '';
+  try {
+    const result = await rpc('claim_daily_checkin');
+    if (!current(epoch)) return;
+    $('#checkin-message').textContent = `Бонус получен: +${coinText(result.reward)}.`;
+  } catch (error) {
+    if (!current(epoch)) return;
+    $('#checkin-message').textContent = error.code === '23505' || error.message?.includes('ALREADY_CLAIMED')
+      ? 'Сегодня бонус уже получен.' : 'Не удалось получить бонус. Проверьте соединение и попробуйте снова.';
+  } finally {
+    claiming = false;
+    if (current(epoch)) await Promise.all([loadWallet(epoch), loadCheckin(epoch, true), loadCoins(epoch)]);
+  }
+});
+
+async function loadConsents(epoch) {
+  const ticket = ++requests.consents;
+  $('#marketing-toggle').disabled = true;
+  hide($('#consents-retry'));
+  try {
+    const { data, error } = await sb.rpc('get_my_consents');
+    if (error) throw error;
+    if (!current(epoch) || ticket !== requests.consents) return;
+    const latest = Object.fromEntries((data ?? []).map(item => [item.consent_type, item]));
+    marketingGranted = Boolean(latest.marketing?.granted);
+    $('#marketing-toggle').checked = marketingGranted;
+    $('#marketing-toggle').disabled = savingMarketing;
+    $('#pd-state').textContent = latest.pd_processing?.granted
+      ? `Согласие на обработку персональных данных дано ${formatDateTime(latest.pd_processing.created_at)}.` : '';
+  } catch {
+    if (!current(epoch) || ticket !== requests.consents) return;
+    $('#marketing-state').textContent = 'Не удалось загрузить настройки согласий.';
+    show($('#consents-retry'));
+  }
+}
+
+$('#marketing-toggle').addEventListener('change', async () => {
+  if (!activeUser || savingMarketing || marketingGranted === null) return;
+  const epoch = generation, requested = $('#marketing-toggle').checked;
+  savingMarketing = true;
+  $('#marketing-toggle').disabled = true;
+  $('#marketing-state').textContent = 'Сохраняем…';
+  try {
+    await rpc('record_consent', {p_type:'marketing', p_version:cfg.LEGAL_VERSIONS.consent, p_source:'web', p_granted:requested});
+    if (current(epoch)) $('#marketing-state').textContent = requested ? 'Подписка включена.' : 'Вы отписались от рассылки.';
+  } catch {
+    if (current(epoch)) {
+      $('#marketing-toggle').checked = marketingGranted;
+      $('#marketing-state').textContent = 'Не удалось сохранить. Попробуйте ещё раз.';
     }
-    toggle.disabled = false;
-  });
-  show($('#consents-card'));
-}
-
-// ------------------------------------------------------------------ deletion
+  } finally {
+    savingMarketing = false;
+    if (current(epoch)) await loadConsents(epoch);
+  }
+});
 
 const dialog = $('#delete-dialog');
-const confirmBox = $('#delete-confirm');
-const submit = $('#delete-submit');
-const deleteError = $('#delete-error');
-
-$('#delete-open').addEventListener('click', () => {
-  confirmBox.checked = false;
-  submit.disabled = true;
-  hide(deleteError);
-  // the offer (4.5) requires telling the user about an active paid VIP before deletion
-  if (wallet?.is_vip) {
-    show($('#delete-vip'), `У вас действует ВИП-доступ до ${formatDate(wallet.vip_until)}. После удаления он пропадёт.`);
-  } else {
-    hide($('#delete-vip'));
-  }
+let withdrawal = false, withdrawalRecorded = false;
+function openDelete(withdraw) {
+  if (deleting) return;
+  withdrawal = withdraw; withdrawalRecorded = false;
+  $('#delete-confirm').checked = false;
+  $('#delete-submit').disabled = true;
+  $('#delete-title').textContent = withdraw ? 'Отозвать согласие и удалить аккаунт?' : 'Удалить аккаунт?';
+  $('#delete-explanation').textContent = withdraw
+    ? 'После отзыва согласия аккаунт будет удалён. Вы потеряете доступ к ВИП, монетам, истории просмотров и списку сериалов. Восстановить аккаунт будет нельзя.'
+    : 'Аккаунт, ВИП-доступ, монеты, история просмотров и список сериалов будут удалены во всех приложениях. Восстановить аккаунт будет нельзя.';
+  $('#delete-submit').textContent = withdraw ? 'Отозвать и удалить' : 'Удалить навсегда';
+  hide($('#delete-error'));
+  if (wallet?.is_vip) show($('#delete-vip'), `У вас действует ВИП-доступ до ${formatDate(wallet.vip_until)}. После удаления он пропадёт.`);
+  else hide($('#delete-vip'));
   dialog.showModal();
-});
-$('#delete-cancel').addEventListener('click', () => dialog.close());
-confirmBox.addEventListener('change', () => {
-  submit.disabled = !confirmBox.checked;
-});
-submit.addEventListener('click', async () => {
-  if (!confirmBox.checked) return;
-  submit.disabled = true;
-  submit.textContent = 'Удаляем…';
+}
+$('#delete-open').addEventListener('click', () => openDelete(false));
+$('#withdraw-open').addEventListener('click', () => openDelete(true));
+$('#delete-cancel').addEventListener('click', () => { if (!deleting) dialog.close(); });
+dialog.addEventListener('cancel', event => { if (deleting) event.preventDefault(); });
+$('#delete-confirm').addEventListener('change', () => { $('#delete-submit').disabled = deleting || !$('#delete-confirm').checked; });
+$('#delete-submit').addEventListener('click', async () => {
+  if (!$('#delete-confirm').checked || deleting || !activeUser) return;
+  deleting = true;
+  $('#delete-submit').disabled = true; $('#delete-cancel').disabled = true;
   try {
+    if (withdrawal && !withdrawalRecorded) {
+      await rpc('record_consent', {p_type:'pd_processing',p_version:cfg.LEGAL_VERSIONS.consent,p_source:'web',p_granted:false});
+      withdrawalRecorded = true;
+    }
     await rpc('delete_my_account');
-  } catch (error) {
-    show(deleteError, error?.message?.includes('fetch') ? NETWORK_TEXT : 'Не удалось удалить аккаунт. Попробуйте ещё раз или напишите в поддержку.');
-    submit.disabled = false;
-    submit.textContent = 'Удалить навсегда';
+  } catch {
+    show($('#delete-error'), withdrawalRecorded
+      ? 'Согласие отозвано, но аккаунт удалить не удалось. Повторите удаление.'
+      : 'Не удалось выполнить действие. Попробуйте ещё раз или напишите в поддержку.');
+    deleting = false; $('#delete-submit').disabled = false; $('#delete-cancel').disabled = false;
     return;
   }
+  leaving = true; generation++;
   await signOutHere();
-  dialog.close();
-  hide($('#account'));
-  show($('#deleted'));
+  dialog.close(); hide($('#account')); show($('#deleted')); hide($('#account-refresh'));
 });
 
-$('#signout').addEventListener('click', async () => {
+$('#signout').addEventListener('click', () => $('#signout-dialog').showModal());
+$('#signout-cancel').addEventListener('click', () => $('#signout-dialog').close());
+$('#signout-confirm').addEventListener('click', async () => {
+  if (leaving) return;
+  leaving = true; generation++;
+  $('#signout-confirm').disabled = true;
   await signOutHere();
   location.replace('/account/');
 });
 
-// ------------------------------------------------------------------ start
-
-initHeader();
-let user;
-try {
-  user = await verifiedUser();
-} catch {
-  hide($('#account-loading'));
-  show($('#account-error'), NETWORK_TEXT);
-}
-if (user === undefined) {
-  // offline: keep the session, the message above says what happened
-} else if (!user) {
-  // The reader account link lands directly on the account page. Let the user
-  // choose sign-in; don't automatically redirect through another landing page.
-  await signOutHere();
-  hide($('#account-loading'));
-  show($('#account-sign-in'));
-} else {
-  $('#email').textContent = user.email || '—';
+async function refreshProfile() {
+  if (leaving || claiming || savingMarketing || deleting) return;
+  const epoch = ++generation;
+  $('#account-refresh').disabled = true; hide($('#account-error'));
   try {
-    wallet = await rpc('get_my_wallet');
+    const user = await verifiedUser();
+    if (epoch !== generation || leaving) return;
+    if (!user) {
+      activeUser = null; hide($('#account')); show($('#account-sign-in'));
+      return;
+    }
+    if (activeUser?.id !== user.id) {
+      wallet = null; checkin = null; marketingGranted = null;
+      $('#coin-balance').textContent = '—'; $('#profile-vip-badge').hidden = true;
+      $('#vip-state').textContent = 'Загружаем…'; hide($('#vip-action'));
+      for (const id of ['orders','coin-transactions','checkin-days']) $('#'+id).replaceChildren();
+      for (const id of ['checkin-streak','checkin-next','checkin-message','marketing-state','pd-state']) $('#'+id).textContent = '';
+      $('#marketing-toggle').checked = false; $('#marketing-toggle').disabled = true;
+    }
+    activeUser = user; hide($('#account-sign-in')); show($('#account'));
+    $('#email').textContent = user.email || '—';
+    $('#profile-id').textContent = `ID: ${user.id.slice(0, 8)}`;
+    $('#profile-avatar').src = avatarUrl(user.id);
+    $('#coin-card').hidden = $('#coin-history').hidden = !enabled('ENABLE_COIN_WALLET');
+    $('#checkin-card').hidden = !enabled('ENABLE_DAILY_REWARDS');
+    show($('#consents-card'));
+    await Promise.all([loadWallet(epoch), loadOrders(epoch), loadCoins(epoch), loadCheckin(epoch), loadConsents(epoch),
+      initBrowserPush({user, config:cfg, client:sb, isCurrent:() => Boolean(current(epoch))})]);
   } catch {
-    show($('#account-error'), 'Не удалось загрузить данные профиля. Обновите страницу.');
+    if (epoch === generation) show($('#account-error'), NETWORK_TEXT);
+  } finally {
+    if (epoch === generation) { hide($('#account-loading')); $('#account-refresh').disabled = false; }
   }
-  if (wallet) renderVip();
-  else {
-    $('#vip-state').textContent = 'Не удалось проверить статус ВИП-доступа. Попробуйте обновить страницу.';
-    hide($('#vip-action'));
-  }
-  hide($('#account-loading'));
-  show($('#account'));
-  renderOrders();
-  renderConsents();
 }
+$('#account-refresh').addEventListener('click', refreshProfile);
+$('#orders-retry').addEventListener('click', () => loadOrders(generation));
+$('#coins-retry').addEventListener('click', () => loadCoins(generation));
+$('#checkin-retry').addEventListener('click', () => loadCheckin(generation));
+$('#consents-retry').addEventListener('click', () => loadConsents(generation));
+sb.auth.onAuthStateChange?.((event, session) => {
+  if (!leaving && activeUser && ['SIGNED_IN','SIGNED_OUT'].includes(event) && session?.user?.id !== activeUser.id) {
+    generation++; activeUser = null; wallet = null; hide($('#account'));
+    setTimeout(refreshProfile, 0);
+  }
+});
+initHeader();
+await refreshProfile();

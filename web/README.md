@@ -181,3 +181,23 @@ từ đầu. Gợi ý dùng `get_related_dramas` cùng bộ lọc tuổi với a
 mã đăng nhập từ Mailpit → mua VIP → trang Профиль → đăng nhập lại → xóa tài khoản. Nó cũng kiểm tra CSP,
 không có script nội tuyến, không có `innerHTML`, bản `/doc/` không có link mua. Playwright cài
 **ngoài** thư mục dự án; cách chạy ghi ở đầu file.
+
+## Hồ sơ, ví xu và thông báo trình duyệt
+
+Bật `ENABLE_COIN_WALLET` và `ENABLE_DAILY_REWARDS` trong cấu hình build để hiện
+số dư, 100 giao dịch xu gần nhất và thưởng điểm danh. Cả web và app đọc cùng API;
+số dư chỉ đồng bộ khi dùng cùng tài khoản trên cùng backend. Thưởng và ngày nhận
+thưởng do server quyết định; website không tự cộng xu. Các cờ này không mở bán xu
+hoặc bật thanh toán.
+
+`WEB_PUSH_ENABLED=true` cần `WEB_PUSH_PUBLIC_KEY` và worker phía server (xem
+`deploy/dramaru.com.md`). Người dùng tự bật thông báo trong Hồ sơ, cấp quyền rồi
+chọn nhắc thưởng/nhắc xem. Mặc định hai loại nhắc đều tắt. Giờ thưởng dùng múi giờ
+trình duyệt lúc lưu; nhắc xem sau 24 giờ, không gửi trong khoảng 21:00–10:00.
+Đăng xuất tắt đăng ký của trình duyệt này. Đổi tên miền phải bật lại thông báo vì
+quyền thuộc từng origin. iPhone cần mở website từ biểu tượng trên màn hình chính.
+
+Kiểm thử `npm test` bao gồm số dư lỗi/khôi phục, nhận thưởng trùng, lịch sử xu,
+xác nhận đăng xuất/xóa tài khoản, từ chối quyền, bật–tắt–bật thông báo và đổi tài khoản.
+Worker không cache trang hoặc token đăng nhập. Kiểm thử DOM/SQL không thay thế
+việc cấp quyền và nhận thông báo thật trên từng trình duyệt/hệ điều hành.

@@ -136,6 +136,9 @@ function checkConfig(c) {
     }
   }
   if (problems.length) throw new Error(`Config:\n  - ${problems.join('\n  - ')}`);
+  if (c.WEB_PUSH_ENABLED === true && !/^[A-Za-z0-9_-]{87}$/.test(c.WEB_PUSH_PUBLIC_KEY ?? '')) {
+    throw new Error('WEB_PUSH_PUBLIC_KEY must contain the public VAPID key when browser notifications are enabled');
+  }
 }
 
 // ------------------------------------------------------------------ templates
@@ -252,7 +255,7 @@ function csp(c) {
   const video = [...c.VIDEO_ORIGINS, ...c.UPLOAD_ORIGINS].join(' ');
   return [
     "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data: https:",
-    `media-src 'self' blob: ${c.VIDEO_ORIGINS.join(' ')}`, `connect-src 'self' ${api} ${video}`, "worker-src 'none'",
+    `media-src 'self' blob: ${c.VIDEO_ORIGINS.join(' ')}`, `connect-src 'self' ${api} ${video}`, c.WEB_PUSH_ENABLED === true ? "worker-src 'self'" : "worker-src 'none'",
     "base-uri 'self'", "form-action 'self'", "object-src 'none'",
   ].join('; ');
 }
@@ -305,11 +308,20 @@ function build() {
     AGE_MARK: c.AGE_MARK,
     SELL_COINS: Boolean(c.SELL_COINS),
     CHECKOUT_ENABLED: c.CHECKOUT_ENABLED === true,
+    ENABLE_COIN_WALLET: c.ENABLE_COIN_WALLET === true,
+    ENABLE_DAILY_REWARDS: c.ENABLE_DAILY_REWARDS === true,
+    WEB_PUSH_ENABLED: c.WEB_PUSH_ENABLED === true,
+    WEB_PUSH_PUBLIC_KEY: c.WEB_PUSH_ENABLED === true ? c.WEB_PUSH_PUBLIC_KEY : '',
     RESEND_SECONDS: Number(c.RESEND_SECONDS) || 60,
     OTP_LENGTH: Number(c.OTP_LENGTH) || 6,
     LEGAL_VERSIONS: legalVersions,
   };
   write('assets/config.js', `window.SITE_CONFIG = Object.freeze(${JSON.stringify(publicConfig, null, 2)});\n`);
+  if (c.WEB_PUSH_ENABLED === true) {
+    write('notifications-sw.js', read('notifications-sw.js'));
+    write('manifest.webmanifest', JSON.stringify({name:c.APP_NAME,short_name:c.APP_NAME,start_url:'/account/',scope:'/',display:'standalone',
+      background_color:'#0e0e12',theme_color:'#0e0e12',icons:[192,512].map(size => ({src:`/assets/img/icon-${size}.png`,sizes:`${size}x${size}`,type:'image/png'}))},null,2)+'\n');
+  }
   // the app sends the same version to record_consent when it shows these texts (opaque strings)
   write('legal-versions.json', `${JSON.stringify(Object.fromEntries(legal.map((d) => [d.slug, {
     version: d.site.version, sha256: d.site.sha256, url: `/${d.slug}/`, app_url: `/doc/${d.slug}/`,
@@ -355,6 +367,7 @@ function build() {
     const indexed = release && !noindex && variant === 'site';
     const canonical = c.SITE_URL && indexed ? `${c.SITE_URL}/${out ? `${out}/` : ''}` : '';
     const head = [
+      variant === 'site' && c.WEB_PUSH_ENABLED === true ? '<link rel="manifest" href="/manifest.webmanifest">' : '',
       `<meta http-equiv="Content-Security-Policy" content="${esc(csp(c))}">`,
       indexed ? '' : '<meta name="robots" content="noindex">',
       canonical ? `<link rel="canonical" href="${esc(canonical)}">` : '',
@@ -443,7 +456,7 @@ function build() {
   // last guard: nothing that looks like a server secret may end up in the published files
   const leaks = listFiles(DIST)
     .filter((f) => !f.includes(`${path.sep}vendor${path.sep}`) && !f.endsWith('.png'))
-    .filter((f) => /sb_secret_|service_role|TKASSA_PASSWORD|SMTP_PASS|SEND_SMS_HOOK|PRIVATE KEY/.test(readFileSync(f, 'utf8')));
+    .filter((f) => /sb_secret_|service_role|TKASSA_PASSWORD|SMTP_PASS|SEND_SMS_HOOK|PRIVATE KEY|WEB_PUSH_PRIVATE_KEY/.test(readFileSync(f, 'utf8')));
   if (leaks.length) throw new Error(`Possible secret in output: ${leaks.map((f) => path.relative(DIST, f)).join(', ')}`);
 
   console.log(`built ${path.relative(ROOT, DIST)} (v=${version}, api ${c.SUPABASE_URL})`);

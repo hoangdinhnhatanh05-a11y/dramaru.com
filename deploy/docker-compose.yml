@@ -467,6 +467,36 @@ services:
       PAYMENT_EMAIL_ENABLED: "${PAYMENT_EMAIL_ENABLED:-false}"
       PAYMENT_EMAIL_MAX_PER_HOUR: ${PAYMENT_EMAIL_MAX_PER_HOUR:-20}
 
+  push-worker:
+    build: ./push
+    image: dramaru-web-push:20261101
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=1m
+    stop_grace_period: 45s
+    depends_on:
+      rest:
+        condition: service_healthy
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "worker.mjs", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    environment:
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      WEB_PUSH_ENABLED: ${WEB_PUSH_ENABLED:-false}
+      WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
+      WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+      WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-mailto:aadcvietnam@yandex.ru}
+
   db:
     container_name: supabase-db
     image: supabase/postgres:17.6.1.136

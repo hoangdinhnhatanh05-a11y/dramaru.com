@@ -168,3 +168,42 @@ kiểm thử như một dịch vụ thanh toán, gửi email hay phát video đa
 Script `deploy-functions.sh` đã được sửa để chờ container healthy sau restart và
 báo lỗi nếu endpoint chưa sẵn sàng. Phản hồi 401/403 (cần token), 405 (chỉ nhận POST)
 được phân biệt với lỗi kết nối/404/5xx khi kiểm tra bằng OPTIONS không có token.
+
+## Hồ sơ và Web Push
+
+Bản Hồ sơ bổ sung ví xu, điểm danh và lịch sử xu bằng API đang dùng cho app.
+Migration `20261101000200_browser_notifications.sql` thêm đăng ký theo trình duyệt
+và hàng đợi gửi riêng tư. Chạy theo thứ tự:
+
+```bash
+cd /opt/stacks/dramaru.com/deploy
+scripts/backup.sh --local-only --tag before-web-push
+scripts/apply-migrations.sh
+docker compose build push-worker
+python3 scripts/configure-web-push.py
+docker compose up -d --no-deps --wait push-worker
+```
+
+Script cấu hình chỉ sinh VAPID nếu chưa có, giữ nguyên khóa ở những lần chạy sau,
+lưu `WEB_PUSH_*` trong `.env` quyền 600 và chỉ in **public key**. Sao lưu lại `.env`
+vào kho secrets hiện có; mất hoặc đổi private key khiến đăng ký cũ không dùng được.
+Không đưa private key vào Git hoặc website. Đặt public key vào `WEB_PUSH_PUBLIC_KEY`
+của cấu hình web, bật `WEB_PUSH_ENABLED`, `ENABLE_COIN_WALLET`,
+`ENABLE_DAILY_REWARDS`, rồi build/chép bản IP theo phần đầu tài liệu.
+
+`push-worker` không mở cổng, chạy không phải root, đọc hàng đợi qua API nội bộ mỗi
+30 giây. Chỉ gửi tới dịch vụ push của trình duyệt được cho phép. Job có thời hạn,
+chống trùng, khóa nhận và thử lại khi lỗi mạng/429/5xx; endpoint trả 404/410 được xóa.
+Đã nhận thưởng hoặc xem tiếp thì nhắc cũ bị hủy. Mỗi tài khoản có tối đa 10 trình
+duyệt; nút gửi thử tối đa một lần/phút/trình duyệt. Xóa tài khoản xóa đăng ký và hàng đợi.
+
+```bash
+docker compose ps push-worker
+docker compose logs --tail 30 push-worker
+```
+
+Các kiểm thử server nằm ở `backend/tests/browser-notifications.sql`; chỉ chạy cùng
+migration trong transaction thử và `ROLLBACK`, không gửi thông báo thật. Kiểm thử
+worker: `npm ci --prefix deploy/push --ignore-scripts` rồi `npm test --prefix deploy/push`.
+Phần thông báo cần người dùng bật quyền trong trình duyệt hỗ trợ Web Push; trình
+xem web tích hợp có thể không hỗ trợ. Văn bản pháp lý được giữ nguyên theo yêu cầu.

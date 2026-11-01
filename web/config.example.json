@@ -23,6 +23,10 @@
 
   "SELL_COINS": false,
   "CHECKOUT_ENABLED": false,
+  "ENABLE_COIN_WALLET": false,
+  "ENABLE_DAILY_REWARDS": false,
+  "WEB_PUSH_ENABLED": false,
+  "WEB_PUSH_PUBLIC_KEY": "",
   "RESEND_SECONDS": 60,
   "OTP_LENGTH": 6
 }

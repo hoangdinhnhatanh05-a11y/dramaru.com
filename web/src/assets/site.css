@@ -450,6 +450,43 @@ a.plan:hover { border-color: rgba(255, 221, 153, 0.5); color: #fff; }
 /* ---------------------------------------------------------------- account */
 
 .profile-email { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.account-wrap { max-width: 850px; }
+.account-heading, .account-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.account-heading h1, .account-section-heading h2 { margin: 0; }
+.account-heading .btn { flex: none; font-size: 14px; }
+.profile-identity { display: flex; align-items: center; gap: 16px; }
+.profile-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2); }
+.profile-identity-text { min-width: 0; flex: 1; }
+.profile-identity-text p { margin: 5px 0 0; }
+.profile-vip-badge { color: var(--gold); border: 1px solid var(--gold); padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 800; }
+.account-wallet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
+.coin-card { background: linear-gradient(140deg, #31241a, var(--surface) 75%); }
+.coin-balance { color: var(--gold); font-size: 30px; font-weight: 800; margin: 8px 0 14px; }
+.coin-credit { color: var(--gold); }
+.account-menu { padding: 0 18px; }
+.account-menu a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 54px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--text); }
+.account-menu a:last-child { border-bottom: 0; }
+.account-menu a:hover { color: var(--gold); }
+.account-menu a > span:last-child { color: var(--faint); font-size: 24px; }
+.checkin-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 16px 0; }
+.checkin-day { padding: 12px 3px; border: 1px solid var(--line); border-radius: 10px; text-align: center; background: var(--surface-2); }
+.checkin-day strong, .checkin-day small { display: block; }
+.checkin-day strong { color: var(--gold); font-size: 16px; }
+.checkin-day small { margin-top: 5px; font-size: 11px; color: var(--muted); }
+.checkin-day.done { background: rgba(254,44,85,.12); border-color: rgba(254,44,85,.3); }
+.checkin-day.next { border-color: var(--gold); background: rgba(255,221,153,.1); }
+.push-time { max-width: 180px; font-size: 16px; }
+#push-preferences { margin-top: 20px; }
+#coin-history, #browser-notifications, #my-continue, #my-list { scroll-margin-top: 110px; }
+@media (max-width: 480px) {
+  .profile-avatar { width: 52px; height: 52px; }
+  .profile-identity { gap: 12px; }
+  .profile-email { font-size: 16px; }
+  .checkin-days { gap: 3px; }
+  .checkin-day { padding: 10px 2px; }
+  .checkin-day strong { font-size: 13px; }
+  .checkin-day small { font-size: 9px; }
+}
 .field { margin-bottom: 18px; font-size: 18px; letter-spacing: 0; }
 .vip-card { background: linear-gradient(140deg, #3a2a12, #1e1a24 70%); border-color: rgba(255, 221, 153, 0.25); }
 .vip-card-title { color: var(--gold); font-weight: 800; font-size: 18px; margin-bottom: 4px; }
