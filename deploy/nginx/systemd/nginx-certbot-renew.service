@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew domain and IP certificates for Nginx
+Requires=nginx-stack.service
+After=nginx-stack.service network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stacks/nginx
+ExecStart=/bin/bash /opt/stacks/nginx/bin/renew-certificates.sh
+TimeoutStartSec=600

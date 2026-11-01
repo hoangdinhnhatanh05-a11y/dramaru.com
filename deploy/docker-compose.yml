@@ -180,7 +180,7 @@ services:
       - ${DATA_DIR}/snippets:/app/snippets:z
       - ${DATA_DIR}/functions:/app/edge-functions:ro,z
 
-  # Cổng API (Kong 3, DB-less). Chỉ Caddy và các container gọi vào; trên VM nghe 127.0.0.1:8000.
+  # Cổng API (Kong 3, DB-less). Nginx dùng network nginx-proxy; trên VM chỉ nghe 127.0.0.1:8000.
   kong:
     container_name: supabase-kong
     image: kong/kong:3.9.3
@@ -191,6 +191,9 @@ services:
         aliases:
           # tên dùng trong cấu hình chính thức
           - api-gw
+      proxy:
+        aliases:
+          - dramaru-kong
     healthcheck:
       test: ["CMD", "kong", "health"]
       interval: 5s
@@ -212,10 +215,10 @@ services:
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
       KONG_PROXY_ACCESS_LOG: /dev/stdout combined
-      # Caddy nhận HTTPS ở cổng 443 rồi chuyển vào đây (theo docker-compose.caddy.yml chính thức)
+      # Nginx nhận HTTPS ở cổng 443 rồi chuyển vào Kong.
       KONG_PORT_MAPS: "443:8000"
-      # Kong không mở ra internet: chỉ Caddy (mạng nội bộ) và 127.0.0.1 gọi được, nên tin
-      # X-Forwarded-* do Caddy đặt để log đúng IP khách. Caddy luôn ghi đè X-Forwarded-For
+      # Kong không mở ra internet: chỉ proxy/container nội bộ và 127.0.0.1 gọi được, nên tin
+      # X-Forwarded-* do Nginx đặt để log đúng IP khách. Nginx ghi đè X-Forwarded-For
       # bằng IP thật, client không giả được.
       KONG_TRUSTED_IPS: 0.0.0.0/0,::/0
       KONG_REAL_IP_HEADER: X-Forwarded-For
@@ -560,6 +563,11 @@ services:
         "-c",
         "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}"
       ]
+
+networks:
+  proxy:
+    name: nginx-proxy
+    external: true
 
 volumes:
   db-config:

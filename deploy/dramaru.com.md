@@ -21,8 +21,10 @@ Repo gốc `phim-ngan-ai` được giữ nguyên.
 
 Website chính: <https://dramaru.com/>. API của web, iOS và Android:
 <https://api.dramaru.com>. `www.dramaru.com` chuyển về tên miền chính.
-Profile `server-ip` phục vụ cả tên miền và IP dự phòng trên cùng Caddy; không bật
-thêm profile `public` vì sẽ tranh cổng 80/443. Studio vẫn chỉ truy cập qua SSH.
+Nginx nằm tại `/opt/stacks/nginx`, quản lý bằng Docker Compose riêng.
+`COMPOSE_PROFILES` của stack DramaRU để trống; các profile Caddy `public`/`server-ip`
+chỉ giữ để tham khảo/khôi phục, không bật cùng Nginx. Studio vẫn chỉ truy cập qua SSH.
+Hướng dẫn vận hành và gia hạn HTTPS: [Nginx stack](nginx/README.md).
 
 Build/cập nhật bản tên miền:
 
@@ -78,25 +80,29 @@ Các bản ghi DNS cần trỏ về server này:
 Nếu có AAAA cũ, chỉ giữ khi IPv6 thực sự thuộc server này. CDN video vẫn là
 `video.dramaru.aadc.ru`; không đổi bản ghi của CDN sang VPS.
 
-`server-web` tự lấy chứng chỉ cho tên miền khi DNS đã trỏ đúng. Trước đó có thể
-thấy lỗi ACME do DNS còn trỏ nơi khác; địa chỉ IP vẫn dùng chứng chỉ IP riêng.
-Cập nhật cấu hình proxy sau khi pull mã mới:
+Nginx phục vụ website, API, chuyển hướng www và địa chỉ IP dự phòng.
+Certbot quản lý một chứng chỉ SAN cho cả ba tên miền và chứng chỉ IP ngắn hạn riêng.
+`nginx-certbot-renew.timer` kiểm tra mỗi 4 giờ, kiểm tra chứng chỉ/cấu hình rồi reload.
 
 ```bash
-cd /opt/stacks/dramaru.com/deploy
-docker compose up -d --no-deps --wait server-web
+cd /opt/stacks/nginx
+docker compose ps
+docker compose exec nginx nginx -t
+docker compose exec nginx nginx -s reload
+systemctl list-timers nginx-certbot-renew.timer
 ```
 
-Thư mục build tên miền gắn vào `/srv/domain`; thư mục dự phòng IP gắn vào `/srv/web`.
-`SITE_URL`, `API_HOST`, địa chỉ Auth, email và callback T-Kassa đều dùng tên miền.
-Không sinh lại JWT/VAPID khi chuyển địa chỉ. Phiên đăng nhập và quyền Web Push thuộc
-origin của trình duyệt: người xem cần đăng nhập và bật thông báo lại trên tên miền.
+Nginx và Kong nối qua Docker network `nginx-proxy`, alias backend `dramaru-kong`.
+Cổng 8000/3000/5432 vẫn chỉ bind loopback. Nginx ghi đè các header IP người gọi để
+Auth không nhận IP giả do client gửi lên. Không đổi JWT/VAPID khi chuyển proxy.
+Phiên đăng nhập và quyền Web Push thuộc origin của trình duyệt: người xem cần đăng
+nhập và bật thông báo lại khi chuyển từ IP sang tên miền.
 Văn bản pháp lý nguồn được giữ nguyên; chỉ dùng build `--release` khi thông tin
 người bán và văn bản đã hoàn thiện.
 
 ## Sao lưu và cập nhật
 
-`dramaru.service` bật stack khi boot; các container có `restart: unless-stopped`.
+`dramaru.service` bật backend khi boot, `nginx-stack.service` bật proxy; các container có `restart: unless-stopped`.
 `dramaru-backup.timer` sao lưu Postgres hằng ngày lúc 04:30 Europe/Moscow
 (08:30 giờ Việt Nam), có độ lệch ngẫu nhiên tối đa 15 phút. File ở
 `/srv/dramaru.com/backups`, giữ 7 ngày và luôn giữ ít nhất 3 bản mới nhất.
@@ -123,7 +129,7 @@ scripts/deploy-functions.sh
 docker compose ps
 ```
 
-Nếu sửa cấu hình Caddy công khai: `docker compose --profile public up -d caddy`.
+Nếu sửa proxy công khai: `cd /opt/stacks/nginx` rồi kiểm tra `nginx -t` và reload theo hướng dẫn trên.
 Build và chép website tên miền vào `web-domain` theo hướng dẫn trên. Không chạy `docker compose down -v`,
 không sinh lại JWT/password khi database đã có dữ liệu. Khôi phục: xem
 `scripts/restore.sh --help` và `deploy/README.md`.

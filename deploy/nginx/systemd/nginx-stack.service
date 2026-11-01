@@ -1,0 +1,14 @@
+[Unit]
+Description=Nginx public reverse proxy
+Requires=docker.service
+After=docker.service network-online.target dramaru.service
+Wants=network-online.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/stacks/nginx
+ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout 90 nginx
+ExecStop=/usr/bin/docker compose stop nginx
+TimeoutStartSec=120
+[Install]
+WantedBy=multi-user.target
