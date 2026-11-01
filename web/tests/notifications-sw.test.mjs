@@ -22,6 +22,7 @@ test('notifications are suppressed after logout or an account switch',async()=>{
   const sw=serviceWorker(),owner='00000000-0000-0000-0000-000000000001';
   const push=()=>sw.dispatch('push',{data:{json:()=>({userId:owner,kind:'reward',body:'Bonus',path:'/account/#checkin-card'})}});
   await sw.identity(owner);await push();assert.equal(sw.shown.length,1);
+  assert.equal(sw.shown[0].renotify,true);
   await sw.identity(null);assert.equal(sw.shown[0].closed,true);await push();assert.equal(sw.shown.length,1);
   await sw.identity('00000000-0000-0000-0000-000000000002');await push();assert.equal(sw.shown.length,1);
 });

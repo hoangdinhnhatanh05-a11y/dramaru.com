@@ -37,7 +37,8 @@ self.addEventListener('push',event => event.waitUntil((async () => {
   if (target.origin !== self.location.origin || !['/account/','/watch/','/my/'].includes(target.pathname)) return;
   await self.registration.showNotification('DramaRU', {
     body:String(data.body ?? '').slice(0,180),icon:'/assets/img/icon-192.png',badge:'/assets/img/icon-64.png',
-    tag:`dramaru-${data.kind}`, data:{userId,path:target.pathname+target.search+target.hash},
+    // A later daily reminder or an explicit re-test must alert even if the old card remains.
+    tag:`dramaru-${data.kind}`, renotify:true, data:{userId,path:target.pathname+target.search+target.hash},
   });
 })()));
 self.addEventListener('notificationclick',event => {
