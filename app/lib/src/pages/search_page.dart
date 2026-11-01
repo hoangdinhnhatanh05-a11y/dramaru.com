@@ -7,7 +7,8 @@ import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/drama_grid.dart';
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({super.key, this.search});
+  final Future<List<DramaMeta>> Function(String)? search;
 
   static const routeName = '/search';
 
@@ -20,25 +21,45 @@ class _SearchPageState extends State<SearchPage> {
   Timer? _debounce;
   List<DramaMeta>? _results;
   bool _loading = false;
+  bool _failed = false;
+  int _request = 0;
 
   void _onChanged(String value) {
     _debounce?.cancel();
+    _request++;
+    setState(() {
+      _results = null;
+      _failed = false;
+      _loading = value.trim().isNotEmpty;
+    });
     _debounce = Timer(const Duration(milliseconds: 350), () => _search(value));
   }
 
   Future<void> _search(String query) async {
+    if (!mounted) return;
+    _debounce?.cancel();
+    final request = ++_request;
     if (query.trim().isEmpty) {
-      setState(() => _results = null);
+      setState(() {
+        _results = null;
+        _loading = false;
+        _failed = false;
+      });
       return;
     }
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
-      final results = await library.search(query);
-      if (mounted && query == _controller.text) {
+      final results = await (widget.search ?? library.search)(query);
+      if (mounted && request == _request) {
         setState(() => _results = results);
       }
+    } catch (_) {
+      if (mounted && request == _request) setState(() => _failed = true);
     } finally {
-      if (mounted) {
+      if (mounted && request == _request) {
         setState(() => _loading = false);
       }
     }
@@ -80,6 +101,15 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _body() {
+    if (_failed) {
+      return Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(context.l10n.somethingWentWrong),
+        TextButton(
+            onPressed: () => _search(_controller.text),
+            child: Text(context.l10n.retry)),
+      ]));
+    }
     if (_loading && _results == null) {
       return const Center(child: CircularProgressIndicator());
     }

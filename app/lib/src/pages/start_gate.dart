@@ -4,6 +4,7 @@ import 'package:phim_ngan_ai/src/pages/consent_page.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/pages/drama_channel.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
 
 // The home route: the consent screen until the viewer has agreed to the
 // processing of personal data (no account exists before that), then the
@@ -20,13 +21,22 @@ class _StartGateState extends State<StartGate> {
   void initState() {
     super.initState();
     consent.addListener(_onConsentChanged);
+    account.identity.addListener(_onIdentityChanged);
     consent.start();
   }
 
   @override
   void dispose() {
     consent.removeListener(_onConsentChanged);
+    account.identity.removeListener(_onIdentityChanged);
     super.dispose();
+  }
+
+  void _onIdentityChanged() {
+    if (!mounted) return;
+    // Dispose cached libraries and players belonging to the previous viewer.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {});
   }
 
   // consent withdrawn: close everything opened on top of the tabs
@@ -43,7 +53,8 @@ class _StartGateState extends State<StartGate> {
       builder: (context, child) => switch (consent.status) {
         ConsentStatus.checking => const _Splash(),
         ConsentStatus.required => const ConsentPage(),
-        ConsentStatus.given => const DramaChannelView(),
+        ConsentStatus.given =>
+          DramaChannelView(key: ValueKey(account.identity.value)),
       },
     );
   }

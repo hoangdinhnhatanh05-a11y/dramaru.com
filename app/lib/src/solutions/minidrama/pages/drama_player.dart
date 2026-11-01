@@ -64,6 +64,8 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   Timer? _progressTimer;
   int? _savedOrder;
   int _savedSeconds = -1;
+  final String? _owner = account.userId;
+  bool _configured = false;
 
   // all seasons of the franchise (season switcher); empty for a drama with
   // one season
@@ -81,6 +83,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     initAppLifecycleListener();
 
     ready = Future.microtask(() {
+      if (!mounted) return;
       final dramaInfo =
           ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>;
       dramaMeta = dramaInfo['dramaMeta'] as DramaMeta;
@@ -89,6 +92,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       _resume = dramaInfo['resume'] == true;
       playerController = PlayerController();
       dramaService = DramaService(dramaId: dramaMeta.dramaId!);
+      _configured = true;
     });
     initFuture = _init();
   }
@@ -227,6 +231,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   void _onFinished() {
+    if (!mounted || _owner != account.userId) return;
     _playbackFinished = true;
     _saveProgress();
     // A completed drama should not generate a "continue watching" reminder.
@@ -234,8 +239,12 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   void _saveProgress() {
+    if (!_configured || _owner == null || _owner != account.userId) return;
     final controller = playerController.getCurrentVideoController();
-    if (controller == null || controller.isVip || !controller.didStartToPlay) {
+    if (controller == null ||
+        controller.isVip ||
+        !controller.didStartToPlay ||
+        !controller.didVideoReady) {
       return;
     }
     final order = controller.videoMeta.order ?? 1;
@@ -262,7 +271,9 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     }
     _savedOrder = order;
     _savedSeconds = seconds;
-    library.saveProgress(dramaMeta.dramaId!, order, seconds).catchError((_) {});
+    library
+        .saveProgress(dramaMeta.dramaId!, order, seconds, owner: _owner)
+        .catchError((_) {});
   }
 
   initAppLifecycleListener() {
@@ -280,7 +291,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   changePlayerState(isNeedPause) async {
-    if (!mounted) {
+    if (!mounted || !_configured) {
       return;
     }
     final currentPlaybackController =
@@ -324,8 +335,10 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     } catch (_) {
       // closed before the episode list loaded
     }
-    playerController.dispose();
-    dramaService.dispose();
+    if (_configured) {
+      playerController.dispose();
+      dramaService.dispose();
+    }
     WakelockPlus.disable();
     super.dispose();
   }

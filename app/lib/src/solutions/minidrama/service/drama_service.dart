@@ -74,8 +74,10 @@ class DramaService {
   // Spends coins on the server. Throws when the wallet is short; check with
   // Request.isInsufficientCoins(error).
   Future<void> unlockDrama(List<String> vidList) async {
-    final res = await Request.rpc(UNLOCK_EPISODES,
-        {'p_drama_id': dramaId, 'p_episode_ids': vidList});
+    final owner = account.userId;
+    final res = await Request.rpc(
+        UNLOCK_EPISODES, {'p_drama_id': dramaId, 'p_episode_ids': vidList});
+    if (owner != account.userId) throw StateError('Account changed');
     if (res is Map<String, dynamic> && res['coins'] is int) {
       account.setCoins(res['coins'] as int);
     }

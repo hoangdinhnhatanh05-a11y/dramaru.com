@@ -74,6 +74,10 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     curOrder = widget.defaultOrder;
     widget.playerController.addVideos(widget.dramaService.dramaList);
     widget.playerController.setCurVideoVidByIndex(widget.defaultOrder - 1);
+    // Set the target before initializing the native player, even on a slow connection.
+    widget.playerController
+        .getCurrentVideoController()
+        ?.setStartTimeMs(widget.currentTime * 1000);
 
     _pageController = PageController(initialPage: widget.defaultOrder - 1);
 
@@ -116,16 +120,12 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       }
     });
     Future.microtask(() {
+      if (!mounted) return;
       final curVideoController =
           widget.playerController.getCurrentVideoController();
       curVideoController?.play();
       widget.playerController.focusOn(curOrder - 1);
 
-      if (widget.currentTime > 0) {
-        Future.delayed(const Duration(milliseconds: 1000), () {
-          curVideoController?.seekToTimeMs(widget.currentTime * 1000);
-        });
-      }
       // 如果当前集数是Vip 则调用doUnlock
       if (curVideoController!.isVip) {
         widget.doUnlock(curOrder);

@@ -207,3 +207,20 @@ migration trong transaction thử và `ROLLBACK`, không gửi thông báo thậ
 worker: `npm ci --prefix deploy/push --ignore-scripts` rồi `npm test --prefix deploy/push`.
 Phần thông báo cần người dùng bật quyền trong trình duyệt hỗ trợ Web Push; trình
 xem web tích hợp có thể không hỗ trợ. Văn bản pháp lý được giữ nguyên theo yêu cầu.
+
+## Đồng bộ tiến độ và mở tập bằng xu
+
+Áp migration `20261101000300_offline_progress.sql` và
+`20261101000400_web_coin_unlock.sql` trước khi đưa app/web mới vào sử dụng.
+`save_progress_at` giữ thời điểm xem thực tế để một bản ghi offline đến muộn không
+đè lên tiến độ mới hơn. `get_drama_progress` bổ sung `updated_at`, tương thích app cũ.
+
+Web hiển thị xác nhận giá/số dư trước khi mở một tập hoặc toàn bộ các tập còn khóa.
+`unlock_episodes_checked` giới hạn chi phí theo giá đã xác nhận, dùng cùng ví và
+sổ cái với app; yêu cầu lặp lại không trừ xu lần thứ hai. Luồng này độc lập với
+checkout ngân hàng đang tắt. Bộ kiểm tra SQL `backend/tests/playback-coins.sql`
+chạy trong transaction rollback với tài khoản tạm.
+
+Sau khi đổi địa chỉ API của website, chạy `node app/tool/sync-server-config.mjs`
+trên Mac để cập nhật cấu hình mobile, rồi build lại app. Các file cấu hình thực tế
+không commit vào Git; script chỉ sao chép khóa công khai và URL.

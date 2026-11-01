@@ -10,6 +10,7 @@ const ORDER_STATUS = { paid:['Оплачен','paid'], pending:['Не оплач
   failed:['Не прошёл','bad'], canceled:['Отменён','bad'], refunded:['Возвращён','bad'], review:['На проверке','wait'] };
 let wallet = null, activeUser = null, generation = 0, claiming = false, leaving = false;
 let checkin = null, marketingGranted = null, savingMarketing = false, deleting = false;
+let initialAnchor = true;
 const requests = { wallet:0, orders:0, coins:0, checkin:0, consents:0 };
 const current = (epoch) => epoch === generation && activeUser && !leaving;
 const enabled = (name) => cfg[name] === true;
@@ -261,6 +262,12 @@ async function refreshProfile() {
     show($('#consents-card'));
     await Promise.all([loadWallet(epoch), loadOrders(epoch), loadCoins(epoch), loadCheckin(epoch), loadConsents(epoch),
       initBrowserPush({user, config:cfg, client:sb, isCurrent:() => Boolean(current(epoch))})]);
+    if (current(epoch) && initialAnchor) {
+      initialAnchor = false;
+      if (['#checkin-card','#coin-history','#browser-notifications'].includes(location.hash)) {
+        $(location.hash)?.scrollIntoView?.({block:'start'});
+      }
+    }
   } catch {
     if (epoch === generation) show($('#account-error'), NETWORK_TEXT);
   } finally {

@@ -140,10 +140,12 @@ class _AccountSheetState extends State<_AccountSheet> {
         } else {
           await account.sendLoginCode(_address);
         }
+        if (!mounted) return;
         _code.clear();
         setState(() => _codeSent = true);
         _startResendTimer();
       } on AuthException catch (e) {
+        if (!mounted) return;
         if (_mode == AccountSheetMode.save && e.code == 'email_exists') {
           setState(() {
             _mode = AccountSheetMode.login;
@@ -156,6 +158,7 @@ class _AccountSheetState extends State<_AccountSheet> {
               () => _error = _authError(l10n, e, l10n.authErrorSendFailed));
         }
       } catch (e) {
+        if (!mounted) return;
         setState(() => _error = l10n.authErrorNetwork);
       }
     });
@@ -178,8 +181,10 @@ class _AccountSheetState extends State<_AccountSheet> {
           _done(l10n.accountSignedIn);
         }
       } on AuthException catch (e) {
+        if (!mounted) return;
         setState(() => _error = _authError(l10n, e, l10n.authErrorBadCode));
       } catch (e) {
+        if (!mounted) return;
         setState(() => _error = l10n.authErrorNetwork);
       }
     });
@@ -200,9 +205,11 @@ class _AccountSheetState extends State<_AccountSheet> {
         await account.signInWithPassword(_address, _password.text);
         _done(l10n.accountSignedIn);
       } on AuthException catch (e) {
+        if (!mounted) return;
         setState(
             () => _error = _authError(l10n, e, l10n.authErrorSignInFailed));
       } catch (e) {
+        if (!mounted) return;
         setState(() => _error = l10n.authErrorNetwork);
       }
     });

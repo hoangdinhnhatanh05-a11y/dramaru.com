@@ -92,3 +92,23 @@ không mở cửa hàng và không gọi luồng thanh toán; thiếu xu thì h�
 Nếu dùng `IOS_READER_MODE=true`, có thể bật thưởng/ví riêng, nhưng tập bị khóa vẫn dùng quyền VIP
 như mô hình reader trước đây. Mẫu `prod.example.json` giữ cấu hình reader nghiêm ngặt với ba cờ
 đều `false`; khi chuẩn bị phát hành cần chọn rõ cấu hình mong muốn.
+
+## Server hiện tại (web và app dùng cùng backend)
+
+Chạy tại gốc repository: `node app/tool/sync-server-config.mjs`. Script lấy URL/API key
+công khai từ `web/config.server.json`, cập nhật các file env được Git bỏ qua và không
+đọc secrets của server. `prod.json` giữ các cờ reader hiện có; `server-ios.json` và
+`server-android.json` bật ví/thưởng để kiểm tra tương đương bản điện thoại local.
+Cả hai kết nối HTTPS trực tiếp `45.81.33.78`. Mua hàng vẫn tắt khi checkout chưa mở.
+
+```bash
+cd app
+flutter build apk --debug --dart-define-from-file=env/server-android.json
+flutter build ios --simulator --no-codesign --dart-define-from-file=env/server-ios.json
+```
+
+Phiên đăng nhập được lưu riêng theo địa chỉ backend. Khi chuyển từ backend local
+sang server mới, tài khoản local không được tự nhập sang server; đăng nhập bằng email
+trên server để dùng cùng tài khoản với website. Phiên cũ được giữ để có thể quay lại
+backend local. Tiến độ chưa gửi lưu trên thiết bị theo backend/tài khoản và gửi lại
+khi có mạng hoặc mở lại app. Đăng xuất/đổi tài khoản xóa hàng đợi của người trước.
