@@ -43,7 +43,7 @@ systemctl list-timers nginx-certbot-renew.timer
 systemctl start nginx-certbot-renew.service
 journalctl -u nginx-certbot-renew.service -n 30 --no-pager
 # Kiểm tra renewal với CA staging; không thay chứng chỉ đang phục vụ:
-docker compose --profile tools run --rm certbot renew --dry-run --non-interactive
+docker compose --profile tools run --rm certbot renew --dry-run --non-interactive --no-random-sleep-on-renew
 ```
 
 Lần chuyển từ Caddy: dùng tạm các chứng chỉ Caddy còn hợp lệ trong `tls/`, kiểm tra
