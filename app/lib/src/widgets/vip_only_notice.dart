@@ -25,10 +25,6 @@ class _VipOnlyNoticeState extends State<VipOnlyNotice> {
     try {
       await account.refreshWallet();
       await widget.onSignedIn?.call();
-      if (mounted && !account.isVip) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(context.l10n.vipInactive)));
-      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

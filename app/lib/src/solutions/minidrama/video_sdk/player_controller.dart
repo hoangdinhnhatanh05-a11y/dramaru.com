@@ -1,5 +1,9 @@
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_item_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/constants/api.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/meta/video_meta.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
 
 class PlayerController {
   final List<DramaItem> videoList = [];
@@ -57,6 +61,18 @@ class PlayerController {
       videoControllers[videoMeta.vid!] = VideoController(
           videoMeta: videoMeta,
           dramaMeta: video.dramaMeta,
+          refreshVideo: () async {
+            final owner = account.userId;
+            final rows = await Request.rpc(
+                GET_DRAMA_LIST, {'p_drama_id': video.dramaMeta?.dramaId});
+            if (owner != account.userId) throw StateError('Account changed');
+            final row = (rows as List)
+                .cast<Map<String, dynamic>>()
+                .where((row) => row['vid'] == videoMeta.vid)
+                .firstOrNull;
+            if (row == null) throw StateError('Episode is unavailable');
+            return VideoMeta.fromJson(row);
+          },
           source: videoMeta.vip == false ? videoMeta.playUrl : null);
     }
   }

@@ -1,30 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/drama_grid.dart';
 
 // "Мой список" tab: dramas being watched and dramas the viewer saved.
 class MyListPage extends StatefulWidget {
-  const MyListPage({super.key});
+  const MyListPage({super.key, this.loadData, this.identity});
+  final Future<(List<ContinueItem>, List<DramaMeta>)> Function()? loadData;
+  final ValueListenable<String?>? identity;
 
   @override
   State<MyListPage> createState() => _MyListPageState();
 }
 
 class _MyListPageState extends State<MyListPage> {
+  ValueListenable<String?> get _identity => widget.identity ?? account.identity;
   late Future<(List<ContinueItem>, List<DramaMeta>)> _data = _load();
 
   @override
   void initState() {
     super.initState();
     library.changes.addListener(_reload);
+    _identity.addListener(_reload);
   }
 
   @override
   void dispose() {
     library.changes.removeListener(_reload);
+    _identity.removeListener(_reload);
     super.dispose();
   }
 
@@ -37,6 +44,7 @@ class _MyListPageState extends State<MyListPage> {
   }
 
   Future<(List<ContinueItem>, List<DramaMeta>)> _load() async {
+    if (widget.loadData != null) return widget.loadData!();
     final results =
         await Future.wait([library.continueWatching(), library.myList()]);
     return (
@@ -50,20 +58,25 @@ class _MyListPageState extends State<MyListPage> {
     final l10n = context.l10n;
     final padding = MediaQuery.of(context).padding;
     return FutureBuilder(
+      key: ValueKey(_identity.value),
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
-            child: TextButton(
-                onPressed: _reload, child: Text(l10n.myListReload)),
+            child:
+                TextButton(onPressed: _reload, child: Text(l10n.myListReload)),
           );
         }
-        if (!snapshot.hasData) {
+        if (snapshot.connectionState == ConnectionState.waiting ||
+            !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         final (watching, following) = snapshot.data!;
         return RefreshIndicator(
-          onRefresh: () async => _reload(),
+          onRefresh: () async {
+            _reload();
+            await _data;
+          },
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, padding.top + 16, 16, 24),
             children: [

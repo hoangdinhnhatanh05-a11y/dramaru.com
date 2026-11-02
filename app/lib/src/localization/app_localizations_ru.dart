@@ -287,6 +287,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unlockAllSeries => 'Открыть все';
 
   @override
+  String get unlockWithCoins => 'Открыть за монеты';
+
+  @override
+  String get watchWithVip => 'Смотреть с ВИП';
+
+  @override
+  String get vipCheckoutUnavailable => 'Оплата сейчас недоступна.';
+
+  @override
+  String get vipSignInHint =>
+      'Если ВИП-доступ уже подключён, войдите в тот же аккаунт.';
+
+  @override
   String get unlockQuoteFailed => 'Не удалось загрузить стоимость серий';
 
   @override
@@ -415,11 +428,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get vipOnlyEpisode => 'Эта серия доступна с ВИП‑доступом';
+  String get vipOnlyEpisode => 'Для просмотра этой серии требуется доступ';
 
   @override
   String get vipOnlySignInHint =>
-      'Уже есть ВИП‑доступ? Войдите в свой аккаунт.';
+      'Уже открыли эту серию или подключили ВИП? Войдите в свой аккаунт.';
 
   @override
   String get profileGuest => 'Гость';

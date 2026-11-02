@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily DramaRU database backup
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 Europe/Moscow
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

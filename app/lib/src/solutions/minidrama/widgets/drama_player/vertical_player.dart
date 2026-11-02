@@ -15,6 +15,7 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/widgets/favorite_button.dart';
 import 'package:phim_ngan_ai/src/widgets/vip_only_notice.dart';
+import 'package:phim_ngan_ai/src/widgets/coin_unlock_notice.dart';
 import 'package:phim_ngan_ai/src/widgets/drama_finished.dart';
 import 'package:phim_ngan_ai/src/service/related_drama_service.dart';
 
@@ -26,6 +27,7 @@ class VerticalPlayer extends StatefulWidget {
     required this.defaultOrder,
     required this.dramaMeta,
     required this.doUnlock,
+    required this.openVip,
     required this.onFinished,
     required this.onPlaybackResumed,
     this.currentTime = 0,
@@ -41,6 +43,7 @@ class VerticalPlayer extends StatefulWidget {
   final double currentTime;
 
   final Future<void> Function([int? order]) doUnlock;
+  final Future<void> Function() openVip;
 
   final DramaMeta dramaMeta;
 
@@ -74,6 +77,10 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     curOrder = widget.defaultOrder;
     widget.playerController.addVideos(widget.dramaService.dramaList);
     widget.playerController.setCurVideoVidByIndex(widget.defaultOrder - 1);
+    // Set the target before initializing the native player, even on a slow connection.
+    widget.playerController
+        .getCurrentVideoController()
+        ?.setStartTimeMs(widget.currentTime * 1000);
 
     _pageController = PageController(initialPage: widget.defaultOrder - 1);
 
@@ -116,16 +123,12 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       }
     });
     Future.microtask(() {
+      if (!mounted) return;
       final curVideoController =
           widget.playerController.getCurrentVideoController();
       curVideoController?.play();
       widget.playerController.focusOn(curOrder - 1);
 
-      if (widget.currentTime > 0) {
-        Future.delayed(const Duration(milliseconds: 1000), () {
-          curVideoController?.seekToTimeMs(widget.currentTime * 1000);
-        });
-      }
       // 如果当前集数是Vip 则调用doUnlock
       if (curVideoController!.isVip) {
         widget.doUnlock(curOrder);
@@ -223,7 +226,12 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                       // reader mode: a notice instead of the unlock dialog
                       if (readerMode)
                         VipOnlyNotice(
-                            onSignedIn: () => widget.doUnlock(index + 1)),
+                            onSignedIn: () => widget.doUnlock(index + 1))
+                      else
+                        CoinUnlockNotice(
+                            order: index + 1,
+                            onUnlock: () => widget.doUnlock(index + 1),
+                            onVip: widget.openVip),
                     ]),
                   );
                 }

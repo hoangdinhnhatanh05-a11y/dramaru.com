@@ -92,7 +92,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       await action();
       Fluttertoast.showToast(msg: done);
-      setState(() => _generation++);
+      if (mounted) setState(() => _generation++);
     } catch (e) {
       Fluttertoast.showToast(msg: failed);
     } finally {
@@ -123,7 +123,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _signIn() async {
     await showAccountSheet(context, AccountSheetMode.login);
-    setState(() => _generation++);
+    if (mounted) setState(() => _generation++);
   }
 
   Future<void> _signOut() async {

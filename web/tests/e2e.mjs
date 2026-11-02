@@ -81,8 +81,8 @@ async function shot(page, name) {
 
 await step('published files: CSP on every page, no inline or foreign scripts, no innerHTML', async () => {
   const html = files(DIST).filter((f) => f.endsWith('.html'));
-  // 13 site pages + 5 legal documents twice (site and /doc/) + /doc/support/, /doc/, /doc/404.html
-  assert.equal(html.length, 26, 'pages built');
+  // 14 site pages + 5 legal documents twice (site and /doc/) + /doc/support/, /doc/, /doc/404.html
+  assert.equal(html.length, 27, 'pages built');
   for (const f of html) {
     const text = readFileSync(f, 'utf8');
     const rel = path.relative(DIST, f);

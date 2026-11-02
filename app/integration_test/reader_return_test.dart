@@ -16,8 +16,11 @@ void main() {
   const email = String.fromEnvironment('READER_TEST_EMAIL');
   const password = String.fromEnvironment('READER_TEST_PASSWORD');
   const title = String.fromEnvironment('READER_TEST_TITLE');
+  const dramaId = String.fromEnvironment('READER_TEST_DRAMA');
+  const coinAccess = bool.fromEnvironment('READER_TEST_COIN_ACCESS');
 
-  testWidgets('reader unlocks the current episode when VIP arrives while away',
+  testWidgets(
+      'reader refreshes access acquired while away (coins: $coinAccess)',
       (tester) async {
     expect(email, startsWith('reader-return-'));
     expect(readerMode, isTrue);
@@ -33,6 +36,8 @@ void main() {
     expect(find.byKey(const Key('reader-account-link')), findsNothing,
         reason: 'A Dart URL alone cannot enable an unentitled account link');
     final coins = account.coins;
+    final quote =
+        await Request.rpc('get_unlock_quote', {'p_drama_id': dramaId});
     await openDramaBySearch(tester, title);
     await pumpUntil(tester, () => visible(find.byType(VipOnlyNotice)),
         reason: 'locked episode');
@@ -48,7 +53,11 @@ void main() {
     bool granted = false;
     while (DateTime.now().isBefore(deadline)) {
       final wallet = await Request.rpc('get_my_wallet');
-      if (wallet['is_vip'] == true) {
+      final episodes =
+          await Request.rpc('get_drama_list', {'p_drama_id': dramaId}) as List;
+      if (coinAccess
+          ? episodes.every((e) => e['vip'] == false)
+          : wallet['is_vip'] == true) {
         granted = true;
         break;
       }
@@ -60,9 +69,11 @@ void main() {
     binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await pumpUntil(tester, anyVideoPlaying,
-        reason: 'VIP refresh unlocks and starts the same episode');
-    expect(account.isVip, isTrue);
-    expect(account.coins, coins, reason: 'No coin purchase or unlock RPC');
+        reason: 'access refresh starts the same episode');
+    expect(account.isVip, !coinAccess);
+    expect(account.coins,
+        coinAccess ? coins - (quote['episode_price'] as int) : coins,
+        reason: 'Only the external coin unlock can debit the wallet');
     expect(find.byType(VipOnlyNotice), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const Key('player-back')));

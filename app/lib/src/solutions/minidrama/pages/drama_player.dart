@@ -16,6 +16,7 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/single
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
 import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
+import 'package:phim_ngan_ai/src/widgets/vip_access_sheet.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:logger/logger.dart';
@@ -64,6 +65,8 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   Timer? _progressTimer;
   int? _savedOrder;
   int _savedSeconds = -1;
+  final String? _owner = account.userId;
+  bool _configured = false;
 
   // all seasons of the franchise (season switcher); empty for a drama with
   // one season
@@ -81,6 +84,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     initAppLifecycleListener();
 
     ready = Future.microtask(() {
+      if (!mounted) return;
       final dramaInfo =
           ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>;
       dramaMeta = dramaInfo['dramaMeta'] as DramaMeta;
@@ -89,6 +93,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       _resume = dramaInfo['resume'] == true;
       playerController = PlayerController();
       dramaService = DramaService(dramaId: dramaMeta.dramaId!);
+      _configured = true;
     });
     initFuture = _init();
   }
@@ -227,6 +232,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   void _onFinished() {
+    if (!mounted || _owner != account.userId) return;
     _playbackFinished = true;
     _saveProgress();
     // A completed drama should not generate a "continue watching" reminder.
@@ -234,8 +240,12 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   void _saveProgress() {
+    if (!_configured || _owner == null || _owner != account.userId) return;
     final controller = playerController.getCurrentVideoController();
-    if (controller == null || controller.isVip || !controller.didStartToPlay) {
+    if (controller == null ||
+        controller.isVip ||
+        !controller.didStartToPlay ||
+        !controller.didVideoReady) {
       return;
     }
     final order = controller.videoMeta.order ?? 1;
@@ -262,7 +272,9 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     }
     _savedOrder = order;
     _savedSeconds = seconds;
-    library.saveProgress(dramaMeta.dramaId!, order, seconds).catchError((_) {});
+    library
+        .saveProgress(dramaMeta.dramaId!, order, seconds, owner: _owner)
+        .catchError((_) {});
   }
 
   initAppLifecycleListener() {
@@ -280,7 +292,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   changePlayerState(isNeedPause) async {
-    if (!mounted) {
+    if (!mounted || !_configured) {
       return;
     }
     final currentPlaybackController =
@@ -291,7 +303,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       } catch (_) {/* player may still be loading */}
       currentPlaybackController?.pause();
     } else {
-      if (readerMode && currentPlaybackController?.isVip == true) {
+      if (currentPlaybackController?.isVip == true) {
         await _refreshAccess();
         if (!mounted) return;
       }
@@ -324,8 +336,10 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     } catch (_) {
       // closed before the episode list loaded
     }
-    playerController.dispose();
-    dramaService.dispose();
+    if (_configured) {
+      playerController.dispose();
+      dramaService.dispose();
+    }
     WakelockPlus.disable();
     super.dispose();
   }
@@ -367,16 +381,15 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     });
   }
 
-  // Reader mode: nothing is sold in the app and unlock_episodes is never
-  // called. A locked episode only checks whether the account has VIP by now
-  // (bought on the website, or after signing in) and reloads the episodes.
+  // Refresh both VIP and individual episode access acquired on another device.
+  // Reader mode only reloads access; it never spends coins inside the app.
   Future<void> _refreshAccess() => _accessRefresh ??=
       _refreshAccessNow().whenComplete(() => _accessRefresh = null);
 
   Future<void> _refreshAccessNow() async {
     try {
       await account.refreshWallet();
-      if (account.isVip && mounted) {
+      if (mounted) {
         await _reloadEpisodes();
       }
     } catch (e) {
@@ -393,6 +406,15 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     if (mounted) {
       await doUnlock(order);
     }
+  }
+
+  Future<void> _openVip() async {
+    if (purchasesEnabled) {
+      await Navigator.pushNamed(context, '/store', arguments: 'unlock');
+    } else {
+      await showVipAccessSheet(context);
+    }
+    if (mounted) await _refreshAccess();
   }
 
   Future<void> doUnlock([int? order]) async {
@@ -436,6 +458,9 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     }
     if (result == LockSelect.topUp) {
       await _topUp(order);
+    }
+    if (result == LockSelect.vip) {
+      await _openVip();
     }
   }
 
@@ -494,7 +519,11 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       }
       final insufficient = Request.isInsufficientCoins(e);
       Fluttertoast.showToast(
-          msg: insufficient ? l10n.unlockNotEnoughCoins : l10n.unlockFailed,
+          msg: insufficient
+              ? (purchasesEnabled
+                  ? l10n.unlockNotEnoughCoins
+                  : l10n.insufficientCoins)
+              : l10n.unlockFailed,
           toastLength: Toast.LENGTH_SHORT,
           gravity: ToastGravity.CENTER,
           timeInSecForIosWeb: 1,
@@ -560,6 +589,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
             dramaMeta: dramaMeta,
             currentTime: currentTime,
             doUnlock: doUnlock,
+            openVip: _openVip,
             seasons: seasons,
             onOpenDrama: _openDrama,
             onFinished: _onFinished,

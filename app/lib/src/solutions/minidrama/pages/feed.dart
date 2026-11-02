@@ -115,8 +115,10 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   void _saveFeedProgress({bool force = false}) {
     final current = _tracked;
+    final owner = _trackedOwner;
     if (current == null ||
-        _trackedOwner != account.userId ||
+        owner == null ||
+        owner != account.userId ||
         current.position <= Duration.zero) {
       return;
     }
@@ -130,7 +132,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       }).catchError((_) => null));
     } else if (target == FeedProgressTarget.continueWatching) {
       unawaited(library
-          .saveProgress(current.dramaMeta!.dramaId!, 1, seconds)
+          .saveProgress(current.dramaMeta!.dramaId!, 1, seconds, owner: owner)
           .catchError((_) {}));
     }
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,6 +16,26 @@ Logger _logger = Logger();
 // and VIP when the viewer changes phone. The same email signs in on the
 // website, where VIP passes are sold for the iOS reader app.
 class _Account extends ChangeNotifier {
+  final identity = ValueNotifier<String?>(null);
+  StreamSubscription<AuthState>? _authChanges;
+  int _walletRequest = 0;
+
+  void bindAuth() {
+    _authChanges ??= _auth.onAuthStateChange.listen((_) => _syncIdentity());
+    _syncIdentity();
+  }
+
+  void _syncIdentity() {
+    if (identity.value == userId) return;
+    _walletRequest++;
+    _coins = 0;
+    _isVip = false;
+    _vipUntil = null;
+    _displayName = null;
+    identity.value = userId;
+    notifyListeners();
+  }
+
   int _coins = 0;
   bool _isVip = false;
   DateTime? _vipUntil;
@@ -45,6 +66,7 @@ class _Account extends ChangeNotifier {
   // Signs in anonymously when there is no account yet: only once the viewer
   // has consented to the processing of personal data.
   Future<void> init() async {
+    bindAuth();
     try {
       if (_auth.currentSession == null) {
         await _newGuest();
@@ -58,8 +80,9 @@ class _Account extends ChangeNotifier {
 
   Future<void> refreshWallet() async {
     final owner = userId;
+    final request = ++_walletRequest;
     final wallet = await Request.rpc(GET_MY_WALLET);
-    if (owner != userId) return;
+    if (owner != userId || request != _walletRequest) return;
     if (wallet is Map<String, dynamic>) {
       _coins = wallet['coins'] as int? ?? 0;
       _isVip = wallet['is_vip'] as bool? ?? false;

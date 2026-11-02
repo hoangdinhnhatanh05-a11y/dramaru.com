@@ -23,6 +23,7 @@ async function player(t, options = {}) {
   const state = { now: 0, time: 0, duration: 40, paused: true, ended: false };
   const row = { id: ID, title: 'Тестовый сериал', tags: ['animal', 'sex'], age_rating: 16, season_group: options.seasons ? 'series' : null, season_number: 1 };
   const episodes = [1, 2].map((order) => ({ vid: `${ID.slice(0, -1)}${order + 2}`, order, vip: false, play_url: `https://video.example.test/${order}.mp4` }));
+  if(options.locked) episodes[1]={...episodes[1],vip:true,play_url:null};
   const env = { user: options.guest ? null : { id: 'viewer' }, hooks: {}, progress: options.progress, episodes, related: options.related ?? [] };
   const location = new URL(`http://127.0.0.1:8080${watchUrl(ID, options.episode ?? 1, { resume: options.resume })}`);
   const assigned = [];
@@ -30,7 +31,8 @@ async function player(t, options = {}) {
   location.replace = location.assign;
   const history = { pushState: (_, __, url) => { location.href = new URL(url, location).href; }, replaceState: (_, __, url) => { location.href = new URL(url, location).href; } };
   const client = {
-    auth: { getSession: async () => ({ data: { session: env.user ? { user: env.user } : null } }) },
+    auth: { getSession: async () => ({ data: { session: env.user ? { user: env.user,access_token:'token-'+env.user.id } : null } }),
+      getUser:async()=>({data:{user:env.user}}) },
     from: () => {
       const query = {
         select() { return this; }, eq() { return this; }, order() { return this; },
@@ -39,11 +41,14 @@ async function player(t, options = {}) {
       };
       return query;
     },
-    rpc: async (name, payload) => {
-      calls.push({ name, payload });
-      if (env.hooks[name]) return env.hooks[name](payload);
-      const values = { get_drama_list: env.episodes, get_drama_progress: env.progress, get_related_dramas: env.related, is_favorite: false };
-      return { data: values[name] ?? null };
+    rpc: (name, payload) => {
+      const call={name,payload,headers:{}};
+      return {setHeader(key,value){call.headers[key]=value;return this;},abortSignal(){return this;},then(resolve,reject){
+        calls.push(call);
+        const values = { get_drama_list: env.episodes, get_drama_progress: env.progress, get_related_dramas: env.related, is_favorite: false,
+          get_unlock_quote:{episode_price:10,all_price:10,coins:100,locked_count:1} };
+        return Promise.resolve().then(()=>env.hooks[name]?env.hooks[name](payload):{data:values[name]??null}).then(resolve,reject);
+      }};
     },
   };
   const emit = (type) => video.dispatchEvent(new window.Event(type));
@@ -63,12 +68,14 @@ async function player(t, options = {}) {
   const select = $('#report-kind');
   Object.defineProperty(select, 'value', { writable: true, value: 'playback' });
   $('#report-form').reset = () => { select.value = 'playback'; $('#report-description').value = ''; };
-  window.SITE_CONFIG = { APP_NAME: 'DramaRU', SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };
+  window.SITE_CONFIG = { APP_NAME: 'DramaRU', SUPABASE_URL: '', SUPABASE_ANON_KEY: '',
+    ENABLE_COIN_WALLET:!!options.coins,ENABLE_DAILY_REWARDS:!!options.coins };
   window.supabase = { createClient: () => client };
   window.scrollTo = () => {};
   const timers = new Set();
   const context = vm.createContext({ window, document, Node: window.Node, location, history,
-    localStorage: { getItem: () => null }, URL, URLSearchParams, console, performance: { now: () => state.now },
+    localStorage: { getItem: () => null }, URL, URLSearchParams, console, AbortController,
+    performance: { now: () => state.now },
     setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timers.add(timer); return timer; }, clearTimeout,
   });
   t.after(() => { timers.forEach(clearTimeout); });
@@ -84,6 +91,7 @@ async function player(t, options = {}) {
   const click = async (s) => { $(s).click(); await tick(); };
   return { $, video, state, env, calls, location, assigned, click, emit,
     online: async () => { window.dispatchEvent(new window.Event('online')); await tick(); },
+    focus: async () => { window.dispatchEvent(new window.Event('focus')); await tick(); },
     metadata: async () => { emit('loadedmetadata'); await tick(); },
     end: async () => { state.time = state.duration; state.ended = true; state.paused = true; emit('ended'); await tick(); },
     submit: async () => { $('#report-form').dispatchEvent(new window.Event('submit', { cancelable: true })); await tick(); },
@@ -156,7 +164,7 @@ test('related failures can be retried; an empty catalog still offers replay', as
   await p.end(); assert.ok(p.$('#finished-related button'));
   delete p.env.hooks.get_related_dramas;
   await p.click('#finished-related button');
-  assert.match(p.$('#finished-related').textContent, /скоро появятся/);
+  assert.match(p.$('#finished-related').textContent, /не найдены/);
   assert.equal(p.$('#replay').hidden, false);
 });
 
@@ -246,7 +254,6 @@ test('reconnection cannot save an old account’s queued progress to another vie
   assert.equal(p.calls.filter((x) => x.name === 'save_progress').length, 1);
 });
 
-
 test('real player module records only after five played seconds, not on playing or seeking', async (t) => {
   const p = await player(t, { episode: 2 });
   await p.metadata();
@@ -265,4 +272,97 @@ test('real player module records only after five played seconds, not on playing 
   await p.end();
   assert.equal(p.calls.filter((call) => call.name === 'get_related_dramas').length, 1);
   assert.equal(p.calls.some((call) => call.name === 'get_drama_catalog'), false);
+});
+
+test('coin opening displays a quote, requires confirmation and prevents duplicate spends',async(t)=>{
+  const p=await player(t,{episode:2,locked:true,coins:true});
+  await p.click('#unlock-open');assert.equal(p.$('#unlock-dialog').open,true);
+  assert.match(p.$('#unlock-single').textContent,/10/);
+  assert.equal(p.calls.filter(c=>c.name==='unlock_episodes_checked').length,0);
+  const gate=deferred();p.env.hooks.unlock_episodes_checked=()=>gate.promise;
+  await p.click('#unlock-single');await p.click('#unlock-single');
+  const spend=p.calls.filter(c=>c.name==='unlock_episodes_checked');assert.equal(spend.length,1);
+  assert.equal(spend[0].payload.p_max_cost,10);assert.equal(spend[0].headers.Authorization,'Bearer token-viewer');
+  p.env.episodes[1]={...p.env.episodes[1],vip:false,play_url:'https://video.example.test/opened.mp4'};
+  gate.resolve({data:{spent:10,coins:90}});await tick();
+  assert.equal(p.$('#lock').hidden,true);assert.match(p.video.src,/opened.mp4/);
+});
+test('insufficient coins and guests cannot submit an unlock',async(t)=>{
+  const p=await player(t,{episode:2,locked:true,coins:true});
+  p.env.hooks.get_unlock_quote=()=>({data:{episode_price:10,all_price:10,coins:0,locked_count:1}});
+  await p.click('#unlock-open');assert.equal(p.$('#unlock-single').disabled,true);
+  await p.click('#unlock-single');assert.equal(p.calls.filter(c=>c.name==='unlock_episodes_checked').length,0);
+  assert.equal(p.$('#unlock-reward').hidden,false);
+  const guest=await player(t,{episode:2,locked:true,coins:true,guest:true});await guest.click('#unlock-open');
+  assert.match(guest.assigned[0],/^\/login\//);
+});
+test('a changed price requires a new quote and another deliberate confirmation',async(t)=>{
+  const p=await player(t,{episode:2,locked:true,coins:true});await p.click('#unlock-open');
+  p.env.hooks.unlock_episodes_checked=()=>({error:{message:'PRICE_CHANGED'}});
+  await p.click('#unlock-single');assert.match(p.$('#unlock-message').textContent,/Стоимость изменилась/);
+  p.env.hooks.get_unlock_quote=()=>({data:{episode_price:15,all_price:15,coins:100,locked_count:1}});
+  await p.click('#unlock-retry');assert.match(p.$('#unlock-single').textContent,/15/);
+  assert.equal(p.calls.filter(c=>c.name==='unlock_episodes_checked').length,1);
+});
+test('switching accounts after opening the quote cancels the debit',async(t)=>{
+  const p=await player(t,{episode:2,locked:true,coins:true});await p.click('#unlock-open');
+  p.env.user={id:'another-viewer'};await p.click('#unlock-single');
+  assert.equal(p.calls.filter(c=>c.name==='unlock_episodes_checked').length,0);
+  assert.equal(p.$('#unlock-dialog').open,false);
+});
+test('a lost unlock response checks server access without spending again',async(t)=>{
+  const p=await player(t,{episode:2,locked:true,coins:true});await p.click('#unlock-open');
+  p.env.hooks.unlock_episodes_checked=()=>{
+    p.env.episodes[1]={...p.env.episodes[1],vip:false,play_url:'https://video.example.test/confirmed.mp4'};
+    return {error:{message:'connection lost'}};
+  };
+  await p.click('#unlock-single');await p.click('#unlock-retry');
+  assert.equal(p.calls.filter(c=>c.name==='unlock_episodes_checked').length,1);
+  assert.match(p.video.src,/confirmed.mp4/);
+});
+
+test('unlock all sends the quoted set of episodes and the bulk maximum price',async(t)=>{
+  const p=await player(t,{episode:2,locked:true,coins:true});
+  p.env.episodes.push(...[3,4].map(order=>({vid:`episode-${order}`,order,vip:true,play_url:null})));
+  p.env.hooks.get_unlock_quote=()=>({data:{episode_price:10,all_price:25,coins:100,locked_count:3}});
+  p.env.hooks.unlock_episodes_checked=()=>{
+    p.env.episodes=p.env.episodes.map(e=>({...e,vip:false,play_url:`https://video.example.test/${e.order}.mp4`}));
+    return {data:{coins:75,spent:25}};
+  };
+  await p.click('#unlock-open');assert.equal(p.$('#unlock-all').hidden,false);
+  await p.click('#unlock-all');
+  const request=p.calls.find(c=>c.name==='unlock_episodes_checked');
+  assert.equal(request.payload.p_max_cost,25);assert.equal(request.payload.p_episode_ids.length,3);
+  assert.equal(p.$('#lock').hidden,true);
+});
+
+test('returning to a locked episode picks up access granted elsewhere without another debit', async (t) => {
+  const p = await player(t, {episode: 2, locked: true, coins: true});
+  assert.equal(p.$('#lock').hidden, false);
+  p.env.episodes = p.env.episodes.map(e => ({...e, vip: false, play_url: `https://video.example.test/${e.order}.mp4`}));
+  await p.focus();
+  assert.equal(p.$('#lock').hidden, true);
+  assert.match(p.video.src, /2\.mp4$/);
+  assert.equal(p.calls.some(c => c.name.startsWith('unlock_episodes')), false);
+  assert.equal(p.state.paused, true);
+});
+
+test('access refresh waits while the viewer is confirming a coin quote', async (t) => {
+  const p = await player(t, {episode: 2, locked: true, coins: true});
+  await p.click('#unlock-open');
+  const before = p.calls.length;
+  await p.focus();
+  assert.equal(p.calls.length, before);
+  assert.equal(p.$('#unlock-dialog').open, true);
+});
+
+test('VIP remains an alternative when a viewer cannot afford the coin quote', async (t) => {
+  const p = await player(t, {episode: 2, locked: true, coins: true});
+  p.env.hooks.get_unlock_quote = () => ({data: {episode_price: 10, all_price: 10, coins: 0, locked_count: 1}});
+  await p.click('#unlock-open');
+  assert.equal(p.$('#unlock-single').disabled, true);
+  assert.equal(p.$('#unlock-vip').getAttribute('href'), '/vip/');
+  assert.equal(p.$('#unlock-vip').hasAttribute('hidden'), false);
+  await p.click('#unlock-vip');
+  assert.equal(p.calls.some(c => c.name.startsWith('unlock_episodes')), false);
 });

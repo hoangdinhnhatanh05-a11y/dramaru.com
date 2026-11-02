@@ -28,6 +28,9 @@ class VideoController extends ChangeNotifier {
   VideoPlayerController? _player;
 
   Future<void>? _initFuture;
+  Future<void>? _retryFuture;
+  int _seekRevision = 0;
+  final Future<VideoMeta> Function()? refreshVideo;
 
   bool _didStartToPlay = false;
   PlaybackEngagement _engagement = PlaybackEngagement();
@@ -78,6 +81,7 @@ class VideoController extends ChangeNotifier {
       {required this.videoMeta,
       required this.dramaMeta,
       this.source,
+      this.refreshVideo,
       ScreenProtectionService? protection})
       : _protection = protection ?? screenProtection {
     _protection.addListener(_onProtectionChanged);
@@ -226,7 +230,7 @@ class VideoController extends ChangeNotifier {
       unawaited(Request.rpc('record_play', {'p_episode_id': videoMeta.vid})
           .catchError((_) => null));
     }
-    position = value.position;
+    if (value.isInitialized) position = value.position;
     if (!_feedCompleted &&
         value.duration > Duration.zero &&
         (value.isCompleted ||
@@ -276,17 +280,40 @@ class VideoController extends ChangeNotifier {
   }
 
   // after a network or source error: rebuild the player and play again
-  Future<void> retry() async {
-    await release();
-    await play();
+  Future<void> retry() =>
+      _retryFuture ??= _retry().whenComplete(() => _retryFuture = null);
+
+  Future<void> _retry() async {
+    try {
+      await release();
+      final fresh = await refreshVideo?.call();
+      if (_disposed) return;
+      if (fresh != null) {
+        videoMeta = fresh;
+        source = fresh.vip == true ? null : fresh.playUrl;
+        if (source == null) throw StateError('Episode is no longer available');
+      }
+      await play();
+    } catch (_) {
+      if (!_disposed) {
+        _playStatus = PlaybackState.error;
+        _loadStatus = LoadState.error;
+        _notify();
+      }
+    }
   }
 
   Future<void> seekToTimeMs(double time) async {
+    if (_disposed || !time.isFinite) return;
     _engagement.discontinuity();
-    position = Duration(milliseconds: time.round());
+    final revision = ++_seekRevision;
+    final target = Duration(milliseconds: time < 0 ? 0 : time.round());
+    _resumeAt = target;
+    position = target;
     _notify();
     await init();
-    await _player?.seekTo(position);
+    if (_disposed || revision != _seekRevision) return;
+    await _player?.seekTo(target);
   }
 
   Future<Duration> getPosition() async {
@@ -307,7 +334,9 @@ class VideoController extends ChangeNotifier {
   }
 
   Future<void> setStartTimeMs(double time) async {
-    _resumeAt = Duration(milliseconds: time.round());
+    if (!_disposed && time.isFinite) {
+      _resumeAt = Duration(milliseconds: time < 0 ? 0 : time.round());
+    }
   }
 
   Future<void> setLooping(bool looping) async {

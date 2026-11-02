@@ -32,6 +32,10 @@ async function render() {
       show($('#my-list'));
     }
     if (!resume.length && !mine.length) show($('#my-empty'));
+    if (['#my-continue','#my-list'].includes(location.hash)) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target && !target.hidden) target.scrollIntoView?.({block:'start'});
+    }
   } catch {
     show($('#my-error'));
   } finally {

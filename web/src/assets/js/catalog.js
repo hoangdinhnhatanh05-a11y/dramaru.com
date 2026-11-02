@@ -44,7 +44,7 @@ async function loadMore() {
   try {
     const list = await loadDramas({ tag, sort, offset, limit: PAGE });
     if (offset === 0) grid.replaceChildren();
-    if (offset === 0 && !list.length) grid.append(h('p', { class: 'muted' }, 'В этом жанре пока нет сериалов.'));
+    if (offset === 0 && !list.length) grid.append(h('p', { class: 'muted' }, 'В этом жанре нет сериалов.'));
     grid.append(...list.map((d) => card(d)));
     offset += list.length;
     more.hidden = list.length < PAGE;

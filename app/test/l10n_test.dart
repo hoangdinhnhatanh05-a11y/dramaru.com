@@ -40,8 +40,8 @@ void main() {
 
   test('brand, ВИП and seasons', () {
     expect(l10n.appTitle, 'DramaRU');
-    // 168-FZ: no Latin "VIP"; the non-breaking hyphen stays
-    expect(l10n.vipOnlyEpisode, 'Эта серия доступна с ВИП\u2011доступом');
+    // Episode access can come from VIP or a prior coin unlock.
+    expect(l10n.vipOnlyEpisode, 'Для просмотра этой серии требуется доступ');
     expect(l10n.walletVip, 'ВИП');
     expect(l10n.accountEmailLabel, 'Электронная почта');
     expect(l10n.seasonNumber(2), 'Сезон 2');

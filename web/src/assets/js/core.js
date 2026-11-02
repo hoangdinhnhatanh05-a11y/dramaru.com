@@ -4,6 +4,7 @@
 // - data from the API or the URL is put on the page only with textContent (h() below), never innerHTML;
 // - the browser gets only the public anon key; prices, orders and VIP are decided by the server;
 // - redirects go only to paths on this site (safeNext) or to the T-Bank payment form (isPaymentUrl).
+import { disableBrowserPush, syncPushIdentity } from './push-client.js';
 
 export const cfg = window.SITE_CONFIG;
 
@@ -116,8 +117,17 @@ export async function verifiedUser() {
 
 // signs out this browser only: "global" would also sign the user out of the app on their phone too
 export async function signOutHere() {
+  if (cfg.WEB_PUSH_ENABLED) {
+    let timeout;
+    try { await Promise.race([disableBrowserPush(sb).catch(() => {}),new Promise(resolve => { timeout = setTimeout(resolve,2000); })]); }
+    finally { clearTimeout(timeout); }
+  }
   await sb.auth.signOut({ scope: 'local' }).catch(() => {});
 }
+
+if (cfg.WEB_PUSH_ENABLED) sb.auth.onAuthStateChange?.((_event, session) => {
+  syncPushIdentity(session?.user?.is_anonymous ? null : session?.user?.id ?? null).catch(() => {});
+});
 
 function currentTab() {
   const path = location.pathname;

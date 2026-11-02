@@ -58,11 +58,14 @@ async function render() {
             ? h('a', { class: 'btn btn-primary', href: watchUrl(drama.id, resume.episode_number, { resume: true }) }, `▶ Продолжить: серия ${resume.episode_number}`)
             : count ? h('a', { class: 'btn btn-primary', href: watchUrl(drama.id, episodes[0].order) }, `▶ Смотреть серию ${episodes[0].order}`) : null,
           follow,
+          locked && cfg.ENABLE_COIN_WALLET === true ? h('a', {
+            class: 'btn btn-primary', href: watchUrl(drama.id, episodes.find(e => e.vip).order),
+          }, 'Открыть за монеты') : null,
           locked ? h('a', { class: 'btn btn-gold', href: '/vip/' }, 'Все серии с ВИП') : null),
-        h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Создано с использованием технологий искусственного интеллекта.'))),
+        h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Возрастная категория'))),
     h('section', { class: 'drama-episodes' },
       h('h2', {}, 'Серии'),
-      count ? episodeGrid(drama.id, episodes) : h('p', { class: 'muted' }, 'Серии скоро появятся.')),
+      count ? episodeGrid(drama.id, episodes) : h('p', { class: 'muted' }, 'Нет доступных серий.')),
   );
 
   const similar = await loadRelated(drama.id, 12).catch(() => []);

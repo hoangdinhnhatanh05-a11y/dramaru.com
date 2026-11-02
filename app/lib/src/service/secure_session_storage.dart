@@ -10,7 +10,10 @@ import '../config.dart';
 // supabase_flutter's default storage is SharedPreferencesLocalStorage; this class
 // replaces it through Supabase.initialize(authOptions: ...).
 class SecureSessionLocalStorage extends LocalStorage {
-  static const _key = 'supabase_session';
+  SecureSessionLocalStorage({String endpoint = supabaseUrl})
+      : _key = 'supabase_session:${Uri.parse(endpoint).origin}';
+  final String _key;
+  static const _legacyKey = 'supabase_session';
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
@@ -21,14 +24,46 @@ class SecureSessionLocalStorage extends LocalStorage {
   Future<bool> hasAccessToken() async => await accessToken() != null;
 
   @override
-  Future<String?> accessToken() => _storage.read(key: _key);
+  Future<String?> accessToken() async {
+    final current = await _storage.read(key: _key);
+    if (current != null) return current;
+    if (await _storage.read(key: '$_key:migrated') == 'true') return null;
+    final legacy = await _storage.read(key: _legacyKey);
+    // Preserve the old entry so switching back to the local backend remains recoverable.
+    if (legacy != null) await _storage.write(key: _key, value: legacy);
+    await _storage.write(key: '$_key:migrated', value: 'true');
+    return legacy;
+  }
 
   @override
-  Future<void> removePersistedSession() => _storage.delete(key: _key);
+  Future<void> removePersistedSession() async {
+    await _storage.write(key: '$_key:migrated', value: 'true');
+    await _storage.delete(key: _key);
+  }
 
   @override
   Future<void> persistSession(String persistSessionString) =>
       _storage.write(key: _key, value: persistSessionString);
+}
+
+// Reject a restored token only when this backend explicitly rejects it. Offline
+// startup keeps the session, so a connection failure never creates a new guest.
+Future<void> validateRestoredSession(GoTrueClient auth) async {
+  if (auth.currentSession == null) return;
+  try {
+    await auth.getUser().timeout(const Duration(seconds: 8));
+  } on AuthException catch (error) {
+    if (['401', '403', '404'].contains(error.statusCode)) {
+      // An expired access token may still have a valid refresh token.
+      try {
+        await auth.refreshSession().timeout(const Duration(seconds: 8));
+      } on AuthException catch (refreshError) {
+        if (['400', '401', '403', '404'].contains(refreshError.statusCode)) {
+          await auth.signOut(scope: SignOutScope.local).catchError((_) {});
+        }
+      } catch (_) {/* retain the cached session on network failure */}
+    }
+  } catch (_) {/* retry on the next launch; do not erase offline access */}
 }
 
 // One-time move of a session saved by the old plaintext storage into the secure

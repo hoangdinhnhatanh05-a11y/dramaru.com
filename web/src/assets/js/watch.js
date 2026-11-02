@@ -1,7 +1,7 @@
 // Watching an episode on the site: vertical player, episode list, next episode at the end.
 //
 // The play URL comes only from get_drama_list, which leaves it empty for episodes this viewer may not
-// watch (locked without VIP); such episodes show the VIP notice instead of the video. Signed CDN links
+// watch; locked episodes offer a coin unlock or VIP access instead of the video. Signed CDN links
 // expire, so the list is fetched again on every episode change.
 
 import { $, cfg, fill, h, initHeader, rpc, sb, sessionUser } from './core.js';
@@ -12,6 +12,7 @@ import {
 import { PlaybackEngagement } from './playback-engagement.js';
 import { resumeSeconds, resumeTarget } from './watch-state.js';
 import { initEpisodeReport } from './episode-report.js';
+import { initCoinUnlock } from './coin-unlock.js';
 
 const params = new URLSearchParams(location.search);
 const id = params.get('id') ?? '';
@@ -58,6 +59,10 @@ let seasons = []; // all seasons of this franchise (each is its own series), whe
 const nextSeason = () => seasons.find((s) => (s.season ?? 0) > (drama.season ?? 0));
 
 const current = () => episodes.find((e) => e.order === ep);
+const coinUnlock = initCoinUnlock({
+  getTarget: () => ({dramaId:drama.id,episodeId:current().vid,order:ep}),
+  onUnlocked: order => go(order,true,{push:false,requireFresh:true}),
+});
 
 /* ---------------------------------------------------------------- paused panel and details sheet */
 // Same as the app: on pause the frame shows the title, the episode and «Подробнее»; that opens a sheet with
@@ -86,7 +91,7 @@ async function renderRelated(container) {
     const items = await similar;
     container.replaceChildren(items.length
       ? h('div', { class: 'grid3' }, items.map((d) => Object.assign(card(d), { href: watchUrl(d.id) })))
-      : h('p', { class: 'muted' }, 'Другие сериалы скоро появятся.'));
+      : h('p', { class: 'muted' }, 'Другие сериалы не найдены.'));
   } catch {
     container.replaceChildren(
       h('p', { class: 'muted' }, 'Не удалось загрузить рекомендации.'),
@@ -203,7 +208,7 @@ function renderInfo(e) {
     drama.description ? h('p', { class: 'drama-desc' }, drama.description) : null,
     h('h2', { class: 'watch-episodes-title' }, `Серии (${episodes.length})`),
     episodeGrid(drama.id, episodes, ep),
-    h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Создано с использованием технологий искусственного интеллекта.'),
+    h('p', { class: 'hero-note' }, h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ' Возрастная категория'),
   );
   // in-page navigation between episodes, keeping the player
   for (const a of info.querySelectorAll('.episodes a')) {
@@ -224,11 +229,13 @@ function renderInfo(e) {
 }
 
 function show(e, autoplay, seconds = 0) {
+  coinUnlock.update();
   stopVideo();
   recoveryPosition = seconds;
   finished.hidden = true;
   video.hidden = false;
   video.inert = false;
+  video.removeAttribute('aria-hidden');
   paused.hidden = true;
   playerError.hidden = true;
   video.poster = isMediaUrl(e?.cover_url) ? e.cover_url : '';
@@ -239,8 +246,14 @@ function show(e, autoplay, seconds = 0) {
     return;
   }
   if (e.vip || !e.play_url) {
+    video.inert = true;
+    video.setAttribute('aria-hidden', 'true');
     // locked for this viewer: no URL was sent, nothing to play
-    $('#lock-title').textContent = `Серия ${e.order} доступна с ВИП-доступом`;
+    $('#lock-title').textContent = cfg.ENABLE_COIN_WALLET === true ? `Серия ${e.order} закрыта` : `Серия ${e.order} доступна с ВИП-доступом`;
+    $('#lock-description').textContent = cfg.ENABLE_COIN_WALLET === true
+      ? 'Откройте эту серию за монеты или смотрите все серии с ВИП-доступом.'
+      : 'С ВИП-доступом открыты все серии всех сериалов.';
+    $('#lock-buy').textContent = cfg.CHECKOUT_ENABLED === true ? 'Оформить ВИП-доступ' : 'О ВИП-доступе';
     $('#lock-login').hidden = Boolean(user);
     $('#lock-login').href = `/login/?next=${encodeURIComponent(watchUrl(drama.id, e.order))}`;
     lock.hidden = false;
@@ -414,9 +427,28 @@ window.addEventListener('popstate', () => {
   const back = Number.parseInt(new URLSearchParams(location.search).get('ep'), 10) || 1;
   go(back, false, { push: false });
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(true); });
+let refreshingAccess = false;
+async function refreshLockedAccess() {
+  if (refreshingAccess || document.hidden || !drama || !current()?.vip || $('#unlock-dialog').open) return;
+  refreshingAccess = true;
+  const request = navigation, owner = user?.id, order = ep, dramaId = drama.id;
+  try {
+    const list = await loadEpisodes(dramaId);
+    if (request !== navigation || owner !== user?.id || order !== ep || $('#unlock-dialog').open) return;
+    const episode = list.find(e => e.order === order);
+    episodes = list;
+    renderInfo(episode);
+    if (episode && !episode.vip && episode.play_url) show(episode, false);
+  } catch { /* Keep the locked screen; focus/online can retry without spending. */ }
+  finally { refreshingAccess = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveProgress(true);
+  else refreshLockedAccess();
+});
+window.addEventListener('focus', refreshLockedAccess);
 window.addEventListener('pagehide', () => saveProgress(true));
-window.addEventListener('online', () => flushProgress(true));
+window.addEventListener('online', () => { flushProgress(true); refreshLockedAccess(); });
 
 initEpisodeReport(() => {
   const e = current();
@@ -427,15 +459,21 @@ initEpisodeReport(() => {
 }, () => { video.pause(); paused.hidden = true; });
 
 async function start() {
+  const request=++navigation;
   if (!UUID.test(id)) {
     info.replaceChildren(h('p', { class: 'alert error' }, 'Сериал не найден.'));
     return;
   }
-  user = await sessionUser();
+  const viewer = await sessionUser();
+  if(request!==navigation)return;
+  user=viewer;
   try {
-    [drama, episodes, follow] = await Promise.all([loadDrama(id), loadEpisodes(id), followButton(id)]);
-    seasons = drama ? await loadSeasons(drama.seasonGroup).catch(() => []) : [];
+    const [found, list, following] = await Promise.all([loadDrama(id), loadEpisodes(id), followButton(id)]);
+    const seasonList = found ? await loadSeasons(found.seasonGroup).catch(() => []) : [];
+    if(request!==navigation)return;
+    drama=found; episodes=list; follow=following; seasons=seasonList;
   } catch {
+    if(request!==navigation)return;
     const retry = h('button', { type: 'button', class: 'btn btn-secondary', onclick: async () => {
       retry.disabled = true;
       try { await start(); } finally { retry.disabled = false; }
@@ -444,10 +482,12 @@ async function start() {
     return;
   }
   if (!drama || !episodes.length) {
-    info.replaceChildren(h('p', { class: 'alert error' }, 'Сериал не найден или в нём пока нет серий.'));
+    info.replaceChildren(h('p', { class: 'alert error' }, 'Сериал не найден или не содержит серий.'));
     return;
   }
-  if (!(await ageGate(drama))) {
+  const ageAllowed=await ageGate(drama);
+  if(request!==navigation)return;
+  if (!ageAllowed) {
     location.replace('/');
     return;
   }
@@ -455,6 +495,7 @@ async function start() {
   let seconds = 0;
   if (user && params.get('resume') === '1') {
     const progress = await loadProgress(drama.id).catch(() => null);
+    if(request!==navigation)return;
     const target = resumeTarget(progress, episodes, ep);
     ep = target.episode;
     seconds = target.seconds;
@@ -468,4 +509,10 @@ async function start() {
 }
 
 initHeader();
+sb.auth.onAuthStateChange?.((event,session) => {
+  if (!['SIGNED_IN','SIGNED_OUT'].includes(event) || session?.user?.id === user?.id) return;
+  navigation++; pendingProgress=null; coinUnlock.invalidate(); stopVideo();
+  user=session?.user ?? null;
+  setTimeout(start,0);
+});
 start();

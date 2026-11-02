@@ -13,6 +13,8 @@ import 'package:phim_ngan_ai/src/service/secure_session_storage.dart';
 import 'package:phim_ngan_ai/src/service/reminder_service.dart';
 import 'package:phim_ngan_ai/src/service/reminder_runtime.dart';
 import 'package:phim_ngan_ai/src/service/screen_protection_service.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/progress_sync.dart';
 
 Future<void> main() async {
   // Set up the SettingsController, which will glue user settings to multiple
@@ -40,9 +42,12 @@ Future<void> main() async {
   );
   // one-time: move a session saved by the old plaintext storage, nobody signs out
   await migrateLegacySession(Supabase.instance.client.auth);
+  await validateRestoredSession(Supabase.instance.client.auth);
   // no account is created here: the start screen asks for consent to the
   // processing of personal data first (see StartGate)
   await consent.load();
+  account.bindAuth();
+  await progressSync.initialize();
   await reminders.initialize();
   reminderRuntime.start();
 

@@ -1,9 +1,9 @@
 {
-  "SUPABASE_URL": "https://api.<ten-mien-cua-ban>",
+  "SUPABASE_URL": "https://api.dramaru.com",
   "SUPABASE_ANON_KEY": "<ANON_KEY trong deploy/.env, do deploy/scripts/generate-keys.sh in ra>",
   "PAYMENT_PROVIDER": "tkassa",
-  "SITE_URL": "https://<ten-mien-cua-ban>",
-  "SUPPORT_EMAIL": "support@<ten-mien-cua-ban>",
+  "SITE_URL": "https://dramaru.com",
+  "SUPPORT_EMAIL": "aadcvietnam@yandex.ru",
   "ENABLE_DAILY_REWARDS": "true",
   "ENABLE_COIN_WALLET": "true",
   "ENABLE_PURCHASES": "true"

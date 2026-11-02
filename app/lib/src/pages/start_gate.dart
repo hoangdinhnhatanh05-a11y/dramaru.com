@@ -24,13 +24,22 @@ class _StartGateState extends State<StartGate> {
   void initState() {
     super.initState();
     consent.addListener(_onConsentChanged);
+    account.identity.addListener(_onIdentityChanged);
     consent.start();
   }
 
   @override
   void dispose() {
     consent.removeListener(_onConsentChanged);
+    account.identity.removeListener(_onIdentityChanged);
     super.dispose();
+  }
+
+  void _onIdentityChanged() {
+    if (!mounted) return;
+    // Dispose cached libraries and players belonging to the previous viewer.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {});
   }
 
   // consent withdrawn: close everything opened on top of the tabs
@@ -47,10 +56,11 @@ class _StartGateState extends State<StartGate> {
       builder: (context, child) => switch (consent.status) {
         ConsentStatus.checking => const _Splash(),
         ConsentStatus.required => const ConsentPage(),
-        ConsentStatus.given => ListenableBuilder(
-            listenable: account,
-            builder: (_, __) => GenreGate(
-                key: ValueKey(account.userId), userId: account.userId)),
+        // _onIdentityChanged rebuilds this gate; each viewer gets fresh state.
+        ConsentStatus.given => GenreGate(
+            key: ValueKey(account.identity.value),
+            userId: account.identity.value,
+            child: DramaChannelView(key: ValueKey(account.identity.value))),
       },
     );
   }

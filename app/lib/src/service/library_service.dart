@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'reminder_service.dart';
+import 'progress_sync.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 
@@ -49,6 +50,9 @@ class CoinTransaction {
 
 // Viewer library: check-in, favorites ("Мой список"), watch progress, search.
 class _Library {
+  _Library() {
+    progressSync.changes.addListener(() => changes.value++);
+  }
   int _checkinRevision = 0;
   // bumped whenever favorites or progress change, so lists can reload
   final ValueNotifier<int> changes = ValueNotifier(0);
@@ -73,9 +77,10 @@ class _Library {
     if (!dailyRewardsEnabled) throw StateError('Daily rewards are disabled');
     final owner = account.userId;
     final res = await Request.rpc('claim_daily_checkin');
+    if (owner != account.userId) throw StateError('Account changed');
     _checkinRevision++;
     await reminders.rewardClaimed(owner);
-    account.setCoins(res['coins'] as int);
+    if (owner == account.userId) account.setCoins(res['coins'] as int);
     return res['reward'] as int;
   }
 
@@ -101,21 +106,38 @@ class _Library {
   }
 
   Future<ContinueItem?> progress(DramaMeta dramaMeta) async {
-    final res = await Request.rpc(
-        'get_drama_progress', {'p_drama_id': dramaMeta.dramaId});
+    final owner = account.userId;
+    final pending = progressSync.queue.owner == owner
+        ? progressSync.queue.pending(dramaMeta.dramaId!)
+        : null;
+    dynamic res;
+    try {
+      res = await Request.rpc(
+          'get_drama_progress', {'p_drama_id': dramaMeta.dramaId});
+    } catch (_) {
+      if (pending == null) rethrow;
+    }
+    if (owner != account.userId) return null;
+    final serverAt = res is Map
+        ? DateTime.tryParse(res['updated_at'] as String? ?? '')
+        : null;
+    if (pending != null &&
+        (serverAt == null || pending.watchedAt.isAfter(serverAt))) {
+      return ContinueItem.fromJson({
+        'drama_meta': dramaMeta.toJson(),
+        'episode_number': pending.episode,
+        'position_seconds': pending.seconds
+      });
+    }
     if (res is! Map<String, dynamic>) {
       return null;
     }
     return ContinueItem.fromJson({'drama_meta': dramaMeta.toJson(), ...res});
   }
 
-  Future<void> saveProgress(String dramaId, int episode, int seconds) async {
-    await Request.rpc('save_progress', {
-      'p_drama_id': dramaId,
-      'p_episode_number': episode,
-      'p_position_seconds': seconds,
-    });
-    changes.value++;
+  Future<void> saveProgress(String dramaId, int episode, int seconds,
+      {required String owner}) async {
+    await progressSync.save(owner, dramaId, episode, seconds);
   }
 
   // 18+ dramas only when the viewer turned them on (ageGate.showAdult)

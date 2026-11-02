@@ -14,9 +14,10 @@
           <div class="player-lock-inner">
             <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             <p class="player-lock-title" id="lock-title">Эта серия доступна с ВИП-доступом</p>
-            <p class="player-lock-text">С ВИП-доступом открыты все серии всех сериалов.</p>
+            <p class="player-lock-text" id="lock-description">С ВИП-доступом открыты все серии всех сериалов.</p>
+            <button type="button" class="btn btn-primary" id="unlock-open" hidden>Открыть за монеты</button>
             <a class="btn btn-gold" id="lock-buy" href="/vip/">Оформить ВИП-доступ</a>
-            <a class="link" id="lock-login" href="/login/" hidden>Уже есть ВИП? Войти</a>
+            <a class="link" id="lock-login" href="/login/" hidden>Уже есть аккаунт? Войти</a>
           </div>
         </div>
         <div class="player-error" id="player-error" hidden></div>
@@ -43,6 +44,21 @@
     </aside>
   </div>
 </section>
+
+<dialog class="dialog" id="unlock-dialog" aria-labelledby="unlock-title">
+  <h2 id="unlock-title">Открыть за монеты</h2>
+  <p id="unlock-balance"></p>
+  <p id="unlock-message" role="status"></p>
+  <div class="unlock-options">
+    <button type="button" class="btn btn-primary btn-block" id="unlock-single" disabled>Открыть серию</button>
+    <button type="button" class="btn btn-secondary btn-block" id="unlock-all" disabled>Открыть все оставшиеся</button>
+    <a class="btn btn-gold btn-block" id="unlock-vip" href="/vip/">Смотреть с ВИП</a>
+    <p class="small muted">С ВИП-доступом открыты все серии без списания монет.</p>
+    <button type="button" class="link" id="unlock-retry" hidden>Обновить стоимость и проверить доступ</button>
+    <a class="link" id="unlock-reward" href="/account/#checkin-card" hidden>Ежедневный бонус →</a>
+  </div>
+  <div class="dialog-actions"><button type="button" class="btn btn-secondary" id="unlock-cancel">Отмена</button></div>
+</dialog>
 
 <dialog class="sheet" id="details" aria-labelledby="details-title">
   <div class="sheet-body" id="details-body"></div>

@@ -39,6 +39,23 @@ begin
   perform public.record_feed_view(gen_random_uuid(),50);
   assert not exists(select 1 from public.episode_views where drama_id=(select id from reco_ids where name='draft')), 'draft feed progress ignored';
 end $$;
+-- App progress goes through the offline queue (save_progress_at): it must feed episode_views too.
+do $$
+declare d uuid := (select id from reco_ids where name='action'); r json;
+begin
+  r := public.save_progress_at(d,2,100,now());
+  assert (r->>'saved')::boolean, 'offline progress saved';
+  -- viewers cannot read episodes directly (video URLs), so check this drama's single view row
+  assert (select count(*)=1 and bool_and(completed) and max(max_position_seconds)=100
+          from public.episode_views where drama_id=d), 'offline progress marks the episode completed';
+  r := public.save_progress_at(d,1,3,now()-interval '1 hour');
+  assert not (r->>'saved')::boolean, 'late offline write keeps newer continue position';
+  assert (select episode_number from public.watch_history where drama_id=d)=2, 'continue keeps episode 2';
+  assert (select count(*) filter (where completed)=1 and max(max_position_seconds)=100
+          from public.episode_views where drama_id=d), 'late write never lowers episode progress';
+  r := public.save_progress_at((select id from reco_ids where name='draft'),1,50,now());
+  assert not (r->>'saved')::boolean, 'draft offline progress ignored';
+end $$;
 reset role;
 delete from public.watch_history where user_id=(select id from reco_ids where name='user');
 delete from public.episode_views where user_id=(select id from reco_ids where name='user');
@@ -251,4 +268,4 @@ do $$ begin
   assert jsonb_array_length(public.get_personal_feed('{}',1000)::jsonb)<=50, 'upper page limit';
 end $$;
 rollback;
-\echo PASS: feed-only progress, public/private related, full consent withdrawal, open scoring/decay, ranking, exclusions, seasons, counting, limits, RLS and benchmark; fixtures rolled back.
+\echo PASS: feed-only and offline progress, public/private related, full consent withdrawal, open scoring/decay, ranking, exclusions, seasons, counting, limits, RLS and benchmark; fixtures rolled back.

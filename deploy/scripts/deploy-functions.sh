@@ -183,18 +183,19 @@ log "Đã chép vào $target"
 # up -d tạo lại container nếu functions.env/.env đổi; restart để nạp mã mới và functions.config.json
 compose up -d functions
 compose restart functions
+compose up -d --wait --wait-timeout 180 functions
 
 kong_port="$(env_get KONG_HTTP_PORT 8000)"
-for _ in $(seq 1 30); do
-  if curl -s --max-time 5 -o /dev/null "http://127.0.0.1:$kong_port/functions/v1/" 2>/dev/null; then
-    break
-  fi
-  sleep 1
-done
 
-log "Kiểm tra nhanh (OPTIONS qua Kong trên VM; 404 = hàm không tồn tại; lần đầu chậm vì tải gói npm):"
+log "Kiểm tra nhanh (OPTIONS không có token; 401/403 = cần xác thực, 405 = chỉ nhận phương thức khác):"
+failed=0
 for fn in $functions; do
   code="$(curl -s --max-time 90 -o /dev/null -w '%{http_code}' -X OPTIONS "http://127.0.0.1:$kong_port/functions/v1/$fn" || true)"
   printf '  %-28s HTTP %s\n' "$fn" "$code" >&2
+  case "$code" in
+    2??|401|403|405) ;; # Worker đã phản hồi; endpoint có thể cần JWT hoặc chỉ nhận POST.
+    *) failed=1 ;;
+  esac
 done
+[[ "$failed" -eq 0 ]] || die "Có hàm chưa sẵn sàng; xem docker compose logs functions kong rồi triển khai lại."
 log "Xong. Log: cd $DEPLOY_DIR && docker compose logs -f functions"

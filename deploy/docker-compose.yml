@@ -24,7 +24,7 @@
 #   docker compose logs -f auth   xem log một dịch vụ
 # Hướng dẫn đầy đủ: deploy/README.md
 
-name: phim-ngan-ai-prod
+name: dramaru-com
 
 x-logging: &logging
   driver: json-file
@@ -36,6 +36,8 @@ services:
 
   # HTTPS tự động (Let's Encrypt). api.<tên miền> -> kong, studio.<tên miền> -> studio.
   caddy:
+    # Bật khi DNS và bản build release đã sẵn sàng: docker compose --profile public up -d caddy
+    profiles: [public]
     container_name: supabase-caddy
     image: caddy:2.11.7
     restart: unless-stopped
@@ -71,6 +73,55 @@ services:
       - ../web/dist:/srv/web:ro
       - ${DATA_DIR}/caddy/data:/data
       - ${DATA_DIR}/caddy/config:/config
+
+  # Website/API tên miền và địa chỉ IP dự phòng trong lúc chuyển DNS.
+  server-web:
+    profiles: [server-ip]
+    image: caddy:2.11.7
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:-45.81.33.78}
+      ACME_EMAIL: ${ACME_EMAIL}
+      SITE_URL: ${SITE_URL}
+      API_HOST: ${API_HOST}
+    depends_on:
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:2015/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    volumes:
+      - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR}/web-public:/srv/web:ro
+      - ${DATA_DIR}/web-domain:/srv/domain:ro
+      - ${DATA_DIR}/caddy-ip/data:/data
+      - ${DATA_DIR}/caddy-ip/config:/config
+
+  # Bản nội bộ qua SSH tunnel.
+  preview:
+    image: caddy:2.11.7
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      kong:
+        condition: service_healthy
+    volumes:
+      - ./Caddyfile.preview:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR}/web-preview:/srv/web:ro
 
   studio:
     container_name: supabase-studio
@@ -129,7 +180,7 @@ services:
       - ${DATA_DIR}/snippets:/app/snippets:z
       - ${DATA_DIR}/functions:/app/edge-functions:ro,z
 
-  # Cổng API (Kong 3, DB-less). Chỉ Caddy và các container gọi vào; trên VM nghe 127.0.0.1:8000.
+  # Cổng API (Kong 3, DB-less). Nginx dùng network nginx-proxy; trên VM chỉ nghe 127.0.0.1:8000.
   kong:
     container_name: supabase-kong
     image: kong/kong:3.9.3
@@ -140,6 +191,9 @@ services:
         aliases:
           # tên dùng trong cấu hình chính thức
           - api-gw
+      proxy:
+        aliases:
+          - dramaru-kong
     healthcheck:
       test: ["CMD", "kong", "health"]
       interval: 5s
@@ -161,10 +215,10 @@ services:
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
       KONG_PROXY_ACCESS_LOG: /dev/stdout combined
-      # Caddy nhận HTTPS ở cổng 443 rồi chuyển vào đây (theo docker-compose.caddy.yml chính thức)
+      # Nginx nhận HTTPS ở cổng 443 rồi chuyển vào Kong.
       KONG_PORT_MAPS: "443:8000"
-      # Kong không mở ra internet: chỉ Caddy (mạng nội bộ) và 127.0.0.1 gọi được, nên tin
-      # X-Forwarded-* do Caddy đặt để log đúng IP khách. Caddy luôn ghi đè X-Forwarded-For
+      # Kong không mở ra internet: chỉ proxy/container nội bộ và 127.0.0.1 gọi được, nên tin
+      # X-Forwarded-* do Nginx đặt để log đúng IP khách. Nginx ghi đè X-Forwarded-For
       # bằng IP thật, client không giả được.
       KONG_TRUSTED_IPS: 0.0.0.0/0,::/0
       KONG_REAL_IP_HEADER: X-Forwarded-For
@@ -379,6 +433,76 @@ services:
         "/home/deno/functions/main"
       ]
 
+  email-worker:
+    image: python:3.14-slim@sha256:cd89c30eda26ee911a4611b18680086e0ea42e6f5f8cbe653d07fa7958c9cec8
+    restart: unless-stopped
+    logging: *logging
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=1m
+    stop_grace_period: 45s
+    depends_on:
+      rest:
+        condition: service_healthy
+      kong:
+        condition: service_healthy
+    command: ["python", "/app/payment_email_worker.py"]
+    healthcheck:
+      test: ["CMD", "python", "/app/payment_email_worker.py", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - ./scripts/payment_email_worker.py:/app/payment_email_worker.py:ro
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SITE_URL: ${SITE_URL}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-DramaRU}
+      PAYMENT_EMAIL_ENABLED: "${PAYMENT_EMAIL_ENABLED:-false}"
+      PAYMENT_EMAIL_MAX_PER_HOUR: ${PAYMENT_EMAIL_MAX_PER_HOUR:-20}
+
+  push-worker:
+    build: ./push
+    image: dramaru-web-push:20261101
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=1m
+    stop_grace_period: 45s
+    depends_on:
+      rest:
+        condition: service_healthy
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "worker.mjs", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    environment:
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      WEB_PUSH_ENABLED: ${WEB_PUSH_ENABLED:-false}
+      WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
+      WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+      WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-mailto:aadcvietnam@yandex.ru}
+
   db:
     container_name: supabase-db
     image: supabase/postgres:17.6.1.136
@@ -439,6 +563,11 @@ services:
         "-c",
         "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}"
       ]
+
+networks:
+  proxy:
+    name: nginx-proxy
+    external: true
 
 volumes:
   db-config:

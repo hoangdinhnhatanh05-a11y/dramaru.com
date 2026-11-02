@@ -1,6 +1,6 @@
 <section class="page">
-  <div class="wrap narrow">
-    <h1>Профиль</h1>
+  <div class="wrap account-wrap">
+    <div class="account-heading"><h1>Профиль</h1><button type="button" class="btn btn-secondary" id="account-refresh">Обновить</button></div>
     <p class="muted" id="account-loading">Загружаем профиль…</p>
     <div class="alert error" id="account-error" role="alert" hidden></div>
     <div class="card" id="account-sign-in" hidden>
@@ -10,25 +10,67 @@
     </div>
 
     <div id="account" hidden>
-      <div class="card">
-        <div class="label">Электронная почта</div>
-        <div class="profile-email" id="email"></div>
+      <div class="card profile-identity">
+        <img id="profile-avatar" class="profile-avatar" width="72" height="72" alt="">
+        <div class="profile-identity-text"><div class="profile-email" id="email"></div><p class="small muted" id="profile-id"></p></div>
+        <span class="profile-vip-badge" id="profile-vip-badge" hidden>ВИП</span>
       </div>
 
+      <div class="account-wallet-grid">
+      <div class="card coin-card" id="coin-card" hidden>
+        <div class="label">Мои монеты</div><p class="coin-balance" id="coin-balance">—</p>
+        <a class="link" href="#coin-history">История монет →</a>
+      </div>
       <div class="card vip-card" id="vip-card">
         <div class="vip-card-title">ВИП-доступ</div>
         <p id="vip-state"></p>
         <a class="btn btn-gold" id="vip-action" href="/vip/">Оформить ВИП-доступ</a>
       </div>
-
-      <div class="card">
-        <h2 class="card-title">Как смотреть</h2>
-        <p>Откройте приложение «{{APP_NAME}}» и войдите с этой же почтой. ВИП-доступ включится автоматически.</p>
       </div>
+
+      <section class="card" id="checkin-card" hidden>
+        <div class="account-section-heading"><h2 class="card-title">Ежедневный бонус</h2><span class="small muted" id="checkin-streak"></span></div>
+        <div class="checkin-days" id="checkin-days"></div>
+        <p class="small muted" id="checkin-next"></p>
+        <p class="small" id="checkin-message" role="status"></p>
+        <button type="button" class="btn btn-primary btn-block" id="checkin-claim" disabled>Загружаем…</button>
+        <button type="button" class="link" id="checkin-retry" hidden>Попробовать ещё раз</button>
+      </section>
+
+      <nav class="card account-menu" aria-label="Разделы профиля">
+        <a href="/my/#my-continue"><span>Продолжить просмотр</span><span aria-hidden="true">›</span></a>
+        <a href="/my/#my-list"><span>Мой список</span><span aria-hidden="true">›</span></a>
+        <a href="#browser-notifications" id="notifications-shortcut" hidden><span>Уведомления</span><span aria-hidden="true">›</span></a>
+        <a href="/support/"><span>Помощь</span><span aria-hidden="true">›</span></a>
+        <a href="/terms/"><span>Пользовательское соглашение</span><span aria-hidden="true">›</span></a>
+        <a href="/privacy/"><span>Политика конфиденциальности</span><span aria-hidden="true">›</span></a>
+      </nav>
+
+      <section class="card" id="coin-history" hidden>
+        <h2 class="card-title">История монет</h2>
+        <ul class="orders" id="coin-transactions"></ul>
+        <button type="button" class="link" id="coins-retry" hidden>Попробовать ещё раз</button>
+      </section>
+
+      <section class="card" id="browser-notifications" hidden>
+        <h2 class="card-title">Уведомления</h2>
+        <p class="small muted">Настройки действуют только в этом браузере. Уведомления доставляет push-служба браузера; напоминания на телефоне настраиваются отдельно.</p>
+        <p id="push-state" role="status"></p>
+        <div class="actions"><button type="button" class="btn btn-secondary" id="push-enable">Включить уведомления</button><button type="button" class="link" id="push-disable" hidden>Отключить в этом браузере</button></div>
+        <form id="push-preferences" hidden>
+          <label class="check"><input type="checkbox" id="push-rewards"><span>Напоминать о ежедневном бонусе</span></label>
+          <label class="label" for="push-time">Время напоминания</label><input type="time" class="field push-time" id="push-time" value="20:00" required>
+          <label class="check"><input type="checkbox" id="push-continue"><span>Напоминать продолжить просмотр</span></label>
+          <p class="small muted">Напомним через сутки после просмотра, с 10:00 до 21:00 по вашему времени.</p>
+          <div class="actions"><button type="submit" class="btn btn-secondary" id="push-save">Сохранить</button><button type="button" class="link" id="push-test">Проверить уведомления</button></div>
+        </form>
+        <p class="small" id="push-message" role="status"></p>
+      </section>
 
       <div class="card">
         <h2 class="card-title">История платежей</h2>
         <ul class="orders" id="orders"></ul>
+        <button type="button" class="link" id="orders-retry" hidden>Попробовать ещё раз</button>
       </div>
 
       <div class="card" id="consents-card" hidden>
@@ -46,7 +88,9 @@
         </label>
         <p class="small muted" id="marketing-state" role="status"></p>
         <p class="small muted" id="pd-state"></p>
+        <button type="button" class="link" id="consents-retry" hidden>Попробовать ещё раз</button>
         <p class="small muted">Отозвать согласие на обработку персональных данных можно, удалив аккаунт ниже или написав на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>. Подробнее — в <a href="/consent/">тексте согласия</a> и <a href="/privacy/">Политике обработки персональных данных</a>.</p>
+        <button type="button" class="link danger" id="withdraw-open">Отозвать согласие на обработку данных</button>
       </div>
 
       <div class="account-actions">
@@ -65,7 +109,7 @@
 <dialog class="dialog" id="delete-dialog" aria-labelledby="delete-title">
   <form method="dialog" id="delete-form">
     <h2 id="delete-title">Удалить аккаунт?</h2>
-    <p>Аккаунт, ВИП-доступ, история просмотров и список сериалов будут удалены во всех приложениях. Восстановить аккаунт будет нельзя.</p>
+    <p id="delete-explanation">Аккаунт, ВИП-доступ, история просмотров и список сериалов будут удалены во всех приложениях. Восстановить аккаунт будет нельзя.</p>
     <p class="alert info" id="delete-vip" hidden></p>
     <p class="small muted">Если у вас есть оплаченный и неиспользованный ВИП-доступ, до удаления вы можете потребовать возврата денег по разделу 10 <a href="/terms/" target="_blank" rel="noopener">Пользовательского соглашения</a>: напишите на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>.</p>
     <label class="check">
@@ -78,4 +122,9 @@
       <button type="button" class="btn btn-danger" id="delete-submit" disabled>Удалить навсегда</button>
     </div>
   </form>
+</dialog>
+
+<dialog class="dialog" id="signout-dialog" aria-labelledby="signout-title">
+  <h2 id="signout-title">Выйти из аккаунта?</h2><p>Сеанс в этом браузере будет завершён.</p>
+  <div class="dialog-actions"><button type="button" class="btn btn-secondary" id="signout-cancel">Отмена</button><button type="button" class="btn btn-primary" id="signout-confirm">Выйти</button></div>
 </dialog>

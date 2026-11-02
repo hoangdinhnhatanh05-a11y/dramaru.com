@@ -41,10 +41,8 @@ async function showPaid(order, user) {
   const lines = [];
   if (product?.kind === 'coins') lines.push(`На счёт зачислено ${product.coins + product.bonus_coins} монет.`);
   else if (order.vip_until) lines.push(`ВИП-доступ действует до ${formatDate(order.vip_until)}.`);
-  lines.push(product?.kind === 'coins'
-    ? `Откройте приложение и войдите с почтой ${user.email}: монеты уже доступны.`
-    : `Откройте приложение и войдите с почтой ${user.email}: ВИП-доступ уже работает.`);
-  render('ok', 'Оплата прошла', lines, [button('/account/', 'Открыть профиль')]);
+  lines.push('Покупка уже доступна в вашем аккаунте. Подтверждение отправим на почту, указанную при оплате.');
+  render('ok', 'Оплата прошла', lines, [button('/catalog/', 'Продолжить смотреть'), button('/account/', 'Открыть профиль', 'btn-secondary')]);
 }
 
 function showFailed(order) {

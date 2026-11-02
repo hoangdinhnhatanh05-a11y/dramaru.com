@@ -68,6 +68,7 @@ function localStackConfig() {
     SITE_URL: '',
     SUPABASE_URL: get('API_URL'),
     SUPABASE_ANON_KEY: get('PUBLISHABLE_KEY') || get('ANON_KEY'),
+    CHECKOUT_ENABLED: true,
     // public test streams used by backend/supabase/seed.sql
     // plus the real video CDN (docs/video-pipeline.md), for episodes that already have video_path
     VIDEO_ORIGINS: ['https://devstreaming-cdn.apple.com', 'https://test-streams.mux.dev', 'https://video.dramaru.aadc.ru'],
@@ -135,6 +136,9 @@ function checkConfig(c) {
     }
   }
   if (problems.length) throw new Error(`Config:\n  - ${problems.join('\n  - ')}`);
+  if (c.WEB_PUSH_ENABLED === true && !/^[A-Za-z0-9_-]{87}$/.test(c.WEB_PUSH_PUBLIC_KEY ?? '')) {
+    throw new Error('WEB_PUSH_PUBLIC_KEY must contain the public VAPID key when browser notifications are enabled');
+  }
 }
 
 // ------------------------------------------------------------------ templates
@@ -203,29 +207,26 @@ function listFiles(dir) {
 }
 
 function sellerLines(c) {
-  const missing = '<span class="todo">укажите в web/config.json</span>';
-  const v = (value) => (value ? esc(value) : missing);
-  const mail = c.SUPPORT_EMAIL ? `<a href="mailto:${esc(c.SUPPORT_EMAIL)}">${esc(c.SUPPORT_EMAIL)}</a>` : missing;
+  const mail = c.SUPPORT_EMAIL ? `<a href="mailto:${esc(c.SUPPORT_EMAIL)}">${esc(c.SUPPORT_EMAIL)}</a>` : '';
   // ЗоЗПП art. 9 (registration and the registering body), ПП 657 p. 22, 149-FZ art. 10 p. 2
   // (an address for notices under art. 15.7), T-Bank's acquiring checklist (phone, hours)
   const phone = c.SUPPORT_PHONE
     ? `<a href="tel:${esc(c.SUPPORT_PHONE.replace(/[^+\d]/g, ''))}">${esc(c.SUPPORT_PHONE)}</a>`
-    : missing;
+    : '';
   return [
-    v(c.SELLER_NAME),
-    `ИНН ${v(c.SELLER_INN)} · ОГРНИП ${v(c.SELLER_OGRNIP)}`,
-    `Зарегистрирован: ${v(c.SELLER_REG_AUTHORITY)}`,
-    `Адрес: ${v(c.SELLER_ADDRESS)}`,
-    `Телефон: ${phone}${c.SUPPORT_HOURS ? ` · ${esc(c.SUPPORT_HOURS)}` : ''}`,
-    `Электронная почта для обращений, претензий и заявлений правообладателей: ${mail}`,
-  ].map((line) => `<p>${line}</p>`).join('\n');
+    c.SELLER_NAME ? esc(c.SELLER_NAME) : '',
+    [c.SELLER_INN ? `ИНН ${esc(c.SELLER_INN)}` : '', c.SELLER_OGRNIP ? `ОГРНИП ${esc(c.SELLER_OGRNIP)}` : ''].filter(Boolean).join(' · '),
+    c.SELLER_REG_AUTHORITY ? `Зарегистрирован: ${esc(c.SELLER_REG_AUTHORITY)}` : '',
+    c.SELLER_ADDRESS ? `Адрес: ${esc(c.SELLER_ADDRESS)}` : '',
+    [phone ? `Телефон: ${phone}` : '', c.SUPPORT_HOURS ? esc(c.SUPPORT_HOURS) : ''].filter(Boolean).join(' · '),
+    mail ? `Электронная почта для обращений, претензий и заявлений правообладателей: ${mail}` : '',
+  ].filter(Boolean).map((line) => `<p>${line}</p>`).join('\n');
 }
 
 function appLinks(c) {
   const links = [];
   if (c.APP_STORE_URL) links.push(`<a class="btn btn-primary" href="${esc(c.APP_STORE_URL)}" rel="noopener">Скачать для iPhone</a>`);
   if (c.RUSTORE_URL) links.push(`<a class="btn btn-secondary" href="${esc(c.RUSTORE_URL)}" rel="noopener">Скачать в RuStore</a>`);
-  if (!links.length) links.push('<span class="btn btn-secondary is-static">Скоро в App Store</span>');
   return links.join('\n');
 }
 
@@ -254,7 +255,7 @@ function csp(c) {
   const video = [...c.VIDEO_ORIGINS, ...c.UPLOAD_ORIGINS].join(' ');
   return [
     "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data: https:",
-    `media-src 'self' blob: ${c.VIDEO_ORIGINS.join(' ')}`, `connect-src 'self' ${api} ${video}`, "worker-src 'none'",
+    `media-src 'self' blob: ${c.VIDEO_ORIGINS.join(' ')}`, `connect-src 'self' ${api} ${video}`, c.WEB_PUSH_ENABLED === true ? "worker-src 'self'" : "worker-src 'none'",
     "base-uri 'self'", "form-action 'self'", "object-src 'none'",
   ].join('; ');
 }
@@ -306,11 +307,21 @@ function build() {
     SUPPORT_EMAIL: c.SUPPORT_EMAIL,
     AGE_MARK: c.AGE_MARK,
     SELL_COINS: Boolean(c.SELL_COINS),
+    CHECKOUT_ENABLED: c.CHECKOUT_ENABLED === true,
+    ENABLE_COIN_WALLET: c.ENABLE_COIN_WALLET === true,
+    ENABLE_DAILY_REWARDS: c.ENABLE_DAILY_REWARDS === true,
+    WEB_PUSH_ENABLED: c.WEB_PUSH_ENABLED === true,
+    WEB_PUSH_PUBLIC_KEY: c.WEB_PUSH_ENABLED === true ? c.WEB_PUSH_PUBLIC_KEY : '',
     RESEND_SECONDS: Number(c.RESEND_SECONDS) || 60,
     OTP_LENGTH: Number(c.OTP_LENGTH) || 6,
     LEGAL_VERSIONS: legalVersions,
   };
   write('assets/config.js', `window.SITE_CONFIG = Object.freeze(${JSON.stringify(publicConfig, null, 2)});\n`);
+  if (c.WEB_PUSH_ENABLED === true) {
+    write('notifications-sw.js', read('notifications-sw.js'));
+    write('manifest.webmanifest', JSON.stringify({name:c.APP_NAME,short_name:c.APP_NAME,start_url:'/account/',scope:'/',display:'standalone',
+      background_color:'#0e0e12',theme_color:'#0e0e12',icons:[192,512].map(size => ({src:`/assets/img/icon-${size}.png`,sizes:`${size}x${size}`,type:'image/png'}))},null,2)+'\n');
+  }
   // the app sends the same version to record_consent when it shows these texts (opaque strings)
   write('legal-versions.json', `${JSON.stringify(Object.fromEntries(legal.map((d) => [d.slug, {
     version: d.site.version, sha256: d.site.sha256, url: `/${d.slug}/`, app_url: `/doc/${d.slug}/`,
@@ -338,6 +349,9 @@ function build() {
     AGE_MIN: Math.max(14, Number.parseInt(c.AGE_MARK, 10) || 0),
     SUPPORT_EMAIL: c.SUPPORT_EMAIL,
     SUPPORT_HOURS: c.SUPPORT_HOURS,
+    SUPPORT_HOURS_NOTE: c.SUPPORT_HOURS ? `Отвечаем ${c.SUPPORT_HOURS}.` : 'Мы ответим на ваше обращение по электронной почте.',
+    VIP_CTA: c.CHECKOUT_ENABLED === true ? 'Подключить' : 'Подробнее',
+    PAYMENT_NOTE: c.CHECKOUT_ENABLED === true ? 'Оплата банковской картой или через СБП. Приём платежей — АО «ТБанк».' : '',
     VAT_NOTE: c.VAT_NOTE,
     YEAR: new Date().getFullYear(),
     SELLER: sellerLines(c),
@@ -350,9 +364,10 @@ function build() {
   };
 
   const page = ({ out, title, description, noindex, script, video, body = {}, content, variant = 'site', draft = false }) => {
-    const indexed = !noindex && variant === 'site';
+    const indexed = release && !noindex && variant === 'site';
     const canonical = c.SITE_URL && indexed ? `${c.SITE_URL}/${out ? `${out}/` : ''}` : '';
     const head = [
+      variant === 'site' && c.WEB_PUSH_ENABLED === true ? '<link rel="manifest" href="/manifest.webmanifest">' : '',
       `<meta http-equiv="Content-Security-Policy" content="${esc(csp(c))}">`,
       indexed ? '' : '<meta name="robots" content="noindex">',
       canonical ? `<link rel="canonical" href="${esc(canonical)}">` : '',
@@ -429,11 +444,11 @@ function build() {
       + '<p class="lead">Возможно, ссылка устарела.</p><div class="actions"><a class="btn btn-secondary" href="/doc/">Документы</a></div></div></section>',
   });
 
-  const indexable = ['', 'vip', 'support', ...LEGAL.map((d) => d.slug)];
-  const robots = ['User-agent: *', 'Disallow: /account/', 'Disallow: /login/', 'Disallow: /pay/', 'Disallow: /admin/', 'Disallow: /doc/'];
-  if (c.SITE_URL) robots.push(`Sitemap: ${c.SITE_URL}/sitemap.xml`);
+  const indexable = ['', 'catalog', 'vip', 'support', ...LEGAL.map((d) => d.slug)];
+  const robots = release ? ['User-agent: *', 'Disallow: /account/', 'Disallow: /login/', 'Disallow: /pay/', 'Disallow: /admin/', 'Disallow: /doc/'] : ['User-agent: *', 'Disallow: /'];
+  if (release && c.SITE_URL) robots.push(`Sitemap: ${c.SITE_URL}/sitemap.xml`);
   write('robots.txt', `${robots.join('\n')}\n`);
-  if (c.SITE_URL) {
+  if (release && c.SITE_URL) {
     write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
       indexable.map((p) => `  <url><loc>${esc(`${c.SITE_URL}/${p}${p ? '/' : ''}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
   }
@@ -441,7 +456,7 @@ function build() {
   // last guard: nothing that looks like a server secret may end up in the published files
   const leaks = listFiles(DIST)
     .filter((f) => !f.includes(`${path.sep}vendor${path.sep}`) && !f.endsWith('.png'))
-    .filter((f) => /sb_secret_|service_role|TKASSA_PASSWORD|SMTP_PASS|SEND_SMS_HOOK|PRIVATE KEY/.test(readFileSync(f, 'utf8')));
+    .filter((f) => /sb_secret_|service_role|TKASSA_PASSWORD|SMTP_PASS|SEND_SMS_HOOK|PRIVATE KEY|WEB_PUSH_PRIVATE_KEY/.test(readFileSync(f, 'utf8')));
   if (leaks.length) throw new Error(`Possible secret in output: ${leaks.map((f) => path.relative(DIST, f)).join(', ')}`);
 
   console.log(`built ${path.relative(ROOT, DIST)} (v=${version}, api ${c.SUPABASE_URL})`);
