@@ -104,7 +104,7 @@ Cả hai dùng website `https://dramaru.com` và API `https://api.dramaru.com`. 
 ```bash
 cd app
 flutter build apk --debug --dart-define-from-file=env/server-android.json
-flutter build ios --simulator --no-codesign --dart-define-from-file=env/server-ios.json
+flutter build ios --simulator --dart-define-from-file=env/server-ios.json
 ```
 
 Phiên đăng nhập được lưu riêng theo địa chỉ backend. Khi chuyển từ backend local
@@ -112,3 +112,25 @@ sang server mới, tài khoản local không được tự nhập sang server; �
 trên server để dùng cùng tài khoản với website. Phiên cũ được giữ để có thể quay lại
 backend local. Tiến độ chưa gửi lưu trên thiết bị theo backend/tài khoản và gửi lại
 khi có mạng hoặc mở lại app. Đăng xuất/đổi tài khoản xóa hàng đợi của người trước.
+
+## Bản để cài thử với dramaru.com
+
+Từ gốc repo chạy `bash app/tool/build-server-test.sh all`, hoặc chọn `android` /
+`ios-simulator`. Script chuẩn bị lại cấu hình plugin đúng cho từng kiểu build, dùng
+cấu hình công khai của website và không đưa khóa quản trị vào app. Chạy tuần tự hai
+kiểu build để các file plugin được sinh đúng theo chế độ debug/release.
+
+- Android: `app/build/server-test/dramaru-android-test.apk` là bản tối ưu, hiện ký
+  bằng khóa debug của máy để cài thử; chưa phải bản nộp Google Play/RuStore.
+- iOS trên Mac: `app/build/server-test/dramaru-ios-simulator.zip`; bản `.app` gốc ở
+  `app/build/ios/iphonesimulator/Runner.app`. Chỉ dành cho Simulator, không cài lên iPhone thật.
+  Giữ bước ký của Xcode (không dùng `--no-codesign`) để Keychain có quyền lưu phiên
+  đăng nhập; bỏ bước ký có thể gây lỗi `-34018` và màn hình trắng lúc khởi động.
+- Cả hai dùng `https://api.dramaru.com` và `https://dramaru.com`, bật ví xu/điểm danh,
+  tắt mua hàng. iOS giữ reader mode: mở tập bằng xu trên web rồi quay lại app để xem.
+- Đăng nhập bằng cùng email trên web để dùng cùng tài khoản. Tài khoản của backend
+  local trên Mac không tự chuyển sang server.
+
+Các lượt nên thử: mở danh mục/phim, đăng nhập, xem tiếp sau khi đóng app, đổi tài
+khoản, ngắt/kết nối mạng, nhận thưởng và đồng bộ tập đã mở từ website. Chứng chỉ ký
+cho iPhone thật và bản phát hành trên kho được chuẩn bị riêng khi cần.
