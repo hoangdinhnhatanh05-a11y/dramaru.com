@@ -4,7 +4,7 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 
 Future<List<DramaMeta>> loadRelatedDramas(String dramaId) async {
   final includeAdult = await ageGate.includeAdult();
-  final result = await Request.rpc('get_related_dramas', {
+  final result = await Request.rpc('get_related_dramas_for_me', {
     'p_drama_id': dramaId,
     'p_limit': 6,
     'p_include_adult': includeAdult,

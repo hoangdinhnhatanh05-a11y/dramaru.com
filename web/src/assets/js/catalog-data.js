@@ -171,33 +171,12 @@ export async function loadEpisodes(id) {
   return data ?? [];
 }
 
-// Web recommendations stay public and identical for signed-in/guest viewers.
-// Use the existing public catalog; never send web viewing preferences to the
-// authenticated personalized related RPC used by the mobile app.
 export async function loadRelated(id, limit = 6) {
-  const source = await loadDrama(id);
-  if (!source) return [];
-  const items = [];
-  for (let offset = 0; ; offset += 60) {
-    const { data, error } = await sb.rpc('get_drama_catalog', {
-      p_sort: 'top', p_offset: offset, p_page_size: 60, p_include_adult: adultConfirmed(),
-    });
-    if (error) throw error;
-    items.push(...(data ?? []).map(fromMeta));
-    if (!data || data.length < 60) break;
-  }
-  const normalize = (tag) => tag.trim().toLowerCase();
-  const tags = new Set(source.tags.map(normalize));
-  const seasons = new Map();
-  for (const [index, item] of items.entries()) {
-    if (item.id === id || !item.episodes || (source.seasonGroup && item.seasonGroup === source.seasonGroup)) continue;
-    const key = item.seasonGroup || item.id;
-    const previous = seasons.get(key);
-    if (previous && (previous.item.season ?? Infinity) <= (item.season ?? Infinity)) continue;
-    seasons.set(key, { item, index, shared: new Set(item.tags.map(normalize).filter((tag) => tags.has(tag))).size });
-  }
-  return visible([...seasons.values()].sort((a, b) => b.shared - a.shared || a.index - b.index)
-    .slice(0, Math.min(12, Math.max(1, limit || 6))).map((r) => r.item));
+  const { data, error } = await sb.rpc('get_related_dramas', {
+    p_drama_id: id, p_limit: limit, p_include_adult: adultConfirmed(),
+  });
+  if (error) throw error;
+  return visible((data ?? []).map(fromMeta));
 }
 
 export async function loadProgress(id) {

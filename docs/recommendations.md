@@ -94,11 +94,12 @@ cao nhất còn lại. Danh mục nhỏ/thiếu thể loại không thể bảo 
   một trang còn ứng viên tốt. Khi chỉ còn mùa đã tải trong một nhóm, không nhảy sang mùa kế tiếp.
 - `get_for_you(p_limit=20,p_include_adult=false)`: `_drama_meta`, 1..50, không fallback
   phim hoàn tất/đang xem/skip ≥2 trong 14 ngày. UI ẩn kệ khi tắt; API lúc tắt vẫn trả thứ tự chung.
-- `get_related_dramas`: giữ điểm trùng tag và sort cũ, thêm loại phim hoàn tất khi có JWT và bật
-  gợi ý; giờ chỉ authenticated. Web dùng `get_drama_catalog` công khai, phân trang 60 phim,
-  xếp theo tag ở client và gộp mùa. Vì web trước đây dùng chung RPC, đổi nguồn đọc này là cần
-  thiết để giữ web không cá nhân hóa và vẫn dùng được khi chưa đăng nhập. Có thêm chi phí đọc
-  metadata theo kích thước catalog; không có video URL/tương tác riêng trong kết quả này.
+- `get_related_dramas(p_drama_id,p_limit=6,p_include_adult=false)`: RPC công khai (anon và
+  authenticated), không cá nhân hóa. Web gọi đúng một lần, không tải toàn bộ catalog.
+- `get_related_dramas_for_me(...)`: RPC authenticated cho app; loại phim hoàn tất khi gợi ý bật,
+  lúc tắt trả giống RPC công khai. Hai RPC dùng chung `_related_dramas(...,p_exclude_finished)`;
+  giữ điểm trùng tag → play_count → created_at/id, bộ lọc tuổi/publish/tập và một mùa mỗi bộ,
+  limit 1..12. Hàm nội bộ không cấp EXECUTE; kết quả chỉ metadata, không URL video.
 - `record_feed_signals(p_events)`: chỉ xét 50 phần tử đầu; JSON sai dạng, UUID/kind/phim sai bỏ qua.
   Cộng tối đa int32. Flutter buffer 50, flush mỗi 10 giây và vào nền, lỗi mạng bỏ, không gửi lại
   sự kiện của tài khoản cũ. Shown ≥1 giây hiển thị; skip <3 giây thực phát và chưa open;

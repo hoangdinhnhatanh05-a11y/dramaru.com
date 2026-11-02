@@ -17,18 +17,26 @@ select id, '[TEST related] ' || name,
   case when name in ('source','season-one') then 1 when name in ('sibling','season-two') then 2 end,
   case when name in ('popular','adult','season-two') then 1000000000 else 100 end
 from related_test_ids;
-insert into public.episodes(drama_id, episode_number, video_url)
-select id, 1, 'https://example.test/related-fixture.mp4' from related_test_ids where name <> 'empty';
+insert into public.episodes(drama_id, episode_number, video_url,duration_seconds)
+select id, 1, 'https://example.test/related-fixture.mp4',100 from related_test_ids where name <> 'empty';
 grant select on related_test_ids to anon, authenticated;
 
+create temporary table related_test_user(id uuid default gen_random_uuid());
+insert into related_test_user default values;
+insert into auth.users(id) select id from related_test_user;
+select set_config('request.jwt.claim.sub',(select id::text from related_test_user),true);
+select public.save_progress((select id from related_test_ids where name='best'),1,100);
+
+-- Kể cả JWT có lịch sử, RPC công khai không loại phim đã xem.
 set local role anon;
 do $$ begin
-  begin perform public.get_related_dramas(gen_random_uuid());
-    raise exception 'anon unexpectedly allowed';
+  begin perform public.get_related_dramas_for_me(gen_random_uuid());
+    raise exception 'anon unexpectedly allowed personal related';
+  exception when insufficient_privilege then null; end;
+  begin perform public._related_dramas(gen_random_uuid(),6,false,true);
+    raise exception 'internal related unexpectedly exposed';
   exception when insufficient_privilege then null; end;
 end $$;
-reset role;
-set local role authenticated;
 do $$
 declare
   source_id uuid := (select id from related_test_ids where name='source');
@@ -54,11 +62,23 @@ reset role;
 
 set local role authenticated;
 do $$
-declare result jsonb;
+declare result jsonb; public_result jsonb; personal_result jsonb; expected jsonb;
 begin
   result := public.get_related_dramas((select id from related_test_ids where name='source'), 12, true)::jsonb;
   assert result->0->>'drama_id' = (select id::text from related_test_ids where name='adult'), 'explicit adult opt-in is honored';
+  public_result := public.get_related_dramas((select id from related_test_ids where name='source'),6)::jsonb;
+  personal_result := public.get_related_dramas_for_me((select id from related_test_ids where name='source'),5)::jsonb;
+  assert public_result->0->>'drama_id'=(select id::text from related_test_ids where name='best'), 'public related remains unpersonalized when logged in';
+  assert not exists(select 1 from jsonb_array_elements(personal_result) x where x->>'drama_id'=(select id::text from related_test_ids where name='best')), 'personal related excludes completed';
+  select jsonb_agg(x order by ord) into expected from jsonb_array_elements(public_result) with ordinality r(x,ord)
+    where x->>'drama_id'<>(select id::text from related_test_ids where name='best');
+  assert personal_result=expected, 'remaining personal results retain public ranking';
+  perform public.record_consent('recommendations','test','ios',false);
+  assert public.get_related_dramas_for_me((select id from related_test_ids where name='source'),6)::jsonb=public_result,
+    'disabled personal related equals public results including completed';
+  perform public.record_consent('recommendations','test','ios',true);
+
 end $$;
 reset role;
 rollback;
-\echo PASS: related ranking, publication/age filters, franchise deduplication, bounded metadata and empty results; all fixtures rolled back.
+\echo PASS: public/anon related, private opt-out and completed filtering, preserved ranking, publication/age filters, franchise deduplication, bounded metadata and empty results; all fixtures rolled back.

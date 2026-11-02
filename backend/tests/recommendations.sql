@@ -73,7 +73,7 @@ begin
   perform public.save_progress((select id from reco_ids where name='season1'),4,95);
   assert public.get_for_you(1)::jsonb->0->>'drama_id'=(select id::text from reco_ids where name='season2'), 'next season even with only one interacted drama and no genres';
   perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='user'),true);
-  r:=public.get_related_dramas((select id from reco_ids where name='action'),12)::jsonb;
+  r:=public.get_related_dramas_for_me((select id from reco_ids where name='action'),12)::jsonb;
   assert not exists(select 1 from jsonb_array_elements(r) x where x->>'drama_id'=(select id::text from reco_ids where name='watched')), 'related excludes completed';
   d:=(select id from reco_ids where name='skip');
   perform public.record_feed_signals(jsonb_build_array(jsonb_build_object('drama_id',d,'kind','skip'),jsonb_build_object('drama_id',d,'kind','skip'),jsonb_build_object('drama_id','broken','kind','shown'),jsonb_build_object('drama_id',d,'kind','bad')));
