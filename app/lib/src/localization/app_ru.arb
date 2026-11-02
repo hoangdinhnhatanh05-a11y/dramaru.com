@@ -96,7 +96,7 @@
   "tabMyList": "Мой список",
   "tabProfile": "Профиль",
   "searchTooltip": "Поиск",
-  "homeTabPopular": "Популярное",
+  "homeTabPopular": "Выбор редакции",
   "homeTabNew": "Новинки",
   "homeTabTop": "Топ",
   "homeTabEmpty": "Здесь пока ничего нет",
@@ -667,11 +667,27 @@
   "captureUnavailable": "Не удалось включить защиту экрана. Повторите попытку.",
   "dramaFinished": "Вы посмотрели все серии!",
   "dramaReplay": "Смотреть сначала",
-  "relatedDramas": "Вам может понравиться",
   "relatedDramasEmpty": "Других доступных сериалов пока нет.",
   "relatedDramasFailed": "Не удалось загрузить рекомендации.",
   "accountManageOnWebsite": "Управление аккаунтом на {domain}",
-  "@accountManageOnWebsite": {"placeholders": {"domain": {"type": "String"}}},
+  "@accountManageOnWebsite": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
   "accountLinkUnavailable": "Ссылка управления аккаунтом сейчас недоступна. Повторите попытку позже.",
-  "vipRefreshStatus": "Обновить статус доступа"
+  "vipRefreshStatus": "Обновить статус доступа",
+  "recoGenresTitle": "Что вам нравится?",
+  "recoGenresHint": "Выберите до 5 жанров. Вы сможете изменить выбор в профиле.",
+  "recoSave": "Сохранить",
+  "recoSkip": "Пропустить",
+  "recoForYou": "Для вас",
+  "recoSettingsTitle": "Персональные рекомендации",
+  "recoSettingsHint": "Подбираем сериалы по вашим просмотрам, списку и любимым жанрам.",
+  "recoSavedLater": "Изменение сохранено на устройстве и будет отправлено при подключении.",
+  "recoDisclosure": "В Сервисе применяются рекомендательные технологии",
+  "recoEditGenres": "Любимые жанры",
+  "recoDocuments": "Документы"
 }

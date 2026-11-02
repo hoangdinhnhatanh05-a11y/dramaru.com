@@ -106,3 +106,5 @@ const supportUrl = '$siteUrl/doc/support/';
 const legalVersionsUrl = '$siteUrl/legal-versions.json';
 // "Написать в поддержку": this address when set, otherwise the support page
 const supportEmail = String.fromEnvironment('SUPPORT_EMAIL');
+
+const recommendationsUrl = '$siteUrl/doc/recommendations/';

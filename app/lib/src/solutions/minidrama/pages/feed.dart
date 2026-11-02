@@ -1,3 +1,11 @@
+import 'package:phim_ngan_ai/src/config.dart';
+import 'package:phim_ngan_ai/src/pages/consent_page.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/consent_service.dart';
+import 'package:phim_ngan_ai/src/service/feed_signal_service.dart';
+import 'package:phim_ngan_ai/src/service/library_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +43,91 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   final PlayerController _playerController = PlayerController();
   bool _networkInterrupt = false;
+  late final FeedSignalBuffer _signals = FeedSignalBuffer(
+      send: (events) async {
+        await Request.rpc('record_feed_signals', {'p_events': events})
+            .timeout(const Duration(seconds: 10));
+      },
+      owner: () => account.userId,
+      enabled: () => consent.recommendationsEnabled.value);
+  FeedExposure? _exposure;
+  VideoController? _tracked;
+  Duration _lastPlayed = Duration.zero;
+  Timer? _exposureTimer;
+  final Stopwatch _visibleClock = Stopwatch()..start();
+  Duration _lastTick = Duration.zero;
+  bool _foreground = true;
+  int _lastSaved = 0;
+  int _requestRevision = 0;
+
+  void _track(VideoController controller, {bool swiped = false}) {
+    if (_tracked == controller) return;
+    _tickExposure();
+    _saveFeedProgress(force: true);
+    _exposure?.leave(swiped: swiped);
+    _tracked?.onFeedOpen = null;
+    _tracked?.onFeedFirstCompleted = null;
+    _tracked = controller;
+    _lastPlayed = controller.playedTime;
+    _lastSaved = 0;
+    _lastTick = _visibleClock.elapsed;
+    _exposure = FeedExposure(controller.dramaMeta!.dramaId!, _signals.add);
+    controller.onFeedOpen = () {
+      _exposure?.open();
+      unawaited(_signals.flush());
+    };
+    controller.onFeedFirstCompleted = () {
+      _exposure?.open();
+      _saveFeedProgress(force: true);
+    };
+  }
+
+  void _tickExposure() {
+    final current = _tracked;
+    final now = _visibleClock.elapsed;
+    final elapsed = now - _lastTick;
+    _lastTick = now;
+    if (current == null) return;
+    final delta = current.playedTime - _lastPlayed;
+    _lastPlayed = current.playedTime;
+    if (widget.active &&
+        _foreground &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      _exposure?.tick(
+          elapsed > const Duration(milliseconds: 500)
+              ? const Duration(milliseconds: 250)
+              : elapsed,
+          delta.isNegative ? Duration.zero : delta);
+      _saveFeedProgress();
+    }
+  }
+
+  void _saveFeedProgress({bool force = false}) {
+    final current = _tracked;
+    if (current == null ||
+        current.position <= Duration.zero ||
+        (!force && current.playedTime < const Duration(seconds: 5))) {
+      return;
+    }
+    final seconds = current.position.inSeconds;
+    if (!force && (seconds - _lastSaved).abs() < 10) return;
+    _lastSaved = seconds;
+    unawaited(library
+        .saveProgress(current.dramaMeta!.dramaId!, 1, seconds)
+        .catchError((_) {}));
+  }
+
+  void _onRecommendationsChanged() {
+    if (!mounted) return;
+    if (!consent.recommendationsEnabled.value) _signals.clear();
+    _exposure?.leave(swiped: false);
+    _tracked = null;
+    _feedService.dispose();
+    _playerController.clearVideos();
+    _loadingMore = false;
+    setState(() => _loadStatus = LoadStatus.LOADING);
+    _initFeedData();
+  }
 
   AppLifecycleListener? _lifecycleListener;
   // the feed is disposed when the consent is withdrawn (the consent screen
@@ -48,19 +141,24 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     if (widget.active != oldWidget.active) {
       if (widget.active) {
+        if (currentPlaybackController != null) {
+          _track(currentPlaybackController);
+        }
         currentPlaybackController?.play();
       } else {
         currentPlaybackController?.pause();
       }
     }
   }
-  
 
   @override
   void initState() {
     super.initState();
 
     initAppLifecycleListener();
+    consent.recommendationChanges.addListener(_onRecommendationsChanged);
+    _exposureTimer = Timer.periodic(
+        const Duration(milliseconds: 250), (_) => _tickExposure());
 
     WakelockPlus.enable();
     WidgetsBinding.instance.addObserver(this);
@@ -94,36 +192,34 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   initAppLifecycleListener() {
-    _lifecycleListener = AppLifecycleListener(
-      onResume: () {
-        changePlayerState(false);
-      },
-      onInactive: () {
-       changePlayerState(true);
-      },
-      onHide: () {
-        changePlayerState(true);
-      },
-      onShow: () {
-        changePlayerState(false);
-      },
-      onDetach: () {
-        changePlayerState(true);
-      });
+    _lifecycleListener = AppLifecycleListener(onResume: () {
+      changePlayerState(false);
+    }, onInactive: () {
+      changePlayerState(true);
+    }, onHide: () {
+      changePlayerState(true);
+    }, onShow: () {
+      changePlayerState(false);
+    }, onDetach: () {
+      changePlayerState(true);
+    });
   }
 
-  changePlayerState(isNeedPause){
+  changePlayerState(isNeedPause) {
     if (!mounted) {
       return;
     }
     final currentPlaybackController =
         _playerController.getCurrentVideoController();
-    if(isNeedPause){
+    _foreground = !isNeedPause;
+    if (isNeedPause) {
+      _saveFeedProgress(force: true);
+      unawaited(_signals.flush());
       currentPlaybackController?.pause();
-    }else{
-      if(ModalRoute.of(context)?.isCurrent == true){
-         currentPlaybackController?.play();
-      }else{
+    } else {
+      if (widget.active && ModalRoute.of(context)?.isCurrent == true) {
+        currentPlaybackController?.play();
+      } else {
         currentPlaybackController?.pause();
       }
     }
@@ -131,6 +227,11 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _saveFeedProgress(force: true);
+    _exposure?.leave(swiped: false);
+    _exposureTimer?.cancel();
+    consent.recommendationChanges.removeListener(_onRecommendationsChanged);
+    unawaited(_signals.flush().whenComplete(_signals.dispose));
     super.dispose();
     _connectivity?.cancel();
     _lifecycleListener?.dispose();
@@ -141,8 +242,11 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   _initFeedData() async {
+    final revision = ++_requestRevision;
+    await consent.flush();
+    if (!mounted || revision != _requestRevision) return;
     final res = await _feedService.loadFeed();
-    if (!mounted) {
+    if (!mounted || revision != _requestRevision) {
       return;
     }
     if (res == RequestStatus.SUCCESS) {
@@ -151,13 +255,16 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       final feedList = _feedService.getFeedList();
       _playerController.addVideos(feedList);
     } else {
-      _loadStatus = LoadStatus.FAILED;
+      if (_feedService.feedCount == 0) _loadStatus = LoadStatus.FAILED;
     }
     setState(() {});
   }
 
   Future<void> _handleRefresh() async {
+    _requestRevision++;
     final failed = context.l10n.loadFailed;
+    _exposure?.leave(swiped: false);
+    _tracked = null;
     _feedService.dispose();
     final res = await _feedService.loadFeed();
     if (!mounted) {
@@ -240,7 +347,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       );
     }
 
-    if(body != null){
+    if (body != null) {
       return body;
     }
 
@@ -266,14 +373,26 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
                     itemBuilder: (context, idx) {
                       final controller =
                           _playerController.getVideoControllerByIndex(idx);
-                      if (idx == 0 && controller!.didStartToPlay == false) {
+                      if (idx == 0 &&
+                          controller!.didStartToPlay == false &&
+                          widget.active) {
                         _playerController.setCurVideoVidByIndex(idx);
+                        _track(controller);
                         controller.play();
                       } else {
                         controller!.init();
                       }
                       return VerticalVideoPage(videoController: controller);
                     }),
+                Positioned(
+                    top: MediaQuery.paddingOf(context).top + 8,
+                    left: 12,
+                    child: IconButton(
+                        key: const Key('feed-recommendations-info'),
+                        tooltip: context.l10n.recoDisclosure,
+                        icon:
+                            const Icon(Icons.info_outline, color: Colors.white),
+                        onPressed: () => openLegalPage(recommendationsUrl))),
                 if (_loadingMore)
                   const Positioned(
                     bottom: 20,
@@ -286,20 +405,17 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
               ]),
             ),
           ),
-        );    
-        },
-  );
-
-
-
-        
+        );
+      },
+    );
   }
 
   void _pageChange(int idx) {
     _playerController.pauseCurrentVideo();
     _playerController.setCurVideoVidByIndex(idx);
     final controller = _playerController.getVideoControllerByIndex(idx);
-    controller!.play();
+    _track(controller!, swiped: true);
+    if (widget.active) controller.play();
     _playerController.focusOn(idx);
     if (_feedService.hasMore && idx > _playerController.videoCount - 3) {
       loadMore();

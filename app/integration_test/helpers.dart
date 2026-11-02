@@ -171,6 +171,7 @@ final homePosters = find.byWidgetPredicate((w) =>
 Future<void> waitForHome(WidgetTester tester) async {
   final claim = find.byKey(const Key('checkin-claim'));
   bool homeOrCheckin() =>
+      visible(find.byKey(const Key('reco-genres-skip'))) ||
       visible(homePosters) ||
       visible(find.text(l10n.checkinTitle));
   await pumpUntil(tester, () => homeOrCheckin() || visible(consentPage),
@@ -179,6 +180,11 @@ Future<void> waitForHome(WidgetTester tester) async {
     await acceptConsent(tester);
     await pumpUntil(tester, homeOrCheckin,
         reason: 'home or check-in popup after consent');
+  }
+  if (visible(find.byKey(const Key('reco-genres-skip')))) {
+    await tester.tap(find.byKey(const Key('reco-genres-skip')));
+    await pumpUntil(tester, () => visible(homePosters) || visible(find.text(l10n.checkinTitle)),
+        reason: 'home after genre onboarding');
   }
   if (visible(find.text(l10n.checkinTitle))) {
     await pumpUntil(

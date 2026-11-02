@@ -1,5 +1,5 @@
 // The home page in the ReelShort layout: header with search, tabs
-// «Популярное · Новинки · Топ», a genre filter, 3-column poster grid and the
+// «Выбор редакции · Новинки · Топ», a genre filter, 3-column poster grid and the
 // floating «Продолжить» card.
 //   flutter test integration_test/home_test.dart -d <simulator> \
 //     --dart-define-from-file=env/local.json \
@@ -22,6 +22,7 @@ void main() {
     await clearAppData();
     app.main();
     await waitForHome(tester);
+    expect(l10n.homeTabPopular, 'Выбор редакции');
     final tabs = find.byKey(const Key('home-tabs'));
     for (final label in [l10n.homeTabPopular, l10n.homeTabNew, l10n.homeTabTop]) {
       expect(find.descendant(of: tabs, matching: find.text(label)), findsOneWidget);

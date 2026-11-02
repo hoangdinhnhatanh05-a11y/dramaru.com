@@ -1,3 +1,6 @@
+import 'package:phim_ngan_ai/src/service/playback_engagement.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
@@ -27,6 +30,15 @@ class VideoController extends ChangeNotifier {
   Future<void>? _initFuture;
 
   bool _didStartToPlay = false;
+  PlaybackEngagement _engagement = PlaybackEngagement();
+  final Stopwatch _clock = Stopwatch()..start();
+  String? _engagementOwner;
+  Duration get playedTime => _engagement.played;
+  VoidCallback? onFeedOpen;
+  VoidCallback? onFeedFirstCompleted;
+  bool _feedCompleted = false;
+
+  void markFeedOpen() => onFeedOpen?.call();
 
   bool _didVideoReady = false;
 
@@ -170,6 +182,7 @@ class VideoController extends ChangeNotifier {
 
   pause() {
     _wantPlay = false;
+    _engagement.discontinuity();
     _player?.pause();
   }
 
@@ -196,7 +209,33 @@ class VideoController extends ChangeNotifier {
           ? LoadState.stalled
           : (value.isInitialized ? LoadState.playable : LoadState.unknown);
     }
+    final owner = account.userId;
+    if (_engagementOwner != owner) {
+      _engagementOwner = owner;
+      _engagement = PlaybackEngagement();
+    }
+    if (_engagement.sample(
+            position: value.position,
+            at: _clock.elapsed,
+            playing: _wantPlay &&
+                value.isPlaying &&
+                !value.isBuffering &&
+                !_protection.blocked,
+            speed: value.playbackSpeed) &&
+        owner != null) {
+      unawaited(Request.rpc('record_play', {'p_episode_id': videoMeta.vid})
+          .catchError((_) => null));
+    }
     position = value.position;
+    if (!_feedCompleted &&
+        value.duration > Duration.zero &&
+        (value.isCompleted ||
+            value.position >=
+                value.duration - const Duration(milliseconds: 500))) {
+      _feedCompleted = true;
+      onFeedFirstCompleted?.call();
+    }
+
     positionDuration =
         value.buffered.isEmpty ? Duration.zero : value.buffered.last.end;
     if (!_protection.blocked &&
@@ -218,6 +257,7 @@ class VideoController extends ChangeNotifier {
     if (player == null) {
       return;
     }
+    _engagement.discontinuity();
     _resumeAt = player.value.isInitialized ? player.value.position : _resumeAt;
     _player = null;
     _initFuture = null;
@@ -242,6 +282,7 @@ class VideoController extends ChangeNotifier {
   }
 
   Future<void> seekToTimeMs(double time) async {
+    _engagement.discontinuity();
     position = Duration(milliseconds: time.round());
     _notify();
     await init();

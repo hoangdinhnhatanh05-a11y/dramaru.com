@@ -1,7 +1,5 @@
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_item_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/constants/api.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 
 class PlayerController {
   final List<DramaItem> videoList = [];
@@ -35,11 +33,6 @@ class PlayerController {
   // 设置当前播放的视频
   void setCurVideoVidByIndex(int index) {
     final videoMeta = videoList[index].videoMeta;
-    if (_curVideoVid != videoMeta.vid && videoMeta.vip != true) {
-      // play counts feed the «Топ» tab of the home page; failures are not shown
-      Request.rpc(RECORD_PLAY, {'p_episode_id': videoMeta.vid})
-          .catchError((_) => null);
-    }
     _curVideoVid = videoMeta.vid;
   }
 

@@ -1,5 +1,4 @@
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_item_meta.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/constants/api.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/constants/common.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'package:logger/logger.dart';
@@ -7,7 +6,8 @@ import 'package:logger/logger.dart';
 Logger _logger = Logger();
 
 class FeedService {
-  int _offset = 0;
+  final List<String> _exclude = [];
+  int _generation = 0;
   bool _hasMore = true;
 
   bool get hasMore => _hasMore;
@@ -31,30 +31,40 @@ class FeedService {
   }
 
   void dispose() {
-    _offset = 0;
+    _generation++;
+    _exclude.clear();
     _hasMore = true;
     _feedList.clear();
   }
 
   Future<RequestStatus> loadFeed() async {
+    final generation = _generation;
     try {
-      final res = await Request.rpc(GET_DRAMA_FEED, {
-        'p_offset': _offset,
+      final res = await Request.rpc('get_personal_feed', {
+        'p_exclude': List<String>.of(_exclude),
         'p_page_size': DEFAULT_FEED_PAGE_SIZE,
       });
+      if (generation != _generation) return RequestStatus.FAILED;
       if (res is List) {
         final data = res;
-        if (data.length > 0) {
+        final before = _feedList.length;
+        if (data.isNotEmpty) {
           for (var item in data) {
-            _feedList.add(DramaItem.fromJson(item));
+            final drama = DramaItem.fromJson(item);
+            if (_feedList.any((item) =>
+                item.dramaMeta?.dramaId == drama.dramaMeta?.dramaId)) {
+              continue;
+            }
+            _feedList.add(drama);
+            final id = drama.dramaMeta?.dramaId;
+            if (id != null) {
+              _exclude.remove(id);
+              _exclude.add(id);
+              if (_exclude.length > 500) _exclude.removeAt(0);
+            }
           }
-          _offset += data.length;
         }
-        if (data.length == DEFAULT_FEED_PAGE_SIZE) {
-          _hasMore = true;
-        } else {
-          _hasMore = false;
-        }
+        _hasMore = _feedList.length > before;
         return RequestStatus.SUCCESS;
       }
       return RequestStatus.FAILED;

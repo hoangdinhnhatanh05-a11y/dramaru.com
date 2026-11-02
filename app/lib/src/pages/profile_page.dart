@@ -1,3 +1,6 @@
+import 'package:phim_ngan_ai/src/widgets/recommendation_settings.dart';
+import 'package:phim_ngan_ai/src/pages/genre_preferences_page.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:loader_overlay/loader_overlay.dart';
@@ -39,6 +42,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
     setState(() => _generation++);
     await _loadMarketing();
+    await consent.refreshRecommendations();
   }
 
   Future<void> _loadMarketing() async {
@@ -305,6 +309,25 @@ class _ProfilePageState extends State<ProfilePage> {
     ]);
   }
 
+  Future<void> _editGenres() async {
+    try {
+      final owner = account.userId;
+      final state = await Request.rpc('get_genre_prefs');
+      if (!mounted || owner != account.userId) return;
+      await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+              builder: (context) => GenrePreferencesPage(
+                  initial: (state['tags'] as List).cast<String>(),
+                  onDone: () {
+                    consent.recommendationChanges.value++;
+                    Navigator.pop(context);
+                  })));
+    } catch (_) {
+      if (mounted) Fluttertoast.showToast(msg: context.l10n.somethingWentWrong);
+    }
+  }
+
   Widget _menu() {
     final l10n = context.l10n;
     Widget item(IconData icon, String title, VoidCallback onTap,
@@ -335,6 +358,13 @@ class _ProfilePageState extends State<ProfilePage> {
         else
           item(Icons.logout, l10n.menuSignOut, _signOut),
         if (readerMode) const ReaderAccountLink(),
+        const RecommendationSettings(),
+        ValueListenableBuilder<bool>(
+            valueListenable: consent.recommendationsEnabled,
+            builder: (_, enabled, __) => enabled
+                ? item(
+                    Icons.category_outlined, l10n.recoEditGenres, _editGenres)
+                : const SizedBox.shrink()),
         SwitchListTile(
           key: const Key('marketing-switch'),
           secondary: const Icon(Icons.campaign_outlined, color: Colors.white70),
@@ -344,6 +374,10 @@ class _ProfilePageState extends State<ProfilePage> {
           onChanged:
               _marketing == null || _savingMarketing ? null : _setMarketing,
         ),
+        Padding(
+            padding: const EdgeInsets.all(16), child: Text(l10n.recoDocuments)),
+        item(Icons.info_outline, l10n.recoDisclosure,
+            () => openLegalPage(recommendationsUrl)),
         item(Icons.description_outlined, l10n.termsOfUse,
             () => openLegalPage(termsUrl)),
         item(Icons.privacy_tip_outlined, l10n.privacyPolicy,

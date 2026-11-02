@@ -129,7 +129,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get searchTooltip => 'Поиск';
 
   @override
-  String get homeTabPopular => 'Популярное';
+  String get homeTabPopular => 'Выбор редакции';
 
   @override
   String get homeTabNew => 'Новинки';
@@ -938,7 +938,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get relatedDramas => 'Вам может понравиться';
+  String get relatedDramas => 'Похожие сериалы';
 
   @override
   String get dramaDetails => 'Подробнее';
@@ -1164,4 +1164,41 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get vipRefreshStatus => 'Обновить статус доступа';
+
+  @override
+  String get recoGenresTitle => 'Что вам нравится?';
+
+  @override
+  String get recoGenresHint =>
+      'Выберите до 5 жанров. Вы сможете изменить выбор в профиле.';
+
+  @override
+  String get recoSave => 'Сохранить';
+
+  @override
+  String get recoSkip => 'Пропустить';
+
+  @override
+  String get recoForYou => 'Для вас';
+
+  @override
+  String get recoSettingsTitle => 'Персональные рекомендации';
+
+  @override
+  String get recoSettingsHint =>
+      'Подбираем сериалы по вашим просмотрам, списку и любимым жанрам.';
+
+  @override
+  String get recoSavedLater =>
+      'Изменение сохранено на устройстве и будет отправлено при подключении.';
+
+  @override
+  String get recoDisclosure =>
+      'В Сервисе применяются рекомендательные технологии';
+
+  @override
+  String get recoEditGenres => 'Любимые жанры';
+
+  @override
+  String get recoDocuments => 'Документы';
 }

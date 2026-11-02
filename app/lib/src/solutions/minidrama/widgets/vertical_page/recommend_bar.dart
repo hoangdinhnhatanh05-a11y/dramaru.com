@@ -28,6 +28,7 @@ class _RecommendBarState extends State<RecommendBar> {
   }
 
   gotoPlayer(int order) {
+    widget.videoController.markFeedOpen();
     widget.videoController.pause();
     Navigator.pushNamed(context, '/drama_player', arguments: {
       'order': order,

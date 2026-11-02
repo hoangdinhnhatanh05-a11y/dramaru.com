@@ -15,6 +15,7 @@ Logger _logger = Logger();
 // consent_type values of record_consent() / get_my_consents()
 const consentPdProcessing = 'pd_processing';
 const consentMarketing = 'marketing';
+const consentRecommendations = 'recommendations';
 
 // document_version when /legal-versions.json could not be read
 const unknownConsentVersion = 'unknown';
@@ -76,6 +77,8 @@ class _Consent extends ChangeNotifier {
   static const _versionTimeout = Duration(seconds: 3);
   static const _checkTimeout = Duration(seconds: 6);
 
+  final recommendationsEnabled = ValueNotifier<bool>(true);
+  final recommendationChanges = ValueNotifier<int>(0);
   SharedPreferences? _prefs;
   bool _given = false;
   // version of the consent document the viewer accepted on this device
@@ -147,6 +150,7 @@ class _Consent extends ChangeNotifier {
       _setStatus(ConsentStatus.required);
       return;
     }
+    await refreshRecommendations();
     unawaited(flush());
     _setStatus(ConsentStatus.given);
   }
@@ -214,6 +218,57 @@ class _Consent extends ChangeNotifier {
     return !_hasPending(consentMarketing, userId);
   }
 
+  Future<bool> recommendationsGranted() async {
+    final userId = account.userId;
+    final queued = _pending.lastWhereOrNull((p) =>
+        p.type == consentRecommendations &&
+        (p.userId == null || p.userId == userId));
+    return queued?.granted ??
+        (await myConsents())[consentRecommendations]?.granted ??
+        true;
+  }
+
+  Future<void> refreshRecommendations() async {
+    final owner = account.userId;
+    final cached = _prefs?.getBool('consent.recommendations.$owner');
+    if (cached != null) recommendationsEnabled.value = cached;
+    try {
+      final value = await recommendationsGranted().timeout(_checkTimeout);
+      if (owner == account.userId && recommendationsEnabled.value != value) {
+        recommendationsEnabled.value = value;
+        recommendationChanges.value++;
+      }
+      if (owner == account.userId && owner != null) {
+        await _prefs?.setBool('consent.recommendations.$owner', value);
+      }
+    } catch (_) {
+      final queued = _pending.lastWhereOrNull(
+          (p) => p.type == consentRecommendations && p.userId == owner);
+      if (queued != null) recommendationsEnabled.value = queued.granted;
+    }
+  }
+
+  Future<bool> setRecommendations(bool granted) async {
+    final userId = account.userId;
+    // Queue immediately with a known version, even while version lookup is offline.
+    _enqueue(
+        consentRecommendations,
+        _siteVersion ?? _acceptedVersion ?? unknownConsentVersion,
+        granted,
+        userId);
+    recommendationsEnabled.value = granted;
+    recommendationChanges.value++;
+    if (userId != null) {
+      final prefs = _prefs ??= await SharedPreferences.getInstance();
+      await prefs.setBool('consent.recommendations.$userId', granted);
+    }
+    await _save();
+    await flush().timeout(_checkTimeout, onTimeout: () {});
+    // Refresh again once server ordering has changed, including the feed cache.
+    recommendationChanges.value++;
+    return !_hasPending(consentRecommendations, userId);
+  }
+
   // The current newsletter choice of the account, including a change that
   // is still queued.
   Future<bool> marketingGranted() async {
@@ -252,6 +307,9 @@ class _Consent extends ChangeNotifier {
   // consent screen records it itself).
   Future<void> onAccountChanged({bool newGuest = false}) async {
     final userId = account.userId;
+    recommendationsEnabled.value = true;
+    await refreshRecommendations();
+    recommendationChanges.value++;
     if (!_given || userId == null) {
       return;
     }
@@ -372,8 +430,8 @@ class _Consent extends ChangeNotifier {
         'p_granted': granted,
       });
 
-  bool _hasPending(String type, String? userId) => _pending.any((p) =>
-      p.type == type && (p.userId == null || p.userId == userId));
+  bool _hasPending(String type, String? userId) => _pending
+      .any((p) => p.type == type && (p.userId == null || p.userId == userId));
 
   void _enqueue(String type, String version, bool granted, String? userId) {
     _pending.add(_PendingConsent(type, version, granted, userId));

@@ -1,3 +1,4 @@
+import 'package:phim_ngan_ai/src/widgets/for_you_shelf.dart';
 import 'package:flutter/material.dart';
 import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
@@ -14,7 +15,7 @@ import 'package:phim_ngan_ai/src/widgets/drama_grid.dart';
 import 'package:phim_ngan_ai/src/widgets/season_badge.dart';
 
 // "Главная" in the ReelShort layout: a one-row header (logo, search, ВИП or
-// coins), three sorting tabs (Популярное · Новинки · Топ) and a genre filter.
+// coins), three sorting tabs (Выбор редакции · Новинки · Топ) and a genre filter.
 // Each tab has a 3-column grid of posters that loads page by page. The series the
 // viewer was watching floats as a small «Продолжить» card at the bottom.
 class HomePage extends StatefulWidget {
@@ -519,21 +520,27 @@ class _CatalogGridState extends State<_CatalogGrid>
         },
         child: RefreshIndicator(
           onRefresh: _refresh,
-          child: GridView.builder(
-            // room for the «Продолжить» card under the last row
-            padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 96),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: gap,
-              mainAxisSpacing: 12,
-              mainAxisExtent: tileHeight,
-            ),
-            itemCount: _dramas.length,
-            itemBuilder: (context, i) => _PosterTile(
-              dramaMeta: _dramas[i],
-              rank: widget.ranked && i < 10 ? i + 1 : null,
-            ),
-          ),
+          child: CustomScrollView(slivers: [
+            if (widget.sort == 'popular' && widget.tag == null)
+              const SliverToBoxAdapter(child: ForYouShelf()),
+            SliverPadding(
+                // room for the «Продолжить» card under the last row
+                padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 96),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: gap,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: tileHeight,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                      (context, i) => _PosterTile(
+                            dramaMeta: _dramas[i],
+                            rank: widget.ranked && i < 10 ? i + 1 : null,
+                          ),
+                      childCount: _dramas.length),
+                )),
+          ]),
         ),
       );
     });

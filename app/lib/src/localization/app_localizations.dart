@@ -247,7 +247,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeTabPopular.
   ///
   /// In ru, this message translates to:
-  /// **'Популярное'**
+  /// **'Выбор редакции'**
   String get homeTabPopular;
 
   /// No description provided for @homeTabNew.
@@ -1369,7 +1369,7 @@ abstract class AppLocalizations {
   /// No description provided for @relatedDramas.
   ///
   /// In ru, this message translates to:
-  /// **'Вам может понравиться'**
+  /// **'Похожие сериалы'**
   String get relatedDramas;
 
   /// No description provided for @dramaDetails.
@@ -1767,6 +1767,72 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Обновить статус доступа'**
   String get vipRefreshStatus;
+
+  /// No description provided for @recoGenresTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что вам нравится?'**
+  String get recoGenresTitle;
+
+  /// No description provided for @recoGenresHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите до 5 жанров. Вы сможете изменить выбор в профиле.'**
+  String get recoGenresHint;
+
+  /// No description provided for @recoSave.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get recoSave;
+
+  /// No description provided for @recoSkip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пропустить'**
+  String get recoSkip;
+
+  /// No description provided for @recoForYou.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для вас'**
+  String get recoForYou;
+
+  /// No description provided for @recoSettingsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Персональные рекомендации'**
+  String get recoSettingsTitle;
+
+  /// No description provided for @recoSettingsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подбираем сериалы по вашим просмотрам, списку и любимым жанрам.'**
+  String get recoSettingsHint;
+
+  /// No description provided for @recoSavedLater.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменение сохранено на устройстве и будет отправлено при подключении.'**
+  String get recoSavedLater;
+
+  /// No description provided for @recoDisclosure.
+  ///
+  /// In ru, this message translates to:
+  /// **'В Сервисе применяются рекомендательные технологии'**
+  String get recoDisclosure;
+
+  /// No description provided for @recoEditGenres.
+  ///
+  /// In ru, this message translates to:
+  /// **'Любимые жанры'**
+  String get recoEditGenres;
+
+  /// No description provided for @recoDocuments.
+  ///
+  /// In ru, this message translates to:
+  /// **'Документы'**
+  String get recoDocuments;
 }
 
 class _AppLocalizationsDelegate

@@ -14,6 +14,7 @@ class DramaLeading extends StatelessWidget {
     final dramaMeta = videoController.dramaMeta;
 
     gotoPlayer() {
+      videoController.markFeedOpen();
       videoController.pause();
       Navigator.pushNamed(context, '/drama_player', arguments: {
         'order': videoController.videoMeta.order,

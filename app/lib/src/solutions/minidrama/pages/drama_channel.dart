@@ -58,8 +58,10 @@ class _DramaChannelViewState extends State<DramaChannelView>
     store.init();
     // VIP bought on the website (or a payment confirmed later) shows up
     // when the viewer comes back to the app
-    _lifecycleListener = AppLifecycleListener(
-        onResume: () => account.refreshWallet().catchError((_) {}));
+    _lifecycleListener = AppLifecycleListener(onResume: () {
+      account.refreshWallet().catchError((_) {});
+      consent.flush().then((_) => consent.refreshRecommendations());
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (account.vipLapsed) {
         await store.syncSubscription();
