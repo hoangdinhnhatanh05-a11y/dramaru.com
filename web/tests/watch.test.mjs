@@ -20,7 +20,7 @@ async function player(t, options = {}) {
   const $ = (s) => document.querySelector(s);
   const video = $('#video');
   const calls = [];
-  const state = { time: 0, duration: 40, paused: true, ended: false };
+  const state = { now: 0, time: 0, duration: 40, paused: true, ended: false };
   const row = { id: ID, title: 'Тестовый сериал', tags: ['animal', 'sex'], age_rating: 16, season_group: options.seasons ? 'series' : null, season_number: 1 };
   const episodes = [1, 2].map((order) => ({ vid: `${ID.slice(0, -1)}${order + 2}`, order, vip: false, play_url: `https://video.example.test/${order}.mp4` }));
   const env = { user: options.guest ? null : { id: 'viewer' }, hooks: {}, progress: options.progress, episodes, related: options.related ?? [] };
@@ -42,7 +42,7 @@ async function player(t, options = {}) {
     rpc: async (name, payload) => {
       calls.push({ name, payload });
       if (env.hooks[name]) return env.hooks[name](payload);
-      const values = { get_drama_list: env.episodes, get_drama_progress: env.progress, get_related_dramas: env.related, is_favorite: false };
+      const values = { get_drama_list: env.episodes, get_drama_progress: env.progress, get_drama_catalog: env.related.map((r) => ({ drama_length: 1, ...r })), is_favorite: false };
       return { data: values[name] ?? null };
     },
   };
@@ -68,7 +68,7 @@ async function player(t, options = {}) {
   window.scrollTo = () => {};
   const timers = new Set();
   const context = vm.createContext({ window, document, Node: window.Node, location, history,
-    localStorage: { getItem: () => null }, URL, URLSearchParams, console,
+    localStorage: { getItem: () => null }, URL, URLSearchParams, console, performance: { now: () => state.now },
     setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timers.add(timer); return timer; }, clearTimeout,
   });
   t.after(() => { timers.forEach(clearTimeout); });
@@ -139,7 +139,7 @@ test('last episode shows completion, age-filtered recommendations and a working 
   assert.equal(p.$('#finished').hidden, false);
   assert.equal(p.video.hidden, true);
   assert.match(p.$('#finished-related .dcard').href, new RegExp(OTHER));
-  assert.equal(p.calls.find((x) => x.name === 'get_related_dramas').payload.p_include_adult, false);
+  assert.equal(p.calls.find((x) => x.name === 'get_drama_catalog').payload.p_include_adult, false);
   await p.click('#replay'); await p.metadata();
   assert.equal(p.$('#finished').hidden, true);
   assert.equal(p.video.hidden, false);
@@ -150,9 +150,9 @@ test('last episode shows completion, age-filtered recommendations and a working 
 
 test('related failures can be retried; an empty catalog still offers replay', async (t) => {
   const p = await player(t, { episode: 2 }); await p.metadata();
-  p.env.hooks.get_related_dramas = () => ({ error: { message: 'offline' } });
+  p.env.hooks.get_drama_catalog = () => ({ error: { message: 'offline' } });
   await p.end(); assert.ok(p.$('#finished-related button'));
-  delete p.env.hooks.get_related_dramas;
+  delete p.env.hooks.get_drama_catalog;
   await p.click('#finished-related button');
   assert.match(p.$('#finished-related').textContent, /скоро появятся/);
   assert.equal(p.$('#replay').hidden, false);
@@ -242,4 +242,23 @@ test('reconnection cannot save an old account’s queued progress to another vie
   p.env.user = { id: 'another-viewer' }; delete p.env.hooks.save_progress;
   await p.online();
   assert.equal(p.calls.filter((x) => x.name === 'save_progress').length, 1);
+});
+
+
+test('real player module records only after five played seconds, not on playing or seeking', async (t) => {
+  const p = await player(t);
+  await p.metadata();
+  await p.video.play();
+  const plays = () => p.calls.filter((call) => call.name === 'record_play');
+  assert.equal(plays().length, 0);
+  p.state.time = 60; p.state.now = 100; p.emit('seeking'); p.emit('seeked'); p.emit('timeupdate');
+  assert.equal(plays().length, 0);
+  for (let i = 1; i <= 20; i++) {
+    p.state.time = 60 + i / 4; p.state.now = 100 + i * 250; p.emit('timeupdate');
+  }
+  await tick();
+  assert.equal(plays().length, 1);
+  p.state.time = 66; p.state.now = 6100; p.emit('timeupdate'); await tick();
+  assert.equal(plays().length, 1);
+  assert.equal(p.calls.some((call) => call.name === 'get_related_dramas'), false);
 });

@@ -9,6 +9,7 @@ import {
   ageGate, ageMark, card, dramaUrl, episodeGrid, followButton, formatViews, isMediaUrl, loadDrama, loadEpisodes,
   loadProgress, loadRelated, loadSeasons, plural, poster, seasonSwitch, UUID, watchUrl,
 } from './catalog-data.js';
+import { PlaybackEngagement } from './playback-engagement.js';
 import { resumeSeconds, resumeTarget } from './watch-state.js';
 import { initEpisodeReport } from './episode-report.js';
 
@@ -28,7 +29,8 @@ let drama = null;
 let episodes = [];
 let hls = null;
 let user = null;
-let counted = null; // episode id whose play was already counted
+let ageShown = null;
+let engagement = new PlaybackEngagement();
 let lastSaved = 0;
 let ageTimer = null;
 let activeEpisode = null;
@@ -141,6 +143,7 @@ video.addEventListener('pause', showPaused);
 video.addEventListener('play', () => { paused.hidden = true; });
 
 function stopVideo() {
+  engagement = new PlaybackEngagement();
   // Detach the episode before pause/load events: their old time must never be
   // saved against the episode being opened next.
   activeEpisode = null;
@@ -354,15 +357,23 @@ video.addEventListener('error', () => {
   if (video.getAttribute('src')) showError();
 });
 
-// play counter (once per episode view) and, for signed-in viewers, "continue watching" in the app
+// Age mark appears immediately; a play is counted only after five actual seconds.
 video.addEventListener('playing', () => {
   const e = activeEpisode;
-  if (e && counted !== e.vid) {
-    counted = e.vid;
-    flashAgeMark();
-    sb.rpc('record_play', { p_episode_id: e.vid }).then(() => {}, () => {});
+  if (e && ageShown !== e.vid) { ageShown = e.vid; flashAgeMark(); }
+  engagement.sample(video.currentTime, performance.now(), true, video.playbackRate || 1);
+});
+for (const event of ['pause', 'waiting', 'seeking', 'ratechange', 'emptied']) {
+  video.addEventListener(event, () => engagement.discontinuity());
+}
+video.addEventListener('timeupdate', () => {
+  if (!activeEpisode || !mediaReady || restoring) return;
+  if (engagement.sample(video.currentTime, performance.now(),
+      !video.paused && !video.seeking && !document.hidden, video.playbackRate || 1)) {
+    sb.rpc('record_play', { p_episode_id: activeEpisode.vid }).then(() => {}, () => {});
   }
 });
+document.addEventListener('visibilitychange', () => engagement.discontinuity());
 function saveProgress(force) {
   if (!user || !drama || !activeEpisode || !mediaReady || restoring || !video.currentTime) return;
   if (!force && Date.now() - lastSaved < 10000) return;

@@ -92,6 +92,26 @@ async function renderConsents() {
     }
     toggle.disabled = false;
   });
+  const recommendations = $('#recommendations-toggle');
+  const recoState = $('#recommendations-state');
+  recommendations.checked = latest.recommendations?.granted !== false;
+  recommendations.addEventListener('change', async () => {
+    const value = recommendations.checked;
+    recommendations.disabled = true;
+    recoState.textContent = 'Сохраняем…';
+    try {
+      const { error } = await sb.rpc('record_consent', {
+        p_type: 'recommendations', p_version: cfg.LEGAL_VERSIONS.consent,
+        p_source: 'web', p_granted: value,
+      });
+      if (error) throw error;
+      recoState.textContent = value ? 'Персональные рекомендации включены.'
+        : 'Персональные рекомендации выключены. Реакции на ленту и выбранные жанры удалены.';
+    } catch (_) {
+      recommendations.checked = !value;
+      recoState.textContent = 'Не удалось сохранить. Попробуйте ещё раз.';
+    } finally { recommendations.disabled = false; }
+  });
   show($('#consents-card'));
 }
 
