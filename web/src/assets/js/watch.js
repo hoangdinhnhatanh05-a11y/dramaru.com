@@ -416,9 +416,28 @@ window.addEventListener('popstate', () => {
   const back = Number.parseInt(new URLSearchParams(location.search).get('ep'), 10) || 1;
   go(back, false, { push: false });
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(true); });
+let refreshingAccess = false;
+async function refreshLockedAccess() {
+  if (refreshingAccess || document.hidden || !drama || !current()?.vip || $('#unlock-dialog').open) return;
+  refreshingAccess = true;
+  const request = navigation, owner = user?.id, order = ep, dramaId = drama.id;
+  try {
+    const list = await loadEpisodes(dramaId);
+    if (request !== navigation || owner !== user?.id || order !== ep || $('#unlock-dialog').open) return;
+    const episode = list.find(e => e.order === order);
+    episodes = list;
+    renderInfo(episode);
+    if (episode && !episode.vip && episode.play_url) show(episode, false);
+  } catch { /* Keep the locked screen; focus/online can retry without spending. */ }
+  finally { refreshingAccess = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveProgress(true);
+  else refreshLockedAccess();
+});
+window.addEventListener('focus', refreshLockedAccess);
 window.addEventListener('pagehide', () => saveProgress(true));
-window.addEventListener('online', () => flushProgress(true));
+window.addEventListener('online', () => { flushProgress(true); refreshLockedAccess(); });
 
 initEpisodeReport(() => {
   const e = current();

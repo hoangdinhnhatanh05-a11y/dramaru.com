@@ -186,6 +186,7 @@
   "videoQuality": "Качество",
   "videoQualityAuto": "Авто",
   "unlockAllSeries": "Открыть все",
+  "unlockWithCoins": "Открыть за монеты",
   "unlockQuoteFailed": "Не удалось загрузить стоимость серий",
   "unlockSuccess": "{count, plural, one{Открыта {count} серия} few{Открыты {count} серии} many{Открыто {count} серий} other{Открыто {count} серии}}",
   "@unlockSuccess": {
@@ -272,8 +273,8 @@
       }
     }
   },
-  "vipOnlyEpisode": "Эта серия доступна с ВИП‑доступом",
-  "vipOnlySignInHint": "Уже есть ВИП‑доступ? Войдите в свой аккаунт.",
+  "vipOnlyEpisode": "Для просмотра этой серии требуется доступ",
+  "vipOnlySignInHint": "Уже открыли эту серию или подключили ВИП? Войдите в свой аккаунт.",
   "profileGuest": "Гость",
   "profileNotSaved": "Аккаунт не сохранён",
   "profileNotSavedCoins": "Аккаунт не сохранён: монеты и ВИП только на этом устройстве",

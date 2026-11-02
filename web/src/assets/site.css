@@ -323,6 +323,8 @@ p.fineprint { padding-left: 0; }
 .ep.is-locked { color: var(--muted); }
 .ep.is-current { background: var(--accent); color: #fff; }
 .ep-lock { position: absolute; top: 2px; right: 4px; font-size: 10px; }
+.ep.has-coin-action { flex-direction: column; gap: 2px; }
+.ep-action { font-size: 10px; font-weight: 500; line-height: 1.2; }
 
 /* ---------------------------------------------------------------- watch page */
 

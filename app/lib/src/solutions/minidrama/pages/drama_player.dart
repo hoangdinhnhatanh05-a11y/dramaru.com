@@ -302,7 +302,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       } catch (_) {/* player may still be loading */}
       currentPlaybackController?.pause();
     } else {
-      if (readerMode && currentPlaybackController?.isVip == true) {
+      if (currentPlaybackController?.isVip == true) {
         await _refreshAccess();
         if (!mounted) return;
       }
@@ -380,16 +380,15 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     });
   }
 
-  // Reader mode: nothing is sold in the app and unlock_episodes is never
-  // called. A locked episode only checks whether the account has VIP by now
-  // (bought on the website, or after signing in) and reloads the episodes.
+  // Refresh both VIP and individual episode access acquired on another device.
+  // Reader mode only reloads access; it never spends coins inside the app.
   Future<void> _refreshAccess() => _accessRefresh ??=
       _refreshAccessNow().whenComplete(() => _accessRefresh = null);
 
   Future<void> _refreshAccessNow() async {
     try {
       await account.refreshWallet();
-      if (account.isVip && mounted) {
+      if (mounted) {
         await _reloadEpisodes();
       }
     } catch (e) {
@@ -507,7 +506,11 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       }
       final insufficient = Request.isInsufficientCoins(e);
       Fluttertoast.showToast(
-          msg: insufficient ? l10n.unlockNotEnoughCoins : l10n.unlockFailed,
+          msg: insufficient
+              ? (purchasesEnabled
+                  ? l10n.unlockNotEnoughCoins
+                  : l10n.insufficientCoins)
+              : l10n.unlockFailed,
           toastLength: Toast.LENGTH_SHORT,
           gravity: ToastGravity.CENTER,
           timeInSecForIosWeb: 1,

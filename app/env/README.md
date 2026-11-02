@@ -127,7 +127,8 @@ kiểu build để các file plugin được sinh đúng theo chế độ debug/
   Giữ bước ký của Xcode (không dùng `--no-codesign`) để Keychain có quyền lưu phiên
   đăng nhập; bỏ bước ký có thể gây lỗi `-34018` và màn hình trắng lúc khởi động.
 - Cả hai dùng `https://api.dramaru.com` và `https://dramaru.com`, bật ví xu/điểm danh,
-  tắt mua hàng. iOS giữ reader mode: mở tập bằng xu trên web rồi quay lại app để xem.
+  tắt mua hàng. Bản test iOS tắt reader mode để mở tập bằng xu ngay trong app,
+  giống Android. `prod.json` vẫn giữ cấu hình reader dành cho bản phát hành.
 - Đăng nhập bằng cùng email trên web để dùng cùng tài khoản. Tài khoản của backend
   local trên Mac không tự chuyển sang server.
 

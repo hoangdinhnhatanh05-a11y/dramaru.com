@@ -19,7 +19,8 @@ const reader={IOS_READER_MODE:'true',IOS_ACCOUNT_LINK_URL:'',ENABLE_DAILY_REWARD
 const full={ENABLE_DAILY_REWARDS:'true',ENABLE_COIN_WALLET:'true'};
 for(const [name,defaults,preserve] of [
   ['prod.json',reader,true],['prod-android.json',full,true],
-  ['server-ios.json',{...reader,...full},false],['server-android.json',full,false],
+  // Test builds exercise the same coin-unlock flow on both mobile platforms.
+  ['server-ios.json',{...reader,...full,IOS_READER_MODE:'false'},false],['server-android.json',full,false],
 ]) {
   const file=path.join(root,'app/env',name);
   const previous=preserve&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{};

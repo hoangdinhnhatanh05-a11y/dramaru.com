@@ -15,6 +15,7 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/widgets/favorite_button.dart';
 import 'package:phim_ngan_ai/src/widgets/vip_only_notice.dart';
+import 'package:phim_ngan_ai/src/widgets/coin_unlock_notice.dart';
 import 'package:phim_ngan_ai/src/widgets/drama_finished.dart';
 import 'package:phim_ngan_ai/src/service/related_drama_service.dart';
 
@@ -223,7 +224,11 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                       // reader mode: a notice instead of the unlock dialog
                       if (readerMode)
                         VipOnlyNotice(
-                            onSignedIn: () => widget.doUnlock(index + 1)),
+                            onSignedIn: () => widget.doUnlock(index + 1))
+                      else
+                        CoinUnlockNotice(
+                            order: index + 1,
+                            onUnlock: () => widget.doUnlock(index + 1)),
                     ]),
                   );
                 }

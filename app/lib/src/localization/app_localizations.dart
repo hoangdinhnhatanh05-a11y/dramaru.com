@@ -496,6 +496,12 @@ abstract class AppLocalizations {
   /// **'Открыть все'**
   String get unlockAllSeries;
 
+  /// No description provided for @unlockWithCoins.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть за монеты'**
+  String get unlockWithCoins;
+
   /// No description provided for @unlockQuoteFailed.
   ///
   /// In ru, this message translates to:
@@ -607,13 +613,13 @@ abstract class AppLocalizations {
   /// No description provided for @vipOnlyEpisode.
   ///
   /// In ru, this message translates to:
-  /// **'Эта серия доступна с ВИП‑доступом'**
+  /// **'Для просмотра этой серии требуется доступ'**
   String get vipOnlyEpisode;
 
   /// No description provided for @vipOnlySignInHint.
   ///
   /// In ru, this message translates to:
-  /// **'Уже есть ВИП‑доступ? Войдите в свой аккаунт.'**
+  /// **'Уже открыли эту серию или подключили ВИП? Войдите в свой аккаунт.'**
   String get vipOnlySignInHint;
 
   /// No description provided for @profileGuest.

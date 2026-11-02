@@ -2,7 +2,7 @@
 // All of it is public: published series are readable by anyone (RLS), the episode list comes from
 // get_drama_list, which returns play URLs only for episodes this viewer may watch.
 
-import { h, loginUrl, sb, sessionUser } from './core.js';
+import { cfg, h, loginUrl, sb, sessionUser } from './core.js';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -237,7 +237,8 @@ export const tagChip = (tag, active = false) => h('a', {
   class: `chip${active ? ' is-active' : ''}`, href: catalogUrl(tag), 'aria-current': active ? 'page' : false,
 }, tag);
 
-const LOCK = () => h('span', { class: 'ep-lock', 'aria-label': 'доступно с ВИП' }, '🔒');
+const lockedAccessLabel = () => cfg.ENABLE_COIN_WALLET === true ? 'открыть за монеты или с ВИП' : 'доступна с ВИП';
+const LOCK = () => h('span', { class: 'ep-lock', 'aria-label': lockedAccessLabel() }, '🔒');
 
 export function plural(n, one, few, many) {
   const m10 = n % 10;
@@ -250,11 +251,12 @@ export function plural(n, one, few, many) {
 export function episodeGrid(dramaId, episodes, current = 0) {
   return h('ol', { class: 'episodes' }, episodes.map((e) => h('li', {},
     h('a', {
-      class: `ep${e.vip ? ' is-locked' : ''}${e.order === current ? ' is-current' : ''}`,
+      class: `ep${e.vip ? ' is-locked' : ''}${e.vip && cfg.ENABLE_COIN_WALLET === true ? ' has-coin-action' : ''}${e.order === current ? ' is-current' : ''}`,
       href: watchUrl(dramaId, e.order),
       'aria-current': e.order === current ? 'page' : false,
-      'aria-label': `Серия ${e.order}${e.vip ? ', доступна с ВИП' : ''}`,
-    }, String(e.order), e.vip ? LOCK() : null))));
+      'aria-label': `Серия ${e.order}${e.vip ? `, ${lockedAccessLabel()}` : ''}`,
+    }, String(e.order), e.vip ? LOCK() : null,
+    e.vip && cfg.ENABLE_COIN_WALLET === true ? h('span', {class: 'ep-action'}, 'За монеты') : null))));
 }
 
 // ------------------------------------------------------------------ the viewer's own lists (signed in)

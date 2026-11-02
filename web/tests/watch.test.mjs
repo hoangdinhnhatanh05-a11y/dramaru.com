@@ -90,6 +90,7 @@ async function player(t, options = {}) {
   const click = async (s) => { $(s).click(); await tick(); };
   return { $, video, state, env, calls, location, assigned, click, emit,
     online: async () => { window.dispatchEvent(new window.Event('online')); await tick(); },
+    focus: async () => { window.dispatchEvent(new window.Event('focus')); await tick(); },
     metadata: async () => { emit('loadedmetadata'); await tick(); },
     end: async () => { state.time = state.duration; state.ended = true; state.paused = true; emit('ended'); await tick(); },
     submit: async () => { $('#report-form').dispatchEvent(new window.Event('submit', { cancelable: true })); await tick(); },
@@ -310,4 +311,24 @@ test('unlock all sends the quoted set of episodes and the bulk maximum price',as
   const request=p.calls.find(c=>c.name==='unlock_episodes_checked');
   assert.equal(request.payload.p_max_cost,25);assert.equal(request.payload.p_episode_ids.length,3);
   assert.equal(p.$('#lock').hidden,true);
+});
+
+test('returning to a locked episode picks up access granted elsewhere without another debit', async (t) => {
+  const p = await player(t, {episode: 2, locked: true, coins: true});
+  assert.equal(p.$('#lock').hidden, false);
+  p.env.episodes = p.env.episodes.map(e => ({...e, vip: false, play_url: `https://video.example.test/${e.order}.mp4`}));
+  await p.focus();
+  assert.equal(p.$('#lock').hidden, true);
+  assert.match(p.video.src, /2\.mp4$/);
+  assert.equal(p.calls.some(c => c.name.startsWith('unlock_episodes')), false);
+  assert.equal(p.state.paused, true);
+});
+
+test('access refresh waits while the viewer is confirming a coin quote', async (t) => {
+  const p = await player(t, {episode: 2, locked: true, coins: true});
+  await p.click('#unlock-open');
+  const before = p.calls.length;
+  await p.focus();
+  assert.equal(p.calls.length, before);
+  assert.equal(p.$('#unlock-dialog').open, true);
 });

@@ -1,8 +1,9 @@
-// iOS simulator only: synthetic VIP grant for our disposable account, no bank.
+// iOS Simulator only, with disposable local fixtures and no bank calls.
+// --spend: native coin confirmation; --coins: access bought while the reader is away.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,9 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const service = createClient(env('API_URL'), env('SERVICE_ROLE_KEY'), options);
 const viewer = createClient(env('API_URL'), env('PUBLISHABLE_KEY') || env('ANON_KEY'), options);
 const fixture = randomUUID();
+const coinAccess = process.argv.includes('--coins');
+const spendCoins = process.argv.includes('--spend');
+const episodeId = randomUUID();
 const email = `reader-return-${fixture}@dramaru.test`;
 const password = randomBytes(24).toString('base64url');
 const title = `[TEST] Reader return ${fixture.slice(0, 8)}`;
@@ -47,15 +51,19 @@ try {
   await checked(service.from('dramas').insert({ id: fixture, title,
     is_published: true, age_rating: 16, free_episodes: 0, sort_order: 999999,
     cover_url: samples[0].cover_url }));
-  await checked(service.from('episodes').insert({ ...samples[0], drama_id: fixture, episode_number: 1 }));
-  const config = JSON.parse(await readFile(join(app, 'env/local.json'), 'utf8'));
+  await checked(service.from('episodes').insert({ ...samples[0], id: episodeId, drama_id: fixture, episode_number: 1 }));
+  const config = {SUPABASE_URL: env('API_URL'),
+    SUPABASE_ANON_KEY: env('PUBLISHABLE_KEY') || env('ANON_KEY'),
+    SITE_URL: 'http://127.0.0.1:8080', PAYMENT_PROVIDER: 'tkassa'};
   await writeFile(join(directory, 'env.json'), JSON.stringify({ ...config,
-    IOS_READER_MODE: 'true', ENABLE_PURCHASES: 'false', ENABLE_DAILY_REWARDS: 'false',
-    ENABLE_COIN_WALLET: 'false', IOS_ACCOUNT_LINK_URL: 'https://reader.example.test/account/',
+    IOS_READER_MODE: String(!spendCoins), ENABLE_PURCHASES: 'false', ENABLE_DAILY_REWARDS: 'false',
+    ENABLE_COIN_WALLET: String(spendCoins),
+    IOS_ACCOUNT_LINK_URL: spendCoins ? '' : 'https://reader.example.test/account/',
     READER_TEST_EMAIL: email, READER_TEST_PASSWORD: password, READER_TEST_TITLE: title,
+    READER_TEST_DRAMA: fixture, READER_TEST_COIN_ACCESS: String(coinAccess),
   }), { mode: 0o600 });
   const code = await new Promise((resolve, reject) => {
-    const child = spawn('flutter', ['test', 'integration_test/reader_return_test.dart',
+    const child = spawn('flutter', ['test', spendCoins ? 'integration_test/coin_spend_test.dart' : 'integration_test/reader_return_test.dart',
       '-d', device, `--dart-define-from-file=${join(directory, 'env.json')}`],
       { cwd: app, env: process.env, stdio: ['ignore', 'pipe', 'inherit'] });
     let recent = '';
@@ -65,15 +73,20 @@ try {
       recent = (recent + chunk.toString()).slice(-4096);
       if (!granted && recent.includes('READER_RETURN_GRANT_READY')) {
         granted = true;
-        checked(service.from('profiles').update({ vip_until: new Date(Date.now() + 86400000).toISOString() })
-          .eq('id', userId)).catch(error => { grantError = error; child.kill('SIGTERM'); });
+        const grant = coinAccess
+          ? checked(viewer.rpc('unlock_episodes', {p_drama_id: fixture,
+              p_episode_ids: [episodeId]}))
+          : checked(service.from('profiles').update({ vip_until: new Date(Date.now() + 86400000).toISOString() })
+            .eq('id', userId));
+        grant.catch(error => { grantError = error; child.kill('SIGTERM'); });
       }
     });
     child.on('error', reject); child.on('close', resolve);
   });
   if (grantError) throw grantError;
   assert.equal(code, 0, 'Reader return integration failed');
-  console.log('PASS: returning to the app refreshed VIP and played the previously locked episode without spending coins.');
+  console.log(spendCoins ? 'PASS: native coin confirmation debited once and started playback with purchases disabled.'
+    : `PASS: returning to the reader app refreshed ${coinAccess ? 'the episode opened with coins elsewhere' : 'VIP'} and started playback.`);
 } finally {
   await checked(service.from('dramas').delete().eq('id', fixture));
   if (userId) await checked(service.auth.admin.deleteUser(userId));
