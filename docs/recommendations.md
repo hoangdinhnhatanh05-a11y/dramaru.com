@@ -57,6 +57,7 @@ transaction ghi consent, trước cả nhánh trả về sớm khi rút lại l�
 - có trong favorites: +3;
 - ≥3 tập completed: +2;
 - chỉ có tiến độ ở tập 1, vị trí ≥30 giây: +0,5;
+- có ít nhất một open trong feed: +1 một lần cho mỗi phim, không nhân open_count;
 - mỗi skip −1, tối đa −3 trước khi cộng các điểm dương.
 
 Nhân tổng với `power(0.5, days_since_last_interaction / 30)`. Lần tương tác cuối là
@@ -136,9 +137,11 @@ Khóa mặc định:
 {"affinity":0.50,"hot7d":0.25,"freshness":0.15,"random":0.10,
  "general_hot7d":0.60,"general_freshness":0.25,"general_editorial":0.15,
  "finished":3,"favorite":3,"three_completed":2,"first_episode":0.5,
- "skip":1,"genre":2,"next_season":1}
+ "skip":1,"open":1,"genre":2,"next_season":1}
 ```
 
+Migration review chỉ bổ sung `open:1` nếu reco_weights chưa có khóa open; giữ nguyên cấu hình đã chỉnh.
+Điểm open cũng nhân decay 30 ngày như các điểm hành vi khác.
 Khóa thiếu/sai kiểu dùng mặc định; số bị chặn 0..10. Không tự chia lại tổng trọng số.
 Khuyến nghị giữ tổng trọng số công thức ở 1. Chu kỳ 30 ngày, hot7d, cửa sổ skip14 và các
 ngưỡng xem là cố định trong SQL, không phải key config. Cập nhật quy tắc pháp lý cùng lúc

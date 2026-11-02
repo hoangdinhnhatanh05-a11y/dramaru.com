@@ -187,6 +187,45 @@ do $$ declare d uuid; begin
   assert (select tags from public.dramas where id=d)=array['Романтика','Любовь и месть'], 'admin normalizes and deduplicates tags';
   delete from public.dramas where id=d;
 end $$;
+-- Điểm open: dùng user/genre riêng, bỏ random và có tag favorite +3 làm mốc chuẩn hóa.
+-- Nếu nhân open_count, test 50 lần mở và giảm nửa sau 30 ngày sẽ thất bại.
+do $$
+declare
+  v_uid uuid := gen_random_uuid(); v_owner text := auth.uid()::text;
+  v_open uuid := gen_random_uuid(); v_closed uuid := gen_random_uuid(); v_anchor uuid := gen_random_uuid();
+  v_weights jsonb := public._setting('reco_weights');
+  v_open_score float8; v_closed_score float8; v_score float8; v_ids text[];
+begin
+  insert into auth.users(id) values(v_uid);
+  insert into public.dramas(id,title,tags,created_at) values
+    (v_open,'[TEST open]',array['reco-open-only'],now()-interval '10 days'),
+    (v_closed,'[TEST unopened]',array['reco-unopened-only'],now()-interval '10 days'),
+    (v_anchor,'[TEST anchor]',array['reco-anchor-only'],now()-interval '10 days');
+  insert into public.episodes(drama_id,episode_number,video_url,duration_seconds)
+    select d,n,'https://example.test/reco-open.mp4',100
+    from unnest(array[v_open,v_closed,v_anchor]) d cross join generate_series(1,2) n;
+  perform set_config('request.jwt.claim.sub',v_uid::text,true);
+  update public.app_settings set value=value || '{"random":0,"open":1}'::jsonb where key='reco_weights';
+  perform public.record_feed_view(v_closed,6);
+  perform public.toggle_favorite(v_anchor);
+  perform public.record_feed_signals(jsonb_build_array(jsonb_build_object('drama_id',v_open,'kind','open')));
+  select score into v_open_score from public._reco_candidates(false,false,'{}') where id=v_open;
+  select score into v_closed_score from public._reco_candidates(false,false,'{}') where id=v_closed;
+  assert v_open_score>v_closed_score, 'opened series scores above equivalent unopened series';
+  select array_agg(x->>'drama_id' order by ord) into v_ids
+    from jsonb_array_elements(public.get_for_you(50)::jsonb) with ordinality r(x,ord);
+  assert array_position(v_ids,v_open::text)<array_position(v_ids,v_closed::text), 'opened series ranks ahead in shelf';
+  perform public.record_feed_signals((select jsonb_agg(jsonb_build_object('drama_id',v_open,'kind','open')) from generate_series(1,49)));
+  select score into v_score from public._reco_candidates(false,false,'{}') where id=v_open;
+  assert abs(v_score-v_open_score)<0.000000001, 'open contributes once regardless of count';
+  update public.feed_signals set last_open_at=now()-interval '30 days' where user_id=v_uid and drama_id=v_open;
+  select score into v_score from public._reco_candidates(false,false,'{}') where id=v_open;
+  assert abs((v_score-v_closed_score)-(v_open_score-v_closed_score)/2)<0.000000001, 'open points decay by half in 30 days';
+  update public.app_settings set value=v_weights where key='reco_weights';
+  perform set_config('request.jwt.claim.sub',v_owner,true);
+  delete from auth.users where id=v_uid;
+  delete from public.dramas where id in(v_open,v_closed,v_anchor);
+end $$;
 -- Fixture hiệu năng: 1.000 phim, 10.000 dòng tương tác trên cùng user (trường hợp nặng).
 insert into public.dramas(id,title,tags,is_published,created_at)
 select md5('reco-bench-'||n)::uuid,'[TEST bench] '||n,array[case when n%2=0 then 'Романтика' else 'Боевик' end],true,now()-n*interval '1 hour'
@@ -212,4 +251,4 @@ do $$ begin
   assert jsonb_array_length(public.get_personal_feed('{}',1000)::jsonb)<=50, 'upper page limit';
 end $$;
 rollback;
-\echo PASS: recommendations ranking, consent, exclusions, seasons, counting, limits, RLS and benchmark; fixtures rolled back.
+\echo PASS: feed-only progress, public/private related, full consent withdrawal, open scoring/decay, ranking, exclusions, seasons, counting, limits, RLS and benchmark; fixtures rolled back.
