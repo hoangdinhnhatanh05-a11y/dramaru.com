@@ -82,7 +82,8 @@ begin
     values(v_uid, v_e.id, p_drama_id, v_pos,
       coalesce(v_e.duration_seconds > 0 and (v_pos >= v_e.duration_seconds * .9 or v_pos >= v_e.duration_seconds - 5), false))
     on conflict(user_id, episode_id) do update set
-      max_position_seconds = greatest(public.episode_views.max_position_seconds, excluded.max_position_seconds),
+      max_position_seconds = least(greatest(public.episode_views.max_position_seconds, excluded.max_position_seconds),
+        86400, coalesce(nullif(greatest(v_e.duration_seconds, 0), 0), 86400)),
       completed = public.episode_views.completed or excluded.completed, last_at = now();
 end $$;
 
@@ -324,7 +325,7 @@ language sql volatile security definer set search_path = '' as $$
       ((case when h.finished then (m.w->>'finished')::float8 else 0 end)
        + (case when f.drama_id is not null then (m.w->>'favorite')::float8 else 0 end)
        + (case when h.completed_count >= 3 then (m.w->>'three_completed')::float8 else 0 end)
-       + (case when h.first_seconds >= 30 and h.completed_count=0 and not exists(
+       + (case when h.first_seconds >= 30 and not exists(
            select 1 from public.episode_views v join public.episodes e on e.id=v.episode_id
            where v.user_id=m.uid and v.drama_id=i.drama_id and e.episode_number>1 and v.max_position_seconds>0)
           then (m.w->>'first_episode')::float8 else 0 end)
