@@ -22,6 +22,13 @@ select id, 1, 'https://example.test/related-fixture.mp4' from related_test_ids w
 grant select on related_test_ids to anon, authenticated;
 
 set local role anon;
+do $$ begin
+  begin perform public.get_related_dramas(gen_random_uuid());
+    raise exception 'anon unexpectedly allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role authenticated;
 do $$
 declare
   source_id uuid := (select id from related_test_ids where name='source');

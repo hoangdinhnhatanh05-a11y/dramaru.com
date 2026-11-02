@@ -1,0 +1,141 @@
+\set ON_ERROR_STOP on
+begin;
+-- Dữ liệu local cô lập trong transaction; rollback cả thay đổi fixture cũ.
+update public.dramas set is_published=false;
+create temporary table reco_ids(name text primary key, id uuid default gen_random_uuid());
+insert into reco_ids(name) values ('user'),('other'),('romance'),('action'),('watched'),('ongoing'),('season1'),('season2'),('season3'),('adult'),('draft'),('skip'),('no-duration');
+insert into auth.users(id) select id from reco_ids where name in ('user','other');
+insert into public.dramas(id,title,tags,is_published,age_rating,sort_order,season_group,season_number,created_at)
+select id,'[TEST reco] '||name,
+ case when name in ('romance','watched','ongoing') then array['Романтика'] else array['Боевик'] end,
+ name<>'draft',case when name='adult' then 18 else 16 end,
+ case when name='action' then 0 else 100 end,
+ case when name like 'season%' then 'reco-season' end,
+ case when name like 'season%' then right(name,1)::int end,
+ now()-interval '10 days'
+from reco_ids where name not in ('user','other');
+insert into public.episodes(drama_id,episode_number,video_url,duration_seconds)
+select id, n, 'https://example.test/reco.mp4', case when name='no-duration' then null else 100 end
+from reco_ids cross join generate_series(1,4) n where name not in ('user','other');
+grant select on reco_ids to authenticated, anon;
+select set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='user'),true);
+set local role authenticated;
+do $$
+declare r jsonb; base jsonb; other_result jsonb; d uuid; e uuid; n bigint;
+begin
+  base:=public.get_for_you(50)::jsonb;
+  assert base->0->>'drama_id'=(select id::text from reco_ids where name='action'),'cold start editorial ordering';
+  perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='other'),true);
+  other_result:=public.get_for_you(50)::jsonb;
+  assert base=other_result,'cold users share ordering';
+  perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='user'),true);
+  perform public.set_genre_prefs(array[' РОМАНТИКА ','bogus']);
+  assert public.get_genre_prefs()::jsonb->'tags'='["романтика"]'::jsonb,'normalized existing tags only';
+  r:=public.get_for_you(1)::jsonb;
+  assert r->0->'tags' ? 'Романтика','romance affinity ranks first';
+  perform public.save_progress((select id from reco_ids where name='watched'),4,99999);
+  perform public.save_progress((select id from reco_ids where name='ongoing'),1,30);
+  r:=public.get_for_you(50)::jsonb;
+  assert not exists(select 1 from jsonb_array_elements(r) x where x->>'drama_id' in(select id::text from reco_ids where name in('watched','ongoing'))),'finished and ongoing excluded';
+  assert (select completed and max_position_seconds=100 from public.episode_views where drama_id=(select id from reco_ids where name='watched')),'clamp and completion';
+  perform public.save_progress((select id from reco_ids where name='no-duration'),1,999999);
+  assert (select not completed and max_position_seconds=86400 from public.episode_views where drama_id=(select id from reco_ids where name='no-duration')),'unknown duration remains incomplete';
+  perform public.save_progress((select id from reco_ids where name='draft'),1,30);
+  assert not exists(select 1 from public.watch_history where drama_id=(select id from reco_ids where name='draft')),'draft ignored';
+  perform public.save_progress((select id from reco_ids where name='season1'),4,95);
+  r:=public.get_for_you(50)::jsonb;
+  assert r->0->>'drama_id'=(select id::text from reco_ids where name='season2'),'next season bonus';
+  assert (select count(*) from jsonb_array_elements(r) x where x->>'season_group'='reco-season')=1,'one season per franchise';
+  d:=(select id from reco_ids where name='skip');
+  perform public.record_feed_signals(jsonb_build_array(jsonb_build_object('drama_id',d,'kind','skip'),jsonb_build_object('drama_id',d,'kind','skip'),jsonb_build_object('drama_id','broken','kind','shown'),jsonb_build_object('drama_id',d,'kind','bad')));
+  r:=public.get_personal_feed('{}',50)::jsonb;
+  assert not exists(select 1 from jsonb_array_elements(r) x where x->'drama_meta'->>'drama_id'=d::text),'two skips hidden while normal candidates remain';
+  assert not exists(select 1 from jsonb_array_elements(r) x where (x->'drama_meta'->>'age_rating')::int>=18),'no adult feed';
+  perform public.record_consent('recommendations','test','ios',false);
+  assert not exists(select 1 from public.feed_signals) and not exists(select 1 from public.user_genre_prefs),'withdrawal clears personalization';
+  assert exists(select 1 from public.episode_views) and exists(select 1 from public.watch_history),'functional history retained';
+  assert public.get_for_you(50)::jsonb=base,'disabled means general order';
+  perform public.record_feed_signals(jsonb_build_array(jsonb_build_object('drama_id',d,'kind','shown')));
+  perform public.set_genre_prefs(array['Боевик']);
+  assert not exists(select 1 from public.feed_signals) and not exists(select 1 from public.user_genre_prefs),'disabled writes ignored';
+  -- Đọc bảng người khác bị RLS che.
+  perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='other'),true);
+  assert not exists(select 1 from public.episode_views),'RLS own rows only';
+  begin insert into public.feed_signals(user_id,drama_id) values(auth.uid(),d); raise exception 'direct write allowed';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='user'),true);
+  perform public.record_consent('recommendations','test','ios',true);
+  begin perform public.set_genre_prefs(array_fill('Боевик'::text,array[6])); raise exception 'accepted 6 tags';
+  exception when raise_exception then assert sqlerrm='TOO_MANY_TAGS'; end;
+  begin perform public.set_genre_prefs(array[repeat('x',41)]); raise exception 'accepted long tag';
+  exception when raise_exception then assert sqlerrm='TAG_TOO_LONG'; end;
+  begin perform public.get_personal_feed(array_fill(d,array[501])); raise exception 'accepted 501 exclusions';
+  exception when raise_exception then assert sqlerrm='TOO_MANY_EXCLUSIONS'; end;
+  perform public.record_feed_signals((select jsonb_agg(jsonb_build_object('drama_id',d,'kind','shown')) from generate_series(1,70)));
+  assert (select shown_count from public.feed_signals where drama_id=d)=50,'event batches clipped';
+  assert jsonb_array_length(public.get_personal_feed('{}',0)::jsonb)=1,'page limit lower bound';
+end $$;
+reset role;
+-- record_play: tổng, ngày UTC, hai tài khoản, ngày mới, chưa publish.
+do $$
+declare e uuid := (select id from public.episodes where drama_id=(select id from reco_ids where name='romance') and episode_number=1);
+begin
+  perform public.record_play(e); perform public.record_play(e);
+  assert (select play_count from public.episodes where id=e)=1,'one counted play per user/episode/day';
+  assert (select plays from public.drama_daily_plays where drama_id=(select id from reco_ids where name='romance'))=1;
+  update public.episode_views set last_play_counted_on=last_play_counted_on-1 where episode_id=e;
+  perform public.record_play(e);
+  assert (select play_count from public.episodes where id=e)=2,'new day counted';
+  perform public.record_play((select id from public.episodes where drama_id=(select id from reco_ids where name='draft') and episode_number=1));
+  assert not exists(select 1 from public.drama_daily_plays where drama_id=(select id from reco_ids where name='draft'));
+end $$;
+-- Kiểm tra cửa sổ skip: một skip cũ + một mới không được chặn.
+update public.feed_signals set skip_count=2, previous_skip_at=now()-interval '15 days',last_skip_at=now()
+where drama_id=(select id from reco_ids where name='skip');
+do $$ begin
+  assert exists(select 1 from public._reco_candidates(false,false,'{}') where id=(select id from reco_ids where name='skip')), 'old skip does not block';
+end $$;
+-- Phân trang chung: không lặp đến hết danh mục; sau đó quay vòng thay vì rỗng.
+select public.record_consent('recommendations','test','ios',false);
+do $$
+declare seen uuid[]:='{}'; r jsonb; ids uuid[]; i int;
+begin
+  for i in 1..4 loop
+    r:=public.get_personal_feed(seen,2)::jsonb;
+    assert jsonb_array_length(r)>0,'not empty while eligible titles exist';
+    select array_agg((x->'drama_meta'->>'drama_id')::uuid) into ids from jsonb_array_elements(r) x;
+    assert not seen && ids,'exclusions avoid duplicates before catalog exhaustion';
+    seen:=seen||ids;
+  end loop;
+  r:=public.get_personal_feed(array(select id from public.dramas),50)::jsonb;
+  assert jsonb_array_length(r)>0,'exhausted exclusions relax';
+end $$;
+set local role anon;
+do $$ begin
+  begin perform public.get_personal_feed(); raise exception 'anon allowed'; exception when insufficient_privilege then null; end;
+  begin perform public.record_feed_signals('[]'); raise exception 'anon write allowed'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- Fixture hiệu năng: 1.000 phim, 10.000 dòng tương tác trên cùng user (trường hợp nặng).
+insert into public.dramas(id,title,tags,is_published,created_at)
+select md5('reco-bench-'||n)::uuid,'[TEST bench] '||n,array[case when n%2=0 then 'Романтика' else 'Боевик' end],true,now()-n*interval '1 hour'
+from generate_series(1,1000) n;
+insert into public.episodes(id,drama_id,episode_number,video_url,duration_seconds)
+select md5('reco-episode-'||n||'-'||e)::uuid,md5('reco-bench-'||n)::uuid,e,'https://example.test/bench.mp4',100
+from generate_series(1,1000) n cross join generate_series(1,10) e;
+insert into public.episode_views(user_id,episode_id,drama_id,max_position_seconds)
+select (select id from reco_ids where name='user'),id,drama_id,30 from public.episodes where video_url='https://example.test/bench.mp4';
+-- 300/ngày, kể cả request cho tập khác sau khi chạm giới hạn.
+update public.episode_views set last_play_counted_on=(now() at time zone 'UTC')::date
+where user_id=(select id from reco_ids where name='user') and episode_id in(select id from public.episodes where video_url='https://example.test/bench.mp4' limit 300);
+do $$ begin
+  perform public.record_play((select id from public.episodes where drama_id=(select id from reco_ids where name='action') and episode_number=1));
+  assert (select play_count from public.dramas where id=(select id from reco_ids where name='action'))=0,'daily 300 cap';
+end $$;
+select public.record_consent('recommendations','test','ios',true);
+select public.set_genre_prefs(array['Романтика']);
+analyze public.dramas; analyze public.episodes; analyze public.episode_views;
+explain (analyze, buffers) select public.get_personal_feed('{}',10);
+explain (analyze, buffers) select public.get_for_you(20);
+rollback;
+\echo PASS: recommendations ranking, consent, exclusions, seasons, counting, limits, RLS and benchmark; fixtures rolled back.
