@@ -147,6 +147,20 @@ Khuyến nghị giữ tổng trọng số công thức ở 1. Chu kỳ 30 ngày,
 ngưỡng xem là cố định trong SQL, không phải key config. Cập nhật quy tắc pháp lý cùng lúc
 với thay đổi trọng số, giữ banner dự thảo và chờ luật sư duyệt trước phát hành.
 
+## Rủi ro còn lại
+
+Dedup từng user/tập/ngày và cap 300 lượt/ngày không ngăn được một người tạo nhiều tài khoản
+khách để đẩy «Топ» hoặc hot7d. `deploy/.env.example` vẫn giữ `RATE_LIMIT_ANONYMOUS_USERS=100`
+(tài khoản khách mới/IP/giờ). Không hạ ngưỡng theo IP một cách máy móc: CGNAT của các nhà mạng
+Nga khiến nhiều người dùng thật có chung một IP, nên có thể chặn nhầm người xem.
+
+Admin có thể chạy `backend/supabase/snippets/reco-suspicious-new-accounts.sql` để rà soát tài khoản
+mới tạo trong 24 giờ nhưng có ≥100 tập được đếm trong ngày UTC hiện tại. Truy vấn chỉ đọc,
+trả ID tài khoản, thời điểm tạo, cờ khách và số tập/phim; ngưỡng/cửa sổ nằm trong CTE params.
+Không tự khóa/xóa tài khoản và không kết luận gian lận từ một tín hiệu hoặc IP chung.
+Do episode_views chỉ giữ ngày đếm gần nhất cho mỗi user/tập, truy vấn phục vụ rà soát trong ngày,
+không thay thế sổ thống kê lịch sử theo user. Không thay đổi rate limit hay thêm thu thập IP.
+
 ## Chạy local
 
 ```sh
@@ -179,4 +193,5 @@ Sau integration test cần cài lại app bình thường nếu tiếp tục dù
 
 Đường dẫn Unicode khiến analyzer crash: rsync app sang `/tmp/dramaru-reco-analyze/`,
 loại `ios/`, `android/`, `build/`, `.dart_tool/`; chạy `flutter pub get` rồi `flutter analyze` ở đó.
-Xem `docs/recommendations-validation.md` cho kết quả thực tế của lần triển khai này.
+Xem `docs/recommendations-review-validation.md` cho kết quả sửa sau review.
+`docs/recommendations-validation.md` ghi lại đợt triển khai trước review.
