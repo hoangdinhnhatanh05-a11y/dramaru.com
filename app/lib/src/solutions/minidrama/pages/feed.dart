@@ -3,6 +3,7 @@ import 'package:phim_ngan_ai/src/pages/consent_page.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
 import 'package:phim_ngan_ai/src/service/feed_signal_service.dart';
+import 'package:phim_ngan_ai/src/service/feed_progress_policy.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
@@ -58,7 +59,8 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   final Stopwatch _visibleClock = Stopwatch()..start();
   Duration _lastTick = Duration.zero;
   bool _foreground = true;
-  int _lastSaved = 0;
+  FeedProgressPolicy _progressPolicy = FeedProgressPolicy();
+  Duration _progressStartedAt = Duration.zero;
   int _requestRevision = 0;
 
   void _track(VideoController controller, {bool swiped = false}) {
@@ -71,17 +73,21 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     _tracked = controller;
     _trackedOwner = account.userId;
     _lastPlayed = controller.playedTime;
-    _lastSaved = 0;
+    _progressPolicy = FeedProgressPolicy();
+    _progressStartedAt = controller.playedTime;
     _lastTick = _visibleClock.elapsed;
     final owner = _trackedOwner;
     _exposure = FeedExposure(controller.dramaMeta!.dramaId!, (id, kind) {
       if (owner == account.userId) _signals.add(id, kind);
     });
     controller.onFeedOpen = () {
+      _progressPolicy.open();
       _exposure?.open();
+      _saveFeedProgress(force: true);
       unawaited(_signals.flush());
     };
     controller.onFeedFirstCompleted = () {
+      _progressPolicy.open();
       _exposure?.open();
       _saveFeedProgress(force: true);
     };
@@ -111,20 +117,27 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     final current = _tracked;
     if (current == null ||
         _trackedOwner != account.userId ||
-        current.position <= Duration.zero ||
-        (!force && current.playedTime < const Duration(seconds: 5))) {
+        current.position <= Duration.zero) {
       return;
     }
+    final target = _progressPolicy.next(
+        played: current.playedTime - _progressStartedAt, force: force);
     final seconds = current.position.inSeconds;
-    if (!force && (seconds - _lastSaved).abs() < 10) return;
-    _lastSaved = seconds;
-    unawaited(library
-        .saveProgress(current.dramaMeta!.dramaId!, 1, seconds)
-        .catchError((_) {}));
+    if (target == FeedProgressTarget.episodeView) {
+      unawaited(Request.rpc('record_feed_view', {
+        'p_drama_id': current.dramaMeta!.dramaId!,
+        'p_position_seconds': seconds,
+      }).catchError((_) => null));
+    } else if (target == FeedProgressTarget.continueWatching) {
+      unawaited(library
+          .saveProgress(current.dramaMeta!.dramaId!, 1, seconds)
+          .catchError((_) {}));
+    }
   }
 
   void _onRecommendationsChanged() {
     if (!mounted) return;
+    _saveFeedProgress(force: true);
     if (!consent.recommendationsEnabled.value) _signals.clear();
     _exposure?.leave(swiped: false);
     _tracked = null;
@@ -152,6 +165,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
         }
         currentPlaybackController?.play();
       } else {
+        _saveFeedProgress(force: true);
         currentPlaybackController?.pause();
       }
     }
@@ -267,6 +281,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   Future<void> _handleRefresh() async {
+    _saveFeedProgress(force: true);
     _requestRevision++;
     final failed = context.l10n.loadFailed;
     _exposure?.leave(swiped: false);

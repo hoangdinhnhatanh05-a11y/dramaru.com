@@ -1,6 +1,7 @@
 # Gợi ý cá nhân hóa DramaRU
 
-Migration: `backend/supabase/migrations/20261102000100_personal_recommendations.sql`.
+Migration gốc: `backend/supabase/migrations/20261102000100_personal_recommendations.sql`.
+Sửa sau review: `backend/supabase/migrations/20261102000200_reco_review_fixes.sql`; không sửa migration đã áp dụng.
 Chạy trong Postgres, không ML, không dịch vụ mới. App dùng JWT cả với tài khoản khách.
 Web giữ danh sách chung, nhưng tiến độ xem web vẫn có thể phục vụ gợi ý trong app.
 
@@ -21,6 +22,19 @@ Tất cả hàm mới SECURITY DEFINER, search_path rỗng; hàm nội bộ khô
 RPC cá nhân chỉ authenticated. Giữ `get_drama_feed` cũ cho client cũ.
 
 `save_progress` vẫn ghi watch_history, bổ sung max-progress theo tập, bỏ qua tập không có/phim nháp.
+Cả save_progress và record_feed_view dùng chung hàm nội bộ `_upsert_episode_view(uid,episode,position)`.
+`record_feed_view(p_drama_id,p_position_seconds)` chỉ ghi tập 1 vào episode_views, không thêm/cập nhật
+watch_history. RPC chỉ authenticated, bỏ qua user không còn tồn tại/phim nháp/thiếu tập như save_progress.
+
+`FeedProgressPolicy` phân loại mỗi lần xem phim trong feed bằng thời gian **thực phát**, không phải
+vị trí video: `<5 giây` không ghi dù force; `5..<30 giây`, chưa open → record_feed_view;
+đã open hoặc `>=30 giây` → save_progress (vẫn phải đạt 5 giây). Open gồm bấm phim/chọn tập/
+hoàn tất tập 1. Các hằng số `feedViewMinimumPlayback`, `feedContinueMinimumPlayback` là 5 và 30 giây.
+Gửi lần đầu đủ ngưỡng, rồi cách 10 giây thực phát; khi rời phim/background/dispose gửi thêm một lần,
+nhưng force không vượt qua ngưỡng 5 giây. Chuyển sang save_progress được gửi ngay, không đợi chu kỳ.
+Mỗi lần vào lại phim có policy và mốc thời gian riêng. Chỉ phim đã mở, xem feed ≥30 giây hoặc xem
+trong player và đã có watch_history mới được coi là «đang xem dở». Preview ngắn không làm mất
+ứng viên khỏi «Для вас» chỉ vì đã phát; các bộ lọc completed/skip vẫn áp dụng độc lập.
 Vị trí bị chặn 0..min(duration, 86400), không có duration thì tối đa 86400. Completed khi
 ≥90% duration hoặc ≥duration−5, không có duration thì false. Completed đã có không mất khi tua lại.
 `record_play` khóa theo user, chỉ đếm một lần/tập/ngày UTC, tối đa 300 lượt/user/ngày.

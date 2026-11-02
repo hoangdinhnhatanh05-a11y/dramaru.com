@@ -21,6 +21,29 @@ grant select on reco_ids to authenticated, anon;
 select set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='user'),true);
 set local role authenticated;
 do $$
+declare d uuid := (select id from reco_ids where name='romance'); r jsonb;
+begin
+  perform public.record_feed_view(d,6);
+  assert (select max_position_seconds from public.episode_views where drama_id=d)=6, 'feed records episode progress';
+  assert not exists(select 1 from public.watch_history where drama_id=d), 'feed preview does not create history';
+  assert public.get_continue_watching()::jsonb='[]'::jsonb, 'preview is not continue watching';
+  assert exists(select 1 from jsonb_array_elements(public.get_for_you(50)::jsonb) x where x->>'drama_id'=d::text), 'preview remains eligible for you';
+  perform public.save_progress(d,1,6);
+  assert exists(select 1 from jsonb_array_elements(public.get_continue_watching()::jsonb) x where x->'drama_meta'->>'drama_id'=d::text), 'player progress is continue watching';
+  assert not exists(select 1 from jsonb_array_elements(public.get_for_you(50)::jsonb) x where x->>'drama_id'=d::text), 'started series excluded from for you';
+  perform public.record_feed_view(d,1000000);
+  perform public.record_feed_view(d,1);
+  assert (select max_position_seconds=100 and completed from public.episode_views where drama_id=d), 'feed shares bounded maximum and completion rules';
+  assert (select position_seconds from public.watch_history where drama_id=d)=6, 'feed never overwrites existing continue position';
+  perform public.record_feed_view((select id from reco_ids where name='draft'),50);
+  perform public.record_feed_view(gen_random_uuid(),50);
+  assert not exists(select 1 from public.episode_views where drama_id=(select id from reco_ids where name='draft')), 'draft feed progress ignored';
+end $$;
+reset role;
+delete from public.watch_history where user_id=(select id from reco_ids where name='user');
+delete from public.episode_views where user_id=(select id from reco_ids where name='user');
+set local role authenticated;
+do $$
 declare r jsonb; base jsonb; other_result jsonb; d uuid; e uuid; n bigint;
 begin
   base:=public.get_for_you(50)::jsonb;
@@ -119,6 +142,7 @@ end $$;
 set local role anon;
 do $$ begin
   begin perform public.get_personal_feed(); raise exception 'anon allowed'; exception when insufficient_privilege then null; end;
+  begin perform public.record_feed_view(gen_random_uuid(),6); raise exception 'anon feed view allowed'; exception when insufficient_privilege then null; end;
   begin perform public.record_feed_signals('[]'); raise exception 'anon write allowed'; exception when insufficient_privilege then null; end;
   begin perform public.get_for_you(); raise exception 'anon shelf allowed'; exception when insufficient_privilege then null; end;
   begin perform public.get_genre_prefs(); raise exception 'anon prefs allowed'; exception when insufficient_privilege then null; end;
