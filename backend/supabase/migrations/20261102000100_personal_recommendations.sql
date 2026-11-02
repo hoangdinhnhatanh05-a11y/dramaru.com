@@ -351,7 +351,7 @@ language sql volatile security definer set search_path = '' as $$
       coalesce(hot.heat,0) heat,
       least(1.0,greatest(0.0,(60-extract(epoch from(now()-d.created_at))/86400)/53))::float8 fresh,
       not exists(select 1 from unnest(d.tags) t join top_tags tt on tt.tag=lower(btrim(t))) outside,
-      case when m.personal and d.season_group is not null and exists(
+      case when m.enabled and d.season_group is not null and exists(
         select 1 from public.dramas prev join history ph on ph.drama_id=prev.id
           where prev.season_group=d.season_group and prev.season_number=d.season_number-1 and ph.finished)
         then (m.w->>'next_season')::float8 else 0 end bonus
@@ -376,7 +376,7 @@ language sql volatile security definer set search_path = '' as $$
     case when personal then (w->>'affinity')::float8*a + (w->>'hot7d')::float8*coalesce(hot_score,0)
       + (w->>'freshness')::float8*fresh + (w->>'random')::float8*random() + bonus
     else (w->>'general_hot7d')::float8*coalesce(hot_score,0) + (w->>'general_freshness')::float8*fresh
-      + (w->>'general_editorial')::float8*editorial end,
+      + (w->>'general_editorial')::float8*editorial + bonus end,
     coalesce(lower(btrim(tags[1])), ''), outside,
     case when n.id=any(p_exclude) then 3
       when finished or watching or coalesce(skipped,false) then 2

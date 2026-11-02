@@ -46,6 +46,12 @@ begin
   r:=public.get_for_you(50)::jsonb;
   assert r->0->>'drama_id'=(select id::text from reco_ids where name='season2'),'next season bonus';
   assert (select count(*) from jsonb_array_elements(r) x where x->>'season_group'='reco-season')=1,'one season per franchise';
+  perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='other'),true);
+  perform public.save_progress((select id from reco_ids where name='season1'),4,95);
+  assert public.get_for_you(1)::jsonb->0->>'drama_id'=(select id::text from reco_ids where name='season2'), 'next season even with only one interacted drama and no genres';
+  perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='user'),true);
+  r:=public.get_related_dramas((select id from reco_ids where name='action'),12)::jsonb;
+  assert not exists(select 1 from jsonb_array_elements(r) x where x->>'drama_id'=(select id::text from reco_ids where name='watched')), 'related excludes completed';
   d:=(select id from reco_ids where name='skip');
   perform public.record_feed_signals(jsonb_build_array(jsonb_build_object('drama_id',d,'kind','skip'),jsonb_build_object('drama_id',d,'kind','skip'),jsonb_build_object('drama_id','broken','kind','shown'),jsonb_build_object('drama_id',d,'kind','bad')));
   r:=public.get_personal_feed('{}',50)::jsonb;
@@ -60,7 +66,7 @@ begin
   assert not exists(select 1 from public.feed_signals) and not exists(select 1 from public.user_genre_prefs),'disabled writes ignored';
   -- Đọc bảng người khác bị RLS che.
   perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='other'),true);
-  assert not exists(select 1 from public.episode_views),'RLS own rows only';
+  assert not exists(select 1 from public.episode_views where user_id<>(select id from reco_ids where name='other')),'RLS own rows only';
   begin insert into public.feed_signals(user_id,drama_id) values(auth.uid(),d); raise exception 'direct write allowed';
   exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',(select id::text from reco_ids where name='user'),true);
@@ -114,6 +120,9 @@ set local role anon;
 do $$ begin
   begin perform public.get_personal_feed(); raise exception 'anon allowed'; exception when insufficient_privilege then null; end;
   begin perform public.record_feed_signals('[]'); raise exception 'anon write allowed'; exception when insufficient_privilege then null; end;
+  begin perform public.get_for_you(); raise exception 'anon shelf allowed'; exception when insufficient_privilege then null; end;
+  begin perform public.get_genre_prefs(); raise exception 'anon prefs allowed'; exception when insufficient_privilege then null; end;
+  begin perform public._reco_enabled(gen_random_uuid()); raise exception 'internal exposed'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 -- Fixture hiệu năng: 1.000 phim, 10.000 dòng tương tác trên cùng user (trường hợp nặng).
@@ -137,5 +146,8 @@ select public.set_genre_prefs(array['Романтика']);
 analyze public.dramas; analyze public.episodes; analyze public.episode_views;
 explain (analyze, buffers) select public.get_personal_feed('{}',10);
 explain (analyze, buffers) select public.get_for_you(20);
+do $$ begin
+  assert jsonb_array_length(public.get_personal_feed('{}',1000)::jsonb)<=50, 'upper page limit';
+end $$;
 rollback;
 \echo PASS: recommendations ranking, consent, exclusions, seasons, counting, limits, RLS and benchmark; fixtures rolled back.
