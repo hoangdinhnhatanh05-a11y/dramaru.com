@@ -71,7 +71,7 @@ function localStackConfig() {
     CHECKOUT_ENABLED: true,
     // public test streams used by backend/supabase/seed.sql
     // plus the real video CDN (docs/video-pipeline.md), for episodes that already have video_path
-    VIDEO_ORIGINS: ['https://devstreaming-cdn.apple.com', 'https://test-streams.mux.dev', 'https://video.dramaru.aadc.ru'],
+    VIDEO_ORIGINS: ['https://devstreaming-cdn.apple.com', 'https://test-streams.mux.dev', 'https://video.dramaru.com', 'https://video.dramaru.aadc.ru'],
     // where /admin/ uploads videos straight from the browser: Object Storage in production,
     // a local S3-compatible server (MinIO, http) when testing
     UPLOAD_ORIGINS: ['http://127.0.0.1:9000', 'https://storage.yandexcloud.net'],

@@ -77,8 +77,32 @@ Các bản ghi DNS cần trỏ về server này:
 | `www` | A | `45.81.33.78` |
 | `api` | A | `45.81.33.78` |
 
-Nếu có AAAA cũ, chỉ giữ khi IPv6 thực sự thuộc server này. CDN video vẫn là
-`video.dramaru.aadc.ru`; không đổi bản ghi của CDN sang VPS.
+Nếu có AAAA cũ, chỉ giữ khi IPv6 thực sự thuộc server này. Bản ghi video trỏ tới
+Yandex Cloud CDN, không trỏ sang VPS (cả hai đều **DNS only**, không bật proxy Cloudflare):
+
+| Tên | Loại | Giá trị |
+| --- | --- | --- |
+| `video` | CNAME | `a4042adef7ad4039.topology.gslb.yccdn.ru` |
+| `_acme-challenge.video` | CNAME | `fpqsobsvv0098229sf45.cm.yandexcloud.net` (Let's Encrypt tự gia hạn, đừng xoá) |
+
+### CDN video
+
+Từ 02.11.2026 server ký link cho `https://video.dramaru.com` (app_settings `cdn_base_url`).
+
+| Tài nguyên Cloud CDN | Tên miền | Ghi chú |
+| --- | --- | --- |
+| `bc8rftww7avp4bh6lqnw` | `video.dramaru.com` | đang dùng; chứng chỉ Certificate Manager `fpqsobsvv0098229sf45` |
+| `bc8rrlygesdlchjkxamh` | `video.dramaru.aadc.ru` | tên miền cũ, giữ để link đã cấp (sống 6 giờ) còn phát |
+
+Hai tài nguyên dùng chung bucket `dramaru-video`, cùng khoá «Доступ по защищённому токену»
+(`cdn_secure_token`), bỏ qua query khi cache, chia đoạn file lớn, cache 30 ngày, Host
+`dramaru-video.storage.yandexcloud.net`. Đổi khoá thì phải đổi ở **cả hai** tài nguyên và ở
+`cdn_secure_token` cùng lúc. Chính sách bucket `AllowCloudCDNOnly` liệt kê dải IP của Cloud CDN:
+cập nhật mỗi tháng theo `docs/video-pipeline.md` mục 3.
+
+`VIDEO_ORIGINS` của website (CSP `media-src`/`connect-src`) gồm cả hai tên miền. Khi bỏ hẳn
+`video.dramaru.aadc.ru`: xoá tên miền này khỏi `VIDEO_ORIGINS` của `web/config.*.json`, build và
+chép lại website, rồi mới xoá tài nguyên CDN cũ và bản ghi DNS trên `aadc.ru`.
 
 Nginx phục vụ website, API, chuyển hướng www và địa chỉ IP dự phòng.
 Certbot quản lý một chứng chỉ SAN cho cả ba tên miền và chứng chỉ IP ngắn hạn riêng.
