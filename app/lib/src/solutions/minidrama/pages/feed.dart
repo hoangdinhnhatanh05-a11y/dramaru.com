@@ -52,6 +52,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       enabled: () => consent.recommendationsEnabled.value);
   FeedExposure? _exposure;
   VideoController? _tracked;
+  String? _trackedOwner;
   Duration _lastPlayed = Duration.zero;
   Timer? _exposureTimer;
   final Stopwatch _visibleClock = Stopwatch()..start();
@@ -61,17 +62,21 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   int _requestRevision = 0;
 
   void _track(VideoController controller, {bool swiped = false}) {
-    if (_tracked == controller) return;
+    if (_tracked == controller && _trackedOwner == account.userId) return;
     _tickExposure();
     _saveFeedProgress(force: true);
     _exposure?.leave(swiped: swiped);
     _tracked?.onFeedOpen = null;
     _tracked?.onFeedFirstCompleted = null;
     _tracked = controller;
+    _trackedOwner = account.userId;
     _lastPlayed = controller.playedTime;
     _lastSaved = 0;
     _lastTick = _visibleClock.elapsed;
-    _exposure = FeedExposure(controller.dramaMeta!.dramaId!, _signals.add);
+    final owner = _trackedOwner;
+    _exposure = FeedExposure(controller.dramaMeta!.dramaId!, (id, kind) {
+      if (owner == account.userId) _signals.add(id, kind);
+    });
     controller.onFeedOpen = () {
       _exposure?.open();
       unawaited(_signals.flush());
@@ -87,7 +92,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     final now = _visibleClock.elapsed;
     final elapsed = now - _lastTick;
     _lastTick = now;
-    if (current == null) return;
+    if (current == null || _trackedOwner != account.userId) return;
     final delta = current.playedTime - _lastPlayed;
     _lastPlayed = current.playedTime;
     if (widget.active &&
@@ -105,6 +110,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   void _saveFeedProgress({bool force = false}) {
     final current = _tracked;
     if (current == null ||
+        _trackedOwner != account.userId ||
         current.position <= Duration.zero ||
         (!force && current.playedTime < const Duration(seconds: 5))) {
       return;
