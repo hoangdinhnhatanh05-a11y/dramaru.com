@@ -42,9 +42,12 @@ Client đợi 5 giây thực phát, trừ pause/buffering/seek và quy đổi t�
 Đây không phải chứng thực việc xem: client cũ hoặc bị sửa có thể gọi sớm; server bảo đảm dedup/cap,
 không ngăn được việc tạo hàng loạt tài khoản khách.
 
-Tắt gợi ý dùng chung advisory lock với set_genre_prefs/record_feed_signals: xóa ngay signal/prefs
+Tắt gợi ý hoặc rút toàn bộ `pd_processing` dùng chung advisory lock với set_genre_prefs/record_feed_signals: xóa ngay signal/prefs
 trên server, không thể chen ghi sau khi rút. Giữ lịch sử, danh sách, mốc onboarding và dedup
-cho chức năng xem. Bật lại cho phép dùng lại lịch sử/list; prefs và signals đã xóa không hồi phục.
+cho chức năng xem. Đồng ý lại pd_processing chỉ bật gợi ý nếu recommendations không còn tắt;
+đồng ý lại recommendations cũng không vượt qua pd_processing đang false. Bật lại cho phép
+dùng lại lịch sử/list; prefs và signals đã xóa không hồi phục. Mọi việc xóa nằm trong cùng
+transaction ghi consent, trước cả nhánh trả về sớm khi rút lại lặp.
 
 ## Công thức
 

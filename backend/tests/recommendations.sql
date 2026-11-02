@@ -149,6 +149,36 @@ do $$ begin
   begin perform public._reco_enabled(gen_random_uuid()); raise exception 'internal exposed'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+-- Rút pd_processing dừng gợi ý ngay, không phụ thuộc xóa tài khoản phía client.
+do $$
+declare d uuid := (select id from reco_ids where name='romance');
+begin
+  perform public.record_consent('recommendations','test','ios',true);
+  perform public.set_genre_prefs(array['Романтика']);
+  perform public.record_feed_signals(jsonb_build_array(jsonb_build_object('drama_id',d,'kind','open')));
+  assert public._reco_enabled(auth.uid()), 'enabled before full withdrawal';
+  assert exists(select 1 from public.feed_signals where user_id=auth.uid());
+  assert exists(select 1 from public.user_genre_prefs where user_id=auth.uid());
+  perform public.record_consent('pd_processing','test','ios',false);
+  assert not public._reco_enabled(auth.uid()), 'pd withdrawal disables personalization';
+  assert not exists(select 1 from public.feed_signals where user_id=auth.uid()), 'pd withdrawal clears signals';
+  assert not exists(select 1 from public.user_genre_prefs where user_id=auth.uid()), 'pd withdrawal clears genres';
+  perform public.record_feed_signals(jsonb_build_array(jsonb_build_object('drama_id',d,'kind','shown')));
+  perform public.set_genre_prefs(array['Романтика']);
+  assert not exists(select 1 from public.feed_signals where user_id=auth.uid()), 'signals ignored after pd withdrawal';
+  assert not exists(select 1 from public.user_genre_prefs where user_id=auth.uid()), 'genre writes ignored after pd withdrawal';
+  perform public.record_consent('pd_processing','test','ios',true);
+  assert public._reco_enabled(auth.uid()), 'pd consent restores enabled recommendations';
+  perform public.record_consent('recommendations','test','ios',false);
+  perform public.record_consent('pd_processing','test','ios',false);
+  perform public.record_consent('pd_processing','test','ios',true);
+  assert not public._reco_enabled(auth.uid()), 'pd renewal does not override recommendation withdrawal';
+  perform public.record_consent('pd_processing','test','ios',false);
+  perform public.record_consent('recommendations','test','ios',true);
+  assert not public._reco_enabled(auth.uid()), 'recommendation renewal does not override pd withdrawal';
+  perform public.record_consent('pd_processing','test','ios',true);
+  assert public._reco_enabled(auth.uid()), 'both latest consents permit personalization';
+end $$;
 -- Chuẩn hóa khoảng trắng Unicode/ASCII trước khi dedup; kiểm tra đường ghi admin.
 insert into public.admin_users(user_id) select id from reco_ids where name='user';
 do $$ declare d uuid; begin

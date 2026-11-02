@@ -110,3 +110,73 @@ revoke all on function public.get_related_dramas(uuid,int,boolean) from public;
 grant execute on function public.get_related_dramas(uuid,int,boolean) to anon, authenticated;
 revoke all on function public.get_related_dramas_for_me(uuid,int,boolean) from public, anon;
 grant execute on function public.get_related_dramas_for_me(uuid,int,boolean) to authenticated;
+
+-- 3. Rút toàn bộ đồng ý xử lý dữ liệu cũng dừng cá nhân hóa.
+create or replace function public._reco_enabled(uid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not exists (
+    select 1 from (
+      select distinct on (consent_type) granted
+      from public.consents
+      where user_id = uid and consent_type in ('recommendations', 'pd_processing')
+      order by consent_type, created_at desc, id desc
+    ) latest where not granted
+  )
+$$;
+revoke all on function public._reco_enabled(uuid) from public, anon, authenticated;
+
+create or replace function public.record_consent(
+  p_type text, p_version text, p_source text, p_granted boolean default true)
+returns json
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := public._require_user();
+  v_headers json := nullif(current_setting('request.headers', true), '')::json;
+  v_granted boolean := coalesce(p_granted, true);
+  v_last public.consents;
+  v_row public.consents;
+begin
+  if p_type is null or p_type not in ('pd_processing', 'terms', 'marketing', 'cookies', 'recommendations') then
+    raise exception 'BAD_CONSENT_TYPE';
+  end if;
+  if p_source is null or p_source not in ('web', 'ios', 'android') then
+    raise exception 'BAD_SOURCE';
+  end if;
+  if p_version is null or p_version !~ '^[A-Za-z0-9._-]{1,64}$' then
+    raise exception 'BAD_VERSION';
+  end if;
+
+  -- khóa theo user để hai lần gọi cùng lúc không cùng lọt qua bước đếm / kiểm tra
+  perform pg_advisory_xact_lock(hashtextextended('consents:' || v_uid::text, 0));
+  if p_type in ('recommendations', 'pd_processing') and not v_granted then
+    delete from public.feed_signals where user_id = v_uid;
+    delete from public.user_genre_prefs where user_id = v_uid;
+  end if;
+  if v_granted then
+    if (select count(*) from public.consents
+         where user_id = v_uid and granted
+           and created_at > now() - interval '1 hour') >= 20 then
+      raise exception 'TOO_MANY_REQUESTS';
+    end if;
+  else
+    select * into v_last from public.consents
+     where user_id = v_uid and consent_type = p_type
+     order by created_at desc, id desc
+     limit 1;
+    if found and not v_last.granted then
+      return json_build_object('id', v_last.id, 'created_at', v_last.created_at);
+    end if;
+  end if;
+
+  insert into public.consents (user_id, consent_type, document_version, granted, source, ip, user_agent)
+  values (v_uid, p_type, p_version, v_granted, p_source,
+          public._request_ip(), left(v_headers ->> 'user-agent', 500))
+  returning * into v_row;
+
+  return json_build_object('id', v_row.id, 'created_at', v_row.created_at);
+end;
+$$;
+
+revoke execute on function public.record_consent(text, text, text, boolean) from public, anon;
+grant execute on function public.record_consent(text, text, text, boolean) to authenticated;
+
