@@ -113,7 +113,10 @@ cao nhất còn lại. Danh mục nhỏ/thiếu thể loại không thể bảo 
 
 Flutter giữ 500 ID tải gần nhất trong phiên; không phân trang offset. Khi server quay vòng,
 client không thêm thẻ trùng vào danh sách đang có; kéo refresh để bắt đầu lượt mới. Màn làm quen
-có cache theo tài khoản trên thiết bị; khi offline vẫn bỏ qua được, không khóa đường vào app.
+có cache theo tài khoản trên thiết bị: `reco.onboarded.<userId> = true` thì vào app ngay,
+không gọi get_genre_prefs. Server trả onboarded=true thì ghi lại dấu này. Nếu chưa có dấu,
+chỉ chờ RPC tối đa 3 giây; lỗi/timeout vào app và thử lại lần sau. Đổi tài khoản kiểm tra cache
+riêng, không dùng kết quả chậm của tài khoản cũ. Khi offline vẫn bỏ qua được.
 Công tắc app dùng hàng đợi consent có sẵn, thông báo khi offline; server chuyển chung sau khi
 nhận được withdrawal. Khi mạng không dùng được không thể tải danh sách thứ tự mới.
 

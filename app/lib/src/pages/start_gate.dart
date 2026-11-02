@@ -49,7 +49,8 @@ class _StartGateState extends State<StartGate> {
         ConsentStatus.required => const ConsentPage(),
         ConsentStatus.given => ListenableBuilder(
             listenable: account,
-            builder: (_, __) => _GenreGate(key: ValueKey(account.userId))),
+            builder: (_, __) => GenreGate(
+                key: ValueKey(account.userId), userId: account.userId)),
       },
     );
   }
@@ -77,44 +78,74 @@ class _Splash extends StatelessWidget {
   }
 }
 
-class _GenreGate extends StatefulWidget {
-  const _GenreGate({super.key});
+// Public widget so the account-scoped cache and RPC boundary can be tested
+// without booting Supabase, the player or the full application shell.
+class GenreGate extends StatefulWidget {
+  const GenreGate(
+      {super.key,
+      required this.userId,
+      this.loadPreferences,
+      this.child = const DramaChannelView()});
+  final String? userId;
+  final Future<Map<String, dynamic>> Function()? loadPreferences;
+  final Widget child;
   @override
-  State<_GenreGate> createState() => _GenreGateState();
+  State<GenreGate> createState() => _GenreGateState();
 }
 
-class _GenreGateState extends State<_GenreGate> {
+class _GenreGateState extends State<GenreGate> {
+  static const _timeout = Duration(seconds: 3);
   bool? _needed;
-  String get _key => 'reco.onboarded.${account.userId}';
+  int _generation = 0;
+  String get _key => 'reco.onboarded.${widget.userId}';
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant GenreGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId) {
+      _needed = null;
+      _load();
+    }
+  }
+
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+    final generation = ++_generation;
+    final key = _key;
     try {
-      final state = await Request.rpc('get_genre_prefs')
-          .timeout(const Duration(seconds: 6));
-      if (mounted) {
-        setState(() => _needed = state['enabled'] == true &&
-            state['onboarded'] != true &&
-            prefs.getBool(_key) != true);
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || generation != _generation) return;
+      // A completed/ skipped choice on this device never waits for the server.
+      if (widget.userId == null || prefs.getBool(key) == true) {
+        setState(() => _needed = false);
+        return;
+      }
+      final state = await (widget.loadPreferences?.call() ??
+              Request.rpc('get_genre_prefs')
+                  .then((value) => value as Map<String, dynamic>))
+          .timeout(_timeout);
+      if (!mounted || generation != _generation) return;
+      if (state['onboarded'] == true) await prefs.setBool(key, true);
+      if (mounted && generation == _generation) {
+        setState(() =>
+            _needed = state['enabled'] == true && state['onboarded'] != true);
       }
     } catch (_) {
-      // Offline launch remains usable; ask when the account can be read.
-      if (mounted) setState(() => _needed = false);
+      // Offline/slow launch remains usable; retry on the next account launch.
+      if (mounted && generation == _generation) setState(() => _needed = false);
     }
   }
 
   Future<void> _save(List<String> tags) async {
-    final owner = account.userId;
+    final owner = widget.userId;
     final key = _key;
     final prefs = await SharedPreferences.getInstance();
     try {
-      await Request.rpc('set_genre_prefs', {'p_tags': tags})
-          .timeout(const Duration(seconds: 6));
+      await Request.rpc('set_genre_prefs', {'p_tags': tags}).timeout(_timeout);
     } catch (_) {
       if (tags.isNotEmpty) rethrow;
     }
@@ -128,5 +159,5 @@ class _GenreGateState extends State<_GenreGate> {
       : _needed!
           ? GenrePreferencesPage(
               save: _save, onDone: () => setState(() => _needed = false))
-          : const DramaChannelView();
+          : widget.child;
 }
