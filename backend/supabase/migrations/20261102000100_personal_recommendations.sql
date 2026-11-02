@@ -172,7 +172,7 @@ create function public._normalize_drama_tags(p_tags text[]) returns text[]
 language sql immutable security definer set search_path = '' as $$
   select coalesce(array_agg(tag order by ord), '{}'::text[]) from (
     select distinct on (lower(tag)) tag, ord from (
-      select regexp_replace(btrim(t), '[[:space:]]+', ' ', 'g') tag, ord
+      select btrim(regexp_replace(t, '[[:space:]]+', ' ', 'g')) tag, ord
       from unnest(p_tags) with ordinality u(t, ord)) n
     where tag <> '' order by lower(tag), ord) dedup
 $$;

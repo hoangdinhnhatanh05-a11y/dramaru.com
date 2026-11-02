@@ -125,6 +125,14 @@ do $$ begin
   begin perform public._reco_enabled(gen_random_uuid()); raise exception 'internal exposed'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+-- Chuẩn hóa khoảng trắng Unicode/ASCII trước khi dedup; kiểm tra đường ghi admin.
+insert into public.admin_users(user_id) select id from reco_ids where name='user';
+do $$ declare d uuid; begin
+  d:=public.admin_upsert_drama(p_title=>'[TEST tags]',p_is_published=>false,
+    p_tags=>array[E'\t Романтика  ','романтика',' Любовь    и месть ','']);
+  assert (select tags from public.dramas where id=d)=array['Романтика','Любовь и месть'], 'admin normalizes and deduplicates tags';
+  delete from public.dramas where id=d;
+end $$;
 -- Fixture hiệu năng: 1.000 phim, 10.000 dòng tương tác trên cùng user (trường hợp nặng).
 insert into public.dramas(id,title,tags,is_published,created_at)
 select md5('reco-bench-'||n)::uuid,'[TEST bench] '||n,array[case when n%2=0 then 'Романтика' else 'Боевик' end],true,now()-n*interval '1 hour'
