@@ -5,6 +5,7 @@ import { coinText } from './account-model.js';
 export function initCoinUnlock({getTarget,onUnlocked}) {
   const open=$('#unlock-open'), dialog=$('#unlock-dialog'), message=$('#unlock-message');
   const single=$('#unlock-single'), all=$('#unlock-all'), cancel=$('#unlock-cancel');
+  const vip=$('#unlock-vip');
   let generation=0, quoteRequest=0, context=null, busy=false, spending=false;
   const supported=cfg.ENABLE_COIN_WALLET===true;
   function invalidate() {
@@ -83,6 +84,7 @@ export function initCoinUnlock({getTarget,onUnlocked}) {
     const c=context, cost=everything?c.quote.all_price:c.quote.episode_price;
     if(c.quote.coins<cost)return;
     busy=spending=true;single.disabled=all.disabled=cancel.disabled=true;$('#unlock-retry').hidden=true;
+    vip.setAttribute('aria-disabled','true');
     message.textContent='Открываем серии…';
     try {
       const owner=await verifiedUser();
@@ -105,10 +107,11 @@ export function initCoinUnlock({getTarget,onUnlocked}) {
       context=null;
       $('#unlock-retry').hidden=false;
       $('#unlock-retry').onclick=()=>load(c.epoch,c.owner,c.session,c.target);
-    } finally {busy=spending=false;cancel.disabled=false;}
+    } finally {busy=spending=false;cancel.disabled=false;vip.removeAttribute('aria-disabled');}
   }
   single.addEventListener('click',()=>spend(false));
   all.addEventListener('click',()=>spend(true));
+  vip.addEventListener('click',event=>{if(spending)event.preventDefault();});
   cancel.addEventListener('click',()=>{if(!spending)invalidate();});
   dialog.addEventListener('cancel',event=>{if(spending)event.preventDefault();else invalidate();});
   return {update,invalidate};

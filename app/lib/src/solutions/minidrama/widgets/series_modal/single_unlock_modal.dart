@@ -3,10 +3,12 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
+import 'package:phim_ngan_ai/src/theme.dart';
 
 enum LockSelect {
   unlockSingle,
   unlockAll,
+  vip,
   // not enough coins: open the store (coin packs and VIP)
   topUp,
 }
@@ -134,16 +136,24 @@ class SingleUnLockModal extends StatelessWidget {
                     child: Text(l10n.earnDailyCoinsHint,
                         textAlign: TextAlign.center),
                   ),
-                if (purchasesEnabled)
-                  TextButton(
-                    onPressed: () =>
-                        Navigator.of(context).pop(LockSelect.topUp),
-                    child: Text(l10n.unlockVipHint,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            color: Color.fromRGBO(81, 32, 12, 1))),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('unlock-vip'),
+                    style: FilledButton.styleFrom(
+                        backgroundColor: kVipGold,
+                        foregroundColor: const Color.fromRGBO(81, 32, 12, 1)),
+                    onPressed: () => Navigator.of(context).pop(LockSelect.vip),
+                    icon: const Icon(Icons.workspace_premium_outlined),
+                    label: Text(l10n.watchWithVip),
                   ),
+                ),
+                const SizedBox(height: 6),
+                Text(l10n.storeVipSectionHint,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 12, color: Color.fromRGBO(81, 32, 12, 0.7))),
               ],
             ),
             Positioned(

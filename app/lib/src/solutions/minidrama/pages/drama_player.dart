@@ -16,6 +16,7 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/single
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
 import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
+import 'package:phim_ngan_ai/src/widgets/vip_access_sheet.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:logger/logger.dart';
@@ -407,6 +408,15 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     }
   }
 
+  Future<void> _openVip() async {
+    if (purchasesEnabled) {
+      await Navigator.pushNamed(context, '/store', arguments: 'unlock');
+    } else {
+      await showVipAccessSheet(context);
+    }
+    if (mounted) await _refreshAccess();
+  }
+
   Future<void> doUnlock([int? order]) async {
     if (readerMode) {
       await _refreshAccess();
@@ -448,6 +458,9 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
     }
     if (result == LockSelect.topUp) {
       await _topUp(order);
+    }
+    if (result == LockSelect.vip) {
+      await _openVip();
     }
   }
 
@@ -576,6 +589,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
             dramaMeta: dramaMeta,
             currentTime: currentTime,
             doUnlock: doUnlock,
+            openVip: _openVip,
             seasons: seasons,
             onOpenDrama: _openDrama,
             onFinished: _onFinished,

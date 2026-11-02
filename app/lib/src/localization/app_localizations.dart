@@ -502,6 +502,24 @@ abstract class AppLocalizations {
   /// **'Открыть за монеты'**
   String get unlockWithCoins;
 
+  /// No description provided for @watchWithVip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смотреть с ВИП'**
+  String get watchWithVip;
+
+  /// No description provided for @vipCheckoutUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплата сейчас недоступна.'**
+  String get vipCheckoutUnavailable;
+
+  /// No description provided for @vipSignInHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если ВИП-доступ уже подключён, войдите в тот же аккаунт.'**
+  String get vipSignInHint;
+
   /// No description provided for @unlockQuoteFailed.
   ///
   /// In ru, this message translates to:

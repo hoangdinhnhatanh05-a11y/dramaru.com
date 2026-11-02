@@ -602,5 +602,6 @@ a.plan:hover { border-color: rgba(255, 221, 153, 0.5); color: #fff; }
 @media (max-width: 640px) { .report-controls { grid-template-columns: 1fr; } }
 
 .unlock-options { display: grid; gap: 12px; }
+#unlock-vip[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 #unlock-open { margin-bottom: 12px; }
 #checkin-card { scroll-margin-top: 110px; }

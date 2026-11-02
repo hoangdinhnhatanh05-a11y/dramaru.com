@@ -82,6 +82,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.unlockTopUp), findsNothing);
     expect(find.text(l10n.unlockVipHint), findsNothing);
+    expect(find.text(l10n.watchWithVip), findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('unlock-vip')))
+            .onPressed,
+        isNotNull);
     expect(find.text(l10n.earnDailyCoinsHint), findsOneWidget);
     expect(
         tester
@@ -96,6 +102,7 @@ void main() {
     await tester.pumpWidget(unlockDialog(10));
     await tester.pumpAndSettle();
     expect(find.text(l10n.unlockThisEpisode(10)), findsOneWidget);
+    expect(find.text(l10n.watchWithVip), findsOneWidget);
     expect(
         tester
             .widget<TextButton>(find.byKey(const Key('unlock-single')))

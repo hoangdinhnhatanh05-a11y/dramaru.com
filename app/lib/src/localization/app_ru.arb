@@ -187,6 +187,9 @@
   "videoQualityAuto": "Авто",
   "unlockAllSeries": "Открыть все",
   "unlockWithCoins": "Открыть за монеты",
+  "watchWithVip": "Смотреть с ВИП",
+  "vipCheckoutUnavailable": "Оплата сейчас недоступна.",
+  "vipSignInHint": "Если ВИП-доступ уже подключён, войдите в тот же аккаунт.",
   "unlockQuoteFailed": "Не удалось загрузить стоимость серий",
   "unlockSuccess": "{count, plural, one{Открыта {count} серия} few{Открыты {count} серии} many{Открыто {count} серий} other{Открыто {count} серии}}",
   "@unlockSuccess": {

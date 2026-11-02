@@ -27,6 +27,7 @@ class VerticalPlayer extends StatefulWidget {
     required this.defaultOrder,
     required this.dramaMeta,
     required this.doUnlock,
+    required this.openVip,
     required this.onFinished,
     required this.onPlaybackResumed,
     this.currentTime = 0,
@@ -42,6 +43,7 @@ class VerticalPlayer extends StatefulWidget {
   final double currentTime;
 
   final Future<void> Function([int? order]) doUnlock;
+  final Future<void> Function() openVip;
 
   final DramaMeta dramaMeta;
 
@@ -228,7 +230,8 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                       else
                         CoinUnlockNotice(
                             order: index + 1,
-                            onUnlock: () => widget.doUnlock(index + 1)),
+                            onUnlock: () => widget.doUnlock(index + 1),
+                            onVip: widget.openVip),
                     ]),
                   );
                 }

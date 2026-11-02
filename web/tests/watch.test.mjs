@@ -332,3 +332,14 @@ test('access refresh waits while the viewer is confirming a coin quote', async (
   assert.equal(p.calls.length, before);
   assert.equal(p.$('#unlock-dialog').open, true);
 });
+
+test('VIP remains an alternative when a viewer cannot afford the coin quote', async (t) => {
+  const p = await player(t, {episode: 2, locked: true, coins: true});
+  p.env.hooks.get_unlock_quote = () => ({data: {episode_price: 10, all_price: 10, coins: 0, locked_count: 1}});
+  await p.click('#unlock-open');
+  assert.equal(p.$('#unlock-single').disabled, true);
+  assert.equal(p.$('#unlock-vip').getAttribute('href'), '/vip/');
+  assert.equal(p.$('#unlock-vip').hasAttribute('hidden'), false);
+  await p.click('#unlock-vip');
+  assert.equal(p.calls.some(c => c.name.startsWith('unlock_episodes')), false);
+});

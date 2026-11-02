@@ -290,6 +290,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unlockWithCoins => 'Открыть за монеты';
 
   @override
+  String get watchWithVip => 'Смотреть с ВИП';
+
+  @override
+  String get vipCheckoutUnavailable => 'Оплата сейчас недоступна.';
+
+  @override
+  String get vipSignInHint =>
+      'Если ВИП-доступ уже подключён, войдите в тот же аккаунт.';
+
+  @override
   String get unlockQuoteFailed => 'Не удалось загрузить стоимость серий';
 
   @override

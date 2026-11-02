@@ -39,6 +39,23 @@ void main() {
         reason: 'coin price confirmation');
     expect(find.text(l10n.unlockTopUp), findsNothing);
     expect(anyVideoPlaying(), isFalse);
+    // VIP stays a separate, usable option even when buying passes is paused.
+    await tester.tap(find.byKey(const Key('unlock-vip')));
+    await pumpUntil(
+        tester, () => visible(find.byKey(const Key('vip-access-sheet'))),
+        reason: 'VIP benefits and access status');
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.storeVipSectionHint), findsWidgets);
+    expect(account.coins, before, reason: 'choosing VIP does not spend coins');
+    await tester.ensureVisible(find.byKey(const Key('vip-access-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vip-access-close')));
+    await pumpUntil(
+        tester, () => !visible(find.byKey(const Key('vip-access-sheet'))),
+        reason: 'return from VIP');
+    await tester.tap(find.byKey(const Key('coin-unlock-open')));
+    await pumpUntil(tester, () => visible(confirm),
+        reason: 'coin confirmation after VIP');
     // Dismissing the quote must not charge, and a visible button can reopen it.
     await tester.tapAt(const Offset(12, 80));
     await tester.pumpAndSettle();
