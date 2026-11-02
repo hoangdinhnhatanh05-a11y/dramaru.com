@@ -1,12 +1,13 @@
 [Unit]
-Description=DramaRU local database backup
+Description=DramaRU database backup (server copy + Yandex Object Storage)
 Requires=docker.service
 After=docker.service
 
 [Service]
 Type=oneshot
 UMask=0077
-ExecStart=/opt/stacks/dramaru.com/deploy/scripts/backup.sh --local-only
+# Fails (timer shows failed) when the upload to BACKUP_S3_BUCKET does not succeed.
+ExecStart=/opt/stacks/dramaru.com/deploy/scripts/backup.sh
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

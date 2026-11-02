@@ -105,9 +105,39 @@ người bán và văn bản đã hoàn thiện.
 `dramaru.service` bật backend khi boot, `nginx-stack.service` bật proxy; các container có `restart: unless-stopped`.
 `dramaru-backup.timer` sao lưu Postgres hằng ngày lúc 04:30 Europe/Moscow
 (08:30 giờ Việt Nam), có độ lệch ngẫu nhiên tối đa 15 phút. File ở
-`/srv/dramaru.com/backups`, giữ 7 ngày và luôn giữ ít nhất 3 bản mới nhất.
-Đây là backup **trên cùng server**. Chưa có credentials Object Storage cho backup
-ngoài server; cấu hình `BACKUP_S3_*` rồi bỏ `--local-only` trong service để sử dụng.
+`/srv/dramaru.com/backups`, giữ 7 ngày và luôn giữ ít nhất 3 bản mới nhất, đồng thời
+tải lên Yandex Object Storage (từ 02.11.2026). Tải lên lỗi thì service báo `failed`.
+
+Sao lưu ngoài server (Yandex Cloud, cloud `b1g9co6rppm90j9vip3t`):
+
+| Thành phần | Giá trị |
+| --- | --- |
+| Folder riêng | `dramaru-backups` (`b1g4ejgcitrfbdstj1gi`), chỉ chứa bucket sao lưu |
+| Bucket | `dramaru-backups`, riêng tư, versioning bật, tối đa 20 GB, thư mục `postgres/` |
+| Lifecycle | xoá bản sau 30 ngày; phiên bản cũ (bị ghi đè) giữ thêm 30 ngày; dọn delete marker |
+| Service account | `dramaru-backup` (`ajem5e4kni7e612boj70`): `storage.uploader` **chỉ trên folder sao lưu** |
+| Bucket policy | `dramaru-backup` chỉ `s3:PutObject` vào `postgres/*`; tài khoản chủ toàn quyền |
+| Server `.env` | `BACKUP_S3_BUCKET/PREFIX/ENDPOINT/REGION`, khoá tĩnh `BACKUP_S3_ACCESS_KEY_ID/SECRET_ACCESS_KEY`, `BACKUP_REMOTE_KEEP_DAYS=0` |
+
+Khoá trên server **chỉ ghi**: không đọc, không liệt kê, không xoá được bản sao lưu và không ghi được
+vào bucket video/ảnh bìa (đã kiểm tra 02.11.2026). Server bị chiếm cũng không xoá được bản sao lưu;
+bản cũ do lifecycle xoá, không phải script (`BACKUP_REMOTE_KEEP_DAYS=0`).
+
+Vì vậy `scripts/restore.sh latest` / `s3://...` không tải được bằng khoá này. Khôi phục từ bucket:
+chủ tài khoản tải file bằng `yc` trên máy của mình rồi chép lên server.
+
+```bash
+yc storage s3api list-objects --bucket dramaru-backups --prefix postgres/
+yc storage s3api get-object --bucket dramaru-backups --key postgres/<tên>.dump <tên>.dump
+yc storage s3api get-object --bucket dramaru-backups --key postgres/<tên>.dump.sha256 <tên>.dump.sha256
+shasum -a 256 -c <tên>.dump.sha256
+scp <tên>.dump <tên>.dump.sha256 dramaru.com:/srv/dramaru.com/backups/
+# trên server: deploy/scripts/restore.sh --check /srv/dramaru.com/backups/<tên>.dump
+```
+
+Bản sao lưu chứa dữ liệu cá nhân (152-ФЗ): chỉ tải về khi cần khôi phục, xoá bản tải về sau khi xong.
+Đổi khoá: tạo khoá mới cho `dramaru-backup`, ghi vào `.env`, chạy thử, rồi xoá khoá cũ
+(`yc iam access-key list --service-account-name dramaru-backup`).
 
 ```bash
 systemctl list-timers dramaru-backup.timer
