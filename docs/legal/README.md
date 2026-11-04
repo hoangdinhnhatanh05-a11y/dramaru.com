@@ -1,10 +1,31 @@
-# Bộ tài liệu pháp lý tiếng Nga (BẢN NHÁP)
+# Bộ tài liệu pháp lý tiếng Nga
 
-> **Tất cả tài liệu trong `ru/` là BẢN NHÁP ngày 23.10.2026, chưa được luật sư Nga kiểm tra.**
-> Không đăng lên app hay website trước khi một luật sư Nga (юрист, chuyên về персональные данные
-> và защита прав потребителей) đọc và sửa. Đây không phải tư vấn pháp lý. Luật Nga đổi rất nhanh
-> (chỉ riêng năm 2025–2026 đã có hơn 10 luật liên quan): khi đưa cho luật sư, hãy nhờ họ kiểm tra
-> lại mọi điều luật được trích bên dưới theo bản hiện hành trên consultant.ru hoặc garant.ru.
+## Trạng thái hiện tại — 04.11.2026
+
+Năm tài liệu trong `ru/` đã được đối chiếu với chức năng hiện tại của DramaRU, không còn nhãn
+bản nháp hay câu hỏi nội bộ trong nội dung công khai. Email: `vietaifuture@gmail.com`.
+Website có hướng dẫn yêu cầu xóa
+tài khoản tại `/doc/support/#delete-account` và `/support/#delete-account`.
+Chủ dự án xác nhận hạ tầng dùng Yandex, đồng thời yêu cầu để thông tin cá nhân/pháp nhân
+điền sau. Các trường `SELLER_NAME`, `SELLER_INN`, `SELLER_OGRNIP`, `SELLER_ADDRESS` trong
+cấu hình production vẫn chưa được cung cấp; khi điền, bộ build sẽ đưa vào chân trang.
+Không suy ra rằng đã hoàn thành xác minh chủ thể, đăng ký với cơ quan quản lý hay rà soát
+pháp lý. Thanh toán vẫn tắt. Trang điều khoản có tên «Пользовательское соглашение»;
+chưa trình bày như một chào bán thương mại của ИП chưa xác định. Phải bổ sung thông tin
+chủ thể và các điều kiện thương mại trước khi mở bán. Thông tin chủ thể của bên nhận
+sự đồng ý vẫn cần hoàn thiện; không coi thương hiệu là danh tính pháp lý đã xác minh.
+Phiên bản cũ và mới lưu trong `archive/<slug>/<version>.md`. Khi cập nhật phải đồng bộ
+`legal-versions.json`, `assets/config.js` và URL cache của cấu hình trên các trang web.
+Thay văn bản consent có thể khiến app hỏi lại đồng ý theo cơ chế hiện có.
+Quy trình xử lý yêu cầu và các việc vận hành liên quan: [privacy-operations.md](privacy-operations.md).
+
+## Ghi chú nghiên cứu cũ — 23.10.2026
+
+Phần dưới là lịch sử nghiên cứu và câu hỏi cho chuyên gia, không phải mô tả hiện trạng
+hay nội dung để xuất bản. Một số giả định đã thay đổi: email gửi mã dùng Yandex Mail,
+hỗ trợ dùng Gmail, có Web Push qua dịch vụ bên ngoài, guest không lưu dữ liệu như tài khoản
+đã xác nhận, xóa tài khoản qua hỗ trợ. Cần kiểm chứng lại các nhận định pháp lý bên dưới
+trước khi sử dụng. Bộ tài liệu chưa được luật sư Nga xác nhận.
 
 Bối cảnh: chủ app là công dân Việt Nam đăng ký **ИП** (hộ kinh doanh cá thể) tại Nga, có tài khoản
 T-Bank. Người xem chủ yếu ở Nga. Dữ liệu cá nhân lưu ở Nga (Yandex Cloud), đăng nhập bằng **email

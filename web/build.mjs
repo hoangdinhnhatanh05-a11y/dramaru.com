@@ -27,7 +27,7 @@ const configArg = args.includes('--config') ? args[args.indexOf('--config') + 1]
 
 // paths match the links written in docs/legal/ru/*.md (https://домен/privacy ...)
 const LEGAL = [
-  { slug: 'terms', file: 'terms-offer.md', short: 'Пользовательское соглашение (оферта)' },
+  { slug: 'terms', file: 'terms-offer.md', short: 'Пользовательское соглашение' },
   { slug: 'privacy', file: 'privacy-policy.md', short: 'Политика обработки персональных данных' },
   { slug: 'consent', file: 'consent.md', short: 'Согласие на обработку персональных данных' },
   { slug: 'recommendations', file: 'recommendation-rules.md', short: 'Правила рекомендательных технологий' },
@@ -271,7 +271,9 @@ function build() {
 
   // ---- static assets; module imports get the same ?v= as the pages, so a deploy never mixes versions
   const assetFiles = listFiles(path.join(SRC, 'assets'));
-  const version = hash(assetFiles.map((f) => readFileSync(f)).join('') + JSON.stringify(c)).slice(0, 10);
+  // config.js includes document versions; refresh its cache key whenever a legal text changes.
+  const legalSources = LEGAL.map((doc) => readFileSync(path.join(LEGAL_DIR, doc.file), 'utf8')).join('');
+  const version = hash(assetFiles.map((f) => readFileSync(f)).join('') + JSON.stringify(c) + legalSources).slice(0, 10);
   for (const file of assetFiles) {
     const rel = path.relative(SRC, file);
     if (file.endsWith('.js')) {
