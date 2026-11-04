@@ -17,6 +17,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { presignPutUrl } from '../_shared/s3-presign.ts';
+import { publicCoverUrl } from '../_shared/cover-url.mjs';
 
 const admin = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -162,8 +163,10 @@ Deno.serve(async (req) => {
       // Content-Length браузер ставит сам (и запрещает задавать вручную)
       headers: { 'Content-Type': contentType, 'Cache-Control': cacheControl },
       key,
-      // bucket ảnh là công khai: link đọc trực tiếp để lưu vào cover_url
-      ...(kind !== 'video' ? { publicUrl: `${coversBaseUrl}/${key}` } : {}),
+      // Each successful replacement gets a fresh cache key on the public CDN.
+      ...(kind !== 'video' ? {
+        publicUrl: publicCoverUrl(coversBaseUrl, key, crypto.randomUUID()),
+      } : {}),
       expiresIn: expires,
     });
   } catch (e) {

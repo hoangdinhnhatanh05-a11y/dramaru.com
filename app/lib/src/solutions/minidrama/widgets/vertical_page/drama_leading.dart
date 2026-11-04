@@ -14,14 +14,13 @@ class DramaLeading extends StatelessWidget {
     final dramaMeta = videoController.dramaMeta;
 
     gotoPlayer() {
+      if (ModalRoute.of(context)?.isCurrent != true) return;
       videoController.markFeedOpen();
       videoController.pause();
       Navigator.pushNamed(context, '/drama_player', arguments: {
         'order': videoController.videoMeta.order,
         'dramaMeta': videoController.dramaMeta,
         'currentTime': videoController.position.inSeconds,
-      }).then((_) {
-        videoController.play();
       });
     }
 
@@ -208,18 +207,18 @@ class DramaLeading extends StatelessWidget {
                   ),
                 ),
                 if ((videoMeta.name ?? '').isNotEmpty)
-                Container(
-                    margin: const EdgeInsets.only(top: 12).w,
-                    child: Text(
-                      '@${videoMeta.name ?? ''}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 14.w,
-                          color: Colors.white,
-                          height: 20 / 14,
-                          fontWeight: FontWeight.w500),
-                    )),
+                  Container(
+                      margin: const EdgeInsets.only(top: 12).w,
+                      child: Text(
+                        '@${videoMeta.name ?? ''}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 14.w,
+                            color: Colors.white,
+                            height: 20 / 14,
+                            fontWeight: FontWeight.w500),
+                      )),
                 Opacity(
                   opacity: 0.9,
                   child: Text(

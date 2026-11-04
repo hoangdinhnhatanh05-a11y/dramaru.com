@@ -67,7 +67,7 @@ Future<void> validateRestoredSession(GoTrueClient auth) async {
 }
 
 // One-time move of a session saved by the old plaintext storage into the secure
-// storage, so updating the app does not sign anybody out (guests keep their coins).
+// storage, so updating the app does not sign anybody out.
 // The key is the one supabase_flutter used by default: "sb-<first host label>-auth-token".
 // It is removed afterwards, so this runs at most once per install.
 Future<void> migrateLegacySession(GoTrueClient auth) async {

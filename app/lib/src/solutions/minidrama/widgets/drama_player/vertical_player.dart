@@ -1,3 +1,4 @@
+import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:phim_ngan_ai/src/widgets/episode_report.dart';
@@ -27,6 +28,7 @@ class VerticalPlayer extends StatefulWidget {
     required this.defaultOrder,
     required this.dramaMeta,
     required this.doUnlock,
+    required this.unlockEpisode,
     required this.openVip,
     required this.onFinished,
     required this.onPlaybackResumed,
@@ -43,6 +45,7 @@ class VerticalPlayer extends StatefulWidget {
   final double currentTime;
 
   final Future<void> Function([int? order]) doUnlock;
+  final Future<void> Function(int order, UnlockQuote quote) unlockEpisode;
   final Future<void> Function() openVip;
 
   final DramaMeta dramaMeta;
@@ -114,12 +117,6 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
         setState(() {
           curOrder = order;
         });
-        // 如果当前集数是Vip 则调用doUnlock
-        if (widget.playerController
-            .getVideoControllerByIndex(nextPage)!
-            .isVip) {
-          widget.doUnlock(order);
-        }
       }
     });
     Future.microtask(() {
@@ -128,11 +125,6 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
           widget.playerController.getCurrentVideoController();
       curVideoController?.play();
       widget.playerController.focusOn(curOrder - 1);
-
-      // 如果当前集数是Vip 则调用doUnlock
-      if (curVideoController!.isVip) {
-        widget.doUnlock(curOrder);
-      }
     });
   }
 
@@ -213,27 +205,27 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                   widget.playerController.setCurVideoVidByIndex(index);
                 }
                 if (videoController!.isVip) {
-                  return GestureDetector(
-                    onTap: () {
-                      widget.doUnlock(curOrder);
-                    },
-                    child: Stack(fit: StackFit.expand, children: [
-                      Image(
-                        image:
-                            NetworkImage(videoController.videoMeta.coverUrl!),
-                        fit: BoxFit.cover,
-                      ),
-                      // reader mode: a notice instead of the unlock dialog
-                      if (readerMode)
-                        VipOnlyNotice(
-                            onSignedIn: () => widget.doUnlock(index + 1))
-                      else
-                        CoinUnlockNotice(
-                            order: index + 1,
-                            onUnlock: () => widget.doUnlock(index + 1),
-                            onVip: widget.openVip),
-                    ]),
-                  );
+                  return Stack(fit: StackFit.expand, children: [
+                    Image(
+                      image: NetworkImage(videoController.videoMeta.coverUrl!),
+                      fit: BoxFit.cover,
+                    ),
+                    // reader mode: a notice instead of the unlock dialog
+                    if (readerMode)
+                      VipOnlyNotice(
+                          onSignedIn: () => widget.doUnlock(index + 1))
+                    else
+                      CoinUnlockNotice(
+                          key: ValueKey(
+                              '${widget.dramaMeta.dramaId}:${index + 1}'),
+                          order: index + 1,
+                          needsSignIn: !account.isRegistered,
+                          loadQuote: widget.dramaService.getUnlockQuote,
+                          onSignIn: () => widget.doUnlock(index + 1),
+                          onUnlock: (quote) =>
+                              widget.unlockEpisode(index + 1, quote),
+                          onVip: widget.openVip),
+                  ]);
                 }
 
                 if (videoController.isVip == true || index != curOrder - 1) {

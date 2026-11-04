@@ -1,4 +1,4 @@
-package com.phimnganai.phim_ngan_ai
+package com.dramaru.app
 
 import android.content.Context
 import android.media.AudioAttributes

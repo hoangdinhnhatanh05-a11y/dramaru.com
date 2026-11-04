@@ -32,7 +32,7 @@ class _StorePageState extends State<StorePage> {
   }
 
   Future<bool> _saveAccount() async {
-    final saved = await showAccountSheet(context, AccountSheetMode.save,
+    final saved = await showAccountSheet(context, AccountSheetMode.login,
         reason: context.l10n.storeSaveAccountReason);
     return saved == true && !account.isAnonymous && mounted;
   }
@@ -142,8 +142,7 @@ class _StorePageState extends State<StorePage> {
                   child: Center(child: CircularProgressIndicator()),
                 ),
               if (store.vipPlans.isNotEmpty) ...[
-                _SectionTitle(
-                    l10n.storeVipSection, l10n.storeVipSectionHint),
+                _SectionTitle(l10n.storeVipSection, l10n.storeVipSectionHint),
                 for (final plan in store.vipPlans)
                   _VipPlanCard(plan: plan, onTap: () => _buy(plan)),
               ],
@@ -182,9 +181,8 @@ class _StorePageState extends State<StorePage> {
 
   Widget _balanceCard() {
     final l10n = context.l10n;
-    final vipText = account.isVip
-        ? l10n.storeVipUntil(account.vipUntil!)
-        : l10n.storeNoVip;
+    final vipText =
+        account.isVip ? l10n.storeVipUntil(account.vipUntil!) : l10n.storeNoVip;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -454,11 +452,9 @@ class _PaymentWaitingDialog extends StatelessWidget {
         ]),
         actions: [
           TextButton(
-              onPressed: store.stopWaitingForPayment,
-              child: Text(l10n.close)),
+              onPressed: store.stopWaitingForPayment, child: Text(l10n.close)),
           TextButton(
-              onPressed: store.checkPaymentNow,
-              child: Text(l10n.paymentCheck)),
+              onPressed: store.checkPaymentNow, child: Text(l10n.paymentCheck)),
         ],
       ),
     );

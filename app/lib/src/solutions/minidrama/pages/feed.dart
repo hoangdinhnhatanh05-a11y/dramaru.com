@@ -1,6 +1,8 @@
 import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/pages/consent_page.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/playback_scope.dart';
+import 'package:flutter/foundation.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
 import 'package:phim_ngan_ai/src/service/feed_signal_service.dart';
 import 'package:phim_ngan_ai/src/service/feed_progress_policy.dart';
@@ -21,11 +23,11 @@ import 'package:logger/logger.dart';
 
 final Logger _logger = Logger();
 
-// ignore: must_be_immutable
 class FeedView extends StatefulWidget {
-  FeedView({super.key, required this.active});
+  const FeedView({super.key, required this.active, this.activeListenable});
 
-  bool active;
+  final bool active;
+  final ValueListenable<bool>? activeListenable;
 
   static const routeName = '/feed';
 
@@ -33,16 +35,18 @@ class FeedView extends StatefulWidget {
   State<FeedView> createState() => _FeedViewState();
 }
 
-class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
+class _FeedViewState extends State<FeedView> {
   late FeedService _feedService;
 
   LoadStatus _loadStatus = LoadStatus.LOADING;
 
   late bool _loadingMore = false;
 
-  final PageController _pageController = PageController();
+  final PageController _pageController = PageController(keepPage: false);
+  int _feedRevision = 0;
 
-  final PlayerController _playerController = PlayerController();
+  late final PlayerController _playerController;
+  late final PlaybackScope _playback;
   bool _networkInterrupt = false;
   late final FeedSignalBuffer _signals = FeedSignalBuffer(
       send: (events) async {
@@ -50,7 +54,8 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
             .timeout(const Duration(seconds: 10));
       },
       owner: () => account.userId,
-      enabled: () => consent.recommendationsEnabled.value);
+      enabled: () =>
+          account.isRegistered && consent.recommendationsEnabled.value);
   FeedExposure? _exposure;
   VideoController? _tracked;
   String? _trackedOwner;
@@ -58,7 +63,6 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   Timer? _exposureTimer;
   final Stopwatch _visibleClock = Stopwatch()..start();
   Duration _lastTick = Duration.zero;
-  bool _foreground = true;
   FeedProgressPolicy _progressPolicy = FeedProgressPolicy();
   Duration _progressStartedAt = Duration.zero;
   int _requestRevision = 0;
@@ -101,9 +105,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     if (current == null || _trackedOwner != account.userId) return;
     final delta = current.playedTime - _lastPlayed;
     _lastPlayed = current.playedTime;
-    if (widget.active &&
-        _foreground &&
-        ModalRoute.of(context)?.isCurrent == true) {
+    if (_playback.allowed) {
       _exposure?.tick(
           elapsed > const Duration(milliseconds: 500)
               ? const Duration(milliseconds: 250)
@@ -114,6 +116,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
   }
 
   void _saveFeedProgress({bool force = false}) {
+    if (!account.isRegistered) return;
     final current = _tracked;
     final owner = _trackedOwner;
     if (current == null ||
@@ -145,45 +148,62 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     _tracked = null;
     _feedService.dispose();
     _playerController.clearVideos();
+    _feedRevision++;
     _loadingMore = false;
     setState(() => _loadStatus = LoadStatus.LOADING);
     _initFeedData();
   }
 
-  AppLifecycleListener? _lifecycleListener;
-  // the feed is disposed when the consent is withdrawn (the consent screen
-  // replaces the tabs) and built again after a new consent
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
+
+  void _syncTab() {
+    _playback.active = widget.activeListenable?.value ?? widget.active;
+  }
+
+  void _pausePlayback() {
+    _saveFeedProgress(force: true);
+    unawaited(_signals.flush());
+    _playerController.pauseAll();
+  }
+
+  void _resumePlayback() {
+    final controller = _playerController.getCurrentVideoController();
+    if (controller == null) return;
+    _track(controller);
+    controller.play();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _playback.bind(context);
+  }
 
   @override
   void didUpdateWidget(covariant FeedView oldWidget) {
-    final currentPlaybackController =
-        _playerController.getCurrentVideoController();
     super.didUpdateWidget(oldWidget);
-    if (widget.active != oldWidget.active) {
-      if (widget.active) {
-        if (currentPlaybackController != null) {
-          _track(currentPlaybackController);
-        }
-        currentPlaybackController?.play();
-      } else {
-        _saveFeedProgress(force: true);
-        currentPlaybackController?.pause();
-      }
+    if (widget.activeListenable != oldWidget.activeListenable) {
+      oldWidget.activeListenable?.removeListener(_syncTab);
+      widget.activeListenable?.addListener(_syncTab);
     }
+    _syncTab();
   }
 
   @override
   void initState() {
     super.initState();
 
-    initAppLifecycleListener();
+    _playback =
+        PlaybackScope(onHidden: _pausePlayback, onVisible: _resumePlayback);
+    _playerController =
+        PlayerController(canPlay: () => mounted && _playback.allowed);
+    widget.activeListenable?.addListener(_syncTab);
+    _syncTab();
     consent.recommendationChanges.addListener(_onRecommendationsChanged);
     _exposureTimer = Timer.periodic(
         const Duration(milliseconds: 250), (_) => _tickExposure());
 
     WakelockPlus.enable();
-    WidgetsBinding.instance.addObserver(this);
     _feedService = FeedService();
     _initFeedData();
     _connectivity = Connectivity()
@@ -213,42 +233,10 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     });
   }
 
-  initAppLifecycleListener() {
-    _lifecycleListener = AppLifecycleListener(onResume: () {
-      changePlayerState(false);
-    }, onInactive: () {
-      changePlayerState(true);
-    }, onHide: () {
-      changePlayerState(true);
-    }, onShow: () {
-      changePlayerState(false);
-    }, onDetach: () {
-      changePlayerState(true);
-    });
-  }
-
-  changePlayerState(isNeedPause) {
-    if (!mounted) {
-      return;
-    }
-    final currentPlaybackController =
-        _playerController.getCurrentVideoController();
-    _foreground = !isNeedPause;
-    if (isNeedPause) {
-      _saveFeedProgress(force: true);
-      unawaited(_signals.flush());
-      currentPlaybackController?.pause();
-    } else {
-      if (widget.active && ModalRoute.of(context)?.isCurrent == true) {
-        currentPlaybackController?.play();
-      } else {
-        currentPlaybackController?.pause();
-      }
-    }
-  }
-
   @override
   void dispose() {
+    widget.activeListenable?.removeListener(_syncTab);
+    _playback.dispose();
     _saveFeedProgress(force: true);
     _exposure?.leave(swiped: false);
     _exposureTimer?.cancel();
@@ -256,10 +244,9 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     unawaited(_signals.flush().whenComplete(_signals.dispose));
     super.dispose();
     _connectivity?.cancel();
-    _lifecycleListener?.dispose();
     _feedService.dispose();
     _playerController.dispose();
-    WidgetsBinding.instance.removeObserver(this);
+    _pageController.dispose();
     WakelockPlus.disable();
   }
 
@@ -273,9 +260,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     }
     if (res == RequestStatus.SUCCESS) {
       _loadStatus = LoadStatus.SUCCESS;
-      _playerController.dispose();
-      final feedList = _feedService.getFeedList();
-      _playerController.addVideos(feedList);
+      _replaceVideos();
     } else {
       if (_feedService.feedCount == 0) _loadStatus = LoadStatus.FAILED;
     }
@@ -284,19 +269,21 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
 
   Future<void> _handleRefresh() async {
     _saveFeedProgress(force: true);
-    _requestRevision++;
+    final revision = ++_requestRevision;
+    _loadingMore = false;
     final failed = context.l10n.loadFailed;
     _exposure?.leave(swiped: false);
     _tracked = null;
     _feedService.dispose();
+    await consent.flush();
+    if (!mounted || revision != _requestRevision) return;
     final res = await _feedService.loadFeed();
-    if (!mounted) {
+    if (!mounted || revision != _requestRevision) {
       return;
     }
     if (res == RequestStatus.SUCCESS) {
-      _playerController.dispose();
-      final feedList = _feedService.getFeedList();
-      _playerController.addVideos(feedList);
+      _loadStatus = LoadStatus.SUCCESS;
+      _replaceVideos();
     } else {
       Fluttertoast.showToast(
         msg: failed,
@@ -310,9 +297,24 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  void _replaceVideos() {
+    _tracked?.onFeedOpen = null;
+    _tracked?.onFeedFirstCompleted = null;
+    _tracked = null;
+    _playerController.dispose();
+    _playerController.addVideos(_feedService.getFeedList());
+    if (_playerController.videoCount > 0) {
+      _playerController.setCurVideoVidByIndex(0);
+      _resumePlayback();
+    }
+    // New controllers must get new page state (including episode-list state)
+    // and refresh must return to the first film, even from the last page.
+    _feedRevision++;
+  }
+
   scrollBottomHandler() async {
-    if ((_pageController.page ?? 0).truncate() != _feedService.feedCount - 1 ||
-        _feedService.feedCount <= 1) {
+    if (!_pageController.hasClients ||
+        (_pageController.page ?? 0).truncate() != _feedService.feedCount - 1) {
       return;
     }
     loadMore(showLoading: true);
@@ -323,12 +325,13 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
       return;
     }
     _loadingMore = true;
+    final revision = _requestRevision;
     final failed = context.l10n.loadFailed;
     if (showLoading) {
       setState(() {});
     }
     final res = await _feedService.loadFeed();
-    if (!mounted) {
+    if (!mounted || revision != _requestRevision) {
       return;
     }
     if (res == RequestStatus.SUCCESS) {
@@ -380,15 +383,18 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
           duration: const Duration(milliseconds: 300),
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
-              if (notification is OverscrollNotification) {
+              if (notification is OverscrollNotification &&
+                  notification.overscroll > 0) {
                 scrollBottomHandler();
               }
-              return true;
+              return false;
             },
             child: RefreshIndicator.adaptive(
               onRefresh: _handleRefresh,
               child: Stack(children: [
                 PageView.builder(
+                    key: ValueKey(_feedRevision),
+                    physics: const AlwaysScrollableScrollPhysics(),
                     scrollDirection: Axis.vertical,
                     itemCount: _playerController.videoCount,
                     controller: _pageController,
@@ -396,16 +402,10 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
                     itemBuilder: (context, idx) {
                       final controller =
                           _playerController.getVideoControllerByIndex(idx);
-                      if (idx == 0 &&
-                          controller!.didStartToPlay == false &&
-                          widget.active) {
-                        _playerController.setCurVideoVidByIndex(idx);
-                        _track(controller);
-                        controller.play();
-                      } else {
-                        controller!.init();
-                      }
-                      return VerticalVideoPage(videoController: controller);
+                      controller!.init();
+                      return VerticalVideoPage(
+                          key: ObjectKey(controller),
+                          videoController: controller);
                     }),
                 Positioned(
                     top: MediaQuery.paddingOf(context).top + 8,
@@ -438,7 +438,7 @@ class _FeedViewState extends State<FeedView> with WidgetsBindingObserver {
     _playerController.setCurVideoVidByIndex(idx);
     final controller = _playerController.getVideoControllerByIndex(idx);
     _track(controller!, swiped: true);
-    if (widget.active) controller.play();
+    controller.play();
     _playerController.focusOn(idx);
     if (_feedService.hasMore && idx > _playerController.videoCount - 3) {
       loadMore();

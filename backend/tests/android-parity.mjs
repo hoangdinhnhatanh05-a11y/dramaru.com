@@ -70,7 +70,7 @@ try {
         granted = true;
         try {
           execFileSync(adb, ['-s', device, 'shell', 'pm', 'grant',
-            'com.phimnganai.phim_ngan_ai', 'android.permission.POST_NOTIFICATIONS']);
+            'com.dramaru.app', 'android.permission.POST_NOTIFICATIONS']);
         } catch (error) {
           console.error('Could not grant notification permission to the test package:', error.message);
           child.kill('SIGTERM');

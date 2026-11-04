@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:phim_ngan_ai/src/service/screen_protection_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/video_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
@@ -10,6 +12,12 @@ import 'screen_protection_test.dart' show RecordingPlayer;
 class RecoveryPlayer extends RecordingPlayer {
   final seeks = <Duration>[];
   final sources = <String?>[];
+  final volumes = <int, double>{};
+  @override
+  Future<void> setVolume(int id, double volume) async {
+    volumes[id] = volume;
+  }
+
   @override
   Future<void> seekTo(int id, Duration position) async {
     seeks.add(position);
@@ -28,6 +36,17 @@ void main() {
   late ScreenProtectionService guard;
   late RecoveryPlayer platform;
   final controllers = <VideoController>[];
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+        url: 'https://playback.example.test',
+        publishableKey: 'test-key',
+        authOptions: const FlutterAuthClientOptions(
+            autoRefreshToken: false,
+            detectSessionInUri: false,
+            localStorage: EmptyLocalStorage()));
+  });
+  tearDownAll(() => Supabase.instance.dispose());
   setUp(() async {
     binding.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (_) async => false);
@@ -44,16 +63,108 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     guard.dispose();
   });
-  VideoController player({Future<VideoMeta> Function()? refresh}) {
+  VideoController player(
+      {Future<VideoMeta> Function()? refresh, bool Function()? canPlay}) {
     final c = VideoController(
         videoMeta: VideoMeta(vid: 'episode', width: 360, height: 640),
         dramaMeta: null,
         source: 'https://example.invalid/expired.mp4',
         protection: guard,
+        canPlay: canPlay,
         refreshVideo: refresh);
     controllers.add(c);
     return c;
   }
+
+  test('leaving during initialization cancels autoplay', () async {
+    platform.initGate = Completer<void>();
+    final c = player();
+    final pending = c.play();
+    await Future<void>.delayed(Duration.zero);
+    c.pause();
+    platform.initGate!.complete();
+    await pending;
+    expect(platform.playing, isEmpty);
+  });
+
+  test('visibility is checked again after a delayed initialization', () async {
+    var visible = true;
+    platform.initGate = Completer<void>();
+    final c = player(canPlay: () => visible);
+    final pending = c.play();
+    await Future<void>.delayed(Duration.zero);
+    visible = false;
+    platform.initGate!.complete();
+    await pending;
+    expect(platform.playing, isEmpty);
+    await c.play();
+    expect(platform.playing, isEmpty);
+    visible = true;
+    await c.play();
+    expect(platform.playing, hasLength(1));
+  });
+
+  test('leaving during a native play call immediately mutes and stays paused',
+      () async {
+    final c = player();
+    await c.init();
+    platform.playGate = Completer<void>();
+    final pending = c.play();
+    await Future<void>.delayed(Duration.zero);
+    c.pause();
+    expect(platform.volumes.values, everyElement(0));
+    platform.playGate!.complete();
+    await pending;
+    expect(platform.playing, isEmpty);
+    expect(platform.volumes.values, everyElement(0));
+  });
+
+  for (final action in ['pause', 'release', 'dispose']) {
+    test('$action cancels a pending retry URL without resurrecting audio',
+        () async {
+      final fresh = Completer<VideoMeta>();
+      final c = player(refresh: () => fresh.future);
+      await c.play();
+      final retry = c.retry();
+      await Future<void>.delayed(Duration.zero);
+      if (action == 'pause') c.pause();
+      if (action == 'release') await c.release();
+      if (action == 'dispose') {
+        c.dispose();
+        controllers.remove(c);
+      }
+      fresh.complete(VideoMeta(
+          vid: 'episode',
+          vip: false,
+          playUrl: 'https://example.invalid/fresh.mp4'));
+      await retry;
+      expect(platform.playing, isEmpty);
+      expect(platform.sources, hasLength(1));
+    });
+  }
+
+  test(
+      'an old retry cannot overwrite a new playback after leaving and returning',
+      () async {
+    final fresh = Completer<VideoMeta>();
+    final c = player(refresh: () => fresh.future);
+    await c.play();
+    final retry = c.retry();
+    await Future<void>.delayed(Duration.zero);
+    c.pause();
+    await c.play();
+    final currentPlayers = platform.playing.toSet();
+    fresh.complete(VideoMeta(
+        vid: 'episode',
+        vip: false,
+        playUrl: 'https://example.invalid/stale-retry.mp4'));
+    await retry;
+    expect(platform.playing, currentPlayers);
+    expect(platform.sources.last, endsWith('/expired.mp4'));
+    c.pause();
+    await Future<void>.delayed(Duration.zero);
+    expect(platform.playing, isEmpty);
+  });
 
   test('slow initialization preserves a resume target of twenty seconds',
       () async {

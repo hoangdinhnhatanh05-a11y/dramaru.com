@@ -3,8 +3,7 @@
   "SUPABASE_URL": "https://api.dramaru.com",
   "SUPABASE_ANON_KEY": "<publishable / anon key của Supabase tự host>",
   "VIDEO_ORIGINS": [
-    "https://video.dramaru.com",
-    "https://video.dramaru.aadc.ru"
+    "https://video.dramaru.com"
   ],
   "UPLOAD_ORIGINS": [
     "https://storage.yandexcloud.net"

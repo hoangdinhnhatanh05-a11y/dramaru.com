@@ -62,6 +62,7 @@ class _Library {
       : [];
 
   Future<CheckinStatus> checkinStatus() async {
+    account.requireRegistered();
     final owner = account.userId;
     final revision = _checkinRevision;
     final status =
@@ -75,6 +76,7 @@ class _Library {
   // returns the coins received
   Future<int> claimCheckin() async {
     if (!dailyRewardsEnabled) throw StateError('Daily rewards are disabled');
+    account.requireRegistered();
     final owner = account.userId;
     final res = await Request.rpc('claim_daily_checkin');
     if (owner != account.userId) throw StateError('Account changed');
@@ -85,18 +87,21 @@ class _Library {
   }
 
   Future<bool> isFavorite(String dramaId) async =>
+      account.isRegistered &&
       await Request.rpc('is_favorite', {'p_drama_id': dramaId}) == true;
 
   Future<bool> toggleFavorite(String dramaId) async {
+    account.requireRegistered();
     final res = await Request.rpc('toggle_favorite', {'p_drama_id': dramaId});
     changes.value++;
     return res['is_favorite'] == true;
   }
 
   Future<List<DramaMeta>> myList() async =>
-      _dramas(await Request.rpc('get_my_list'));
+      account.isRegistered ? _dramas(await Request.rpc('get_my_list')) : [];
 
   Future<List<ContinueItem>> continueWatching() async {
+    if (!account.isRegistered) return [];
     final res = await Request.rpc('get_continue_watching');
     return res is List
         ? res
@@ -106,6 +111,7 @@ class _Library {
   }
 
   Future<ContinueItem?> progress(DramaMeta dramaMeta) async {
+    if (!account.isRegistered) return null;
     final owner = account.userId;
     final pending = progressSync.queue.owner == owner
         ? progressSync.queue.pending(dramaMeta.dramaId!)
@@ -148,6 +154,7 @@ class _Library {
       }));
 
   Future<List<CoinTransaction>> transactions() async {
+    if (!account.isRegistered) return [];
     final rows = await Supabase.instance.client
         .from('coin_transactions')
         .select('amount, reason, created_at')

@@ -14,16 +14,18 @@ const enc = new TextEncoder();
 const uriEncode = (s: string) =>
   encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
-const hex = (buf: ArrayBuffer) =>
-  [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const hex = (buf: ArrayBuffer | Uint8Array) =>
+  [...(buf instanceof Uint8Array ? buf : new Uint8Array(buf))]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
 
 async function sha256Hex(data: string) {
   return hex(await crypto.subtle.digest('SHA-256', enc.encode(data)));
 }
 
 async function hmac(key: ArrayBuffer | Uint8Array, data: string) {
+  const bytes = key instanceof Uint8Array ? Uint8Array.from(key) : new Uint8Array(key);
   const cryptoKey = await crypto.subtle.importKey(
-    'raw', key instanceof Uint8Array ? key : new Uint8Array(key),
+    'raw', bytes,
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
   );
   return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(data)));

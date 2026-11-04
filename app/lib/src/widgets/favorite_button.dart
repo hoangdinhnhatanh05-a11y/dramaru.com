@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/pages/account_sheet.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 
 // "♡ В список": adds the drama to "Мой список".
@@ -28,6 +30,10 @@ class _FavoriteButtonState extends State<FavoriteButton> {
   }
 
   Future<void> _toggle() async {
+    if (!account.isRegistered) {
+      await showAccountSheet(context, AccountSheetMode.login);
+      return;
+    }
     final l10n = context.l10n;
     final before = _favorite ?? false;
     setState(() => _favorite = !before);

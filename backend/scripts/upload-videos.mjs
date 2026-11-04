@@ -25,6 +25,7 @@ import { readFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { publicCoverUrl } from '../supabase/functions/_shared/cover-url.mjs';
 
 const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -219,7 +220,8 @@ for (const d of dramas) {
     const key = `covers/${d.slug}/poster.jpg`;
     try {
       await upload(coversBucket, key, poster);
-      posters.push([d.title, `${coversBaseUrl}/${key}`]);
+      posters.push([d.title, publicCoverUrl(coversBaseUrl, key,
+        (await md5Of(poster)).toString('hex'))]);
     } catch (e) {
       stats.failed++;
       console.error(`  LỖI poster ${poster}: ${e.message ?? e}`);
@@ -236,7 +238,8 @@ await pool(jobs, concurrency, async ({ drama, ep }) => {
     if (coversBucket && existsSync(ep.cover)) {
       const coverKey = `covers/${drama.slug}/${stem}.jpg`;
       await upload(coversBucket, coverKey, ep.cover);
-      coverUrl = `${coversBaseUrl}/${coverKey}`;
+      coverUrl = publicCoverUrl(coversBaseUrl, coverKey,
+        (await md5Of(ep.cover)).toString('hex'));
     }
     rows.push({ title: drama.title, number: ep.number, videoPath, coverUrl, duration: durationOf(ep.video) });
   } catch (e) {

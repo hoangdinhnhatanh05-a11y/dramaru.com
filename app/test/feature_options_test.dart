@@ -4,9 +4,8 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
 import 'package:phim_ngan_ai/src/service/store_service.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/single_unlock_modal.dart';
+import 'package:phim_ngan_ai/src/widgets/coin_unlock_notice.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 
 void main() {
@@ -65,13 +64,13 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         theme: appTheme,
         home: Scaffold(
-            body: SingleUnLockModal(
-          dramaMeta:
-              DramaMeta.fromJson({'drama_id': 'test', 'drama_title': 'Сериал'}),
-          dramaService: DramaService(dramaId: 'test'),
+            body: CoinUnlockNotice(
           order: 2,
-          quote: UnlockQuote.fromJson(
+          loadQuote: () async => UnlockQuote.fromJson(
               {'episode_price': 10, 'locked_count': 1, 'coins': coins}),
+          onUnlock: (_) async {},
+          onVip: () {},
+          onSignIn: () {},
         )),
       );
 
@@ -85,13 +84,13 @@ void main() {
     expect(find.text(l10n.watchWithVip), findsOneWidget);
     expect(
         tester
-            .widget<FilledButton>(find.byKey(const Key('unlock-vip')))
+            .widget<FilledButton>(find.byKey(const Key('vip-access-open')))
             .onPressed,
         isNotNull);
     expect(find.text(l10n.earnDailyCoinsHint), findsOneWidget);
     expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('unlock-single')))
+            .widget<FilledButton>(find.byKey(const Key('coin-unlock-open')))
             .onPressed,
         isNull);
   });
@@ -105,7 +104,7 @@ void main() {
     expect(find.text(l10n.watchWithVip), findsOneWidget);
     expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('unlock-single')))
+            .widget<FilledButton>(find.byKey(const Key('coin-unlock-open')))
             .onPressed,
         isNotNull);
   });

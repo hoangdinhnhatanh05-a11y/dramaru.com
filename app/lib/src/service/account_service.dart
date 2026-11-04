@@ -8,13 +8,9 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 
 Logger _logger = Logger();
 
-// The viewer's account and coin wallet. Every install starts as an anonymous
-// Supabase user (created only after the consent screen, see
-// consent_service.dart), so viewers can watch and unlock without a sign-up
-// form. The
-// account is "saved" by attaching an email (6-digit code), which keeps coins
-// and VIP when the viewer changes phone. The same email signs in on the
-// website, where VIP passes are sold for the iOS reader app.
+// Guests can browse and watch free episodes after consenting. One email + OTP
+// flow creates or opens a registered account shared with the website. Coins,
+// VIP, favorites and saved progress belong only to verified email accounts.
 class _Account extends ChangeNotifier {
   final identity = ValueNotifier<String?>(null);
   StreamSubscription<AuthState>? _authChanges;
@@ -43,9 +39,9 @@ class _Account extends ChangeNotifier {
 
   GoTrueClient get _auth => Supabase.instance.client.auth;
 
-  int get coins => _coins;
+  int get coins => isRegistered ? _coins : 0;
 
-  bool get isVip => _isVip;
+  bool get isVip => isRegistered && _isVip;
 
   DateTime? get vipUntil => _vipUntil;
 
@@ -60,6 +56,15 @@ class _Account extends ChangeNotifier {
   String? get email => _auth.currentUser?.email;
 
   bool get isAnonymous => _auth.currentUser?.isAnonymous ?? true;
+
+  bool get isRegistered =>
+      !isAnonymous &&
+      (_auth.currentUser?.emailConfirmedAt != null) &&
+      (email?.isNotEmpty ?? false);
+
+  void requireRegistered() {
+    if (!isRegistered) throw StateError('ACCOUNT_REQUIRED');
+  }
 
   bool get isLogin => userId != null;
 
@@ -79,6 +84,15 @@ class _Account extends ChangeNotifier {
   }
 
   Future<void> refreshWallet() async {
+    // OTP verification updates the session before the auth stream is delivered.
+    // Sync identity first so that late event cannot discard this wallet result.
+    _syncIdentity();
+    if (!isRegistered) {
+      _coins = 0;
+      _isVip = false;
+      _vipUntil = null;
+      return;
+    }
     final owner = userId;
     final request = ++_walletRequest;
     final wallet = await Request.rpc(GET_MY_WALLET);
@@ -99,29 +113,10 @@ class _Account extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Step 1 of saving an anonymous account: sends a code to the email.
-  // Returns false when the project does not ask for a code (email
-  // confirmation turned off) and the email is already attached.
-  // Throws AuthException with code 'email_exists' when the email already
-  // belongs to another account; use sendLoginCode() for that one.
-  Future<bool> sendLinkCode(String email) async {
-    final res = await _auth.updateUser(UserAttributes(email: email));
-    if (res.user?.email == email) {
-      await refreshWallet();
-      return false;
-    }
-    return true;
-  }
-
-  Future<void> verifyLinkCode(String email, String code) async {
-    await _auth.verifyOTP(type: OtpType.emailChange, email: email, token: code);
-    await refreshWallet();
-  }
-
-  // Sign in to an existing account on this phone (coins of the current
-  // anonymous account stay behind).
+  // One email flow signs in existing accounts or creates a verified account.
   Future<void> sendLoginCode(String email) async {
-    await _auth.signInWithOtp(email: email, shouldCreateUser: false);
+    await _auth.signInWithOtp(
+        email: email.trim().toLowerCase(), shouldCreateUser: true);
   }
 
   Future<void> verifyLoginCode(String email, String code) async {
@@ -138,8 +133,8 @@ class _Account extends ChangeNotifier {
     await consent.onAccountChanged();
   }
 
-  // A new anonymous account. When this device has already consented (signed
-  // out, deleted, or the old session was lost) the consent is recorded for
+  // A new guest session. When this device has already consented (signed
+  // out or the old session was lost) the consent is recorded for
   // the new account at once; on the consent screen accept() records it.
   // When signing in fails here (offline), the next init() makes the guest.
   Future<void> _newGuest() async {
@@ -150,24 +145,6 @@ class _Account extends ChangeNotifier {
   // Back to a fresh anonymous account.
   Future<void> signOut() async {
     await _auth.signOut();
-    await _newGuest();
-    await refreshWallet();
-  }
-
-  // Deletes the account and all its data on the server (App Store rule 5.1.1)
-  // and continues as a new guest; without [newGuest] (consent withdrawn) no
-  // account is left on this device.
-  Future<void> deleteAccount({bool newGuest = true}) async {
-    await Request.rpc('delete_my_account');
-    await _auth.signOut(scope: SignOutScope.local);
-    if (!newGuest) {
-      _coins = 0;
-      _isVip = false;
-      _vipUntil = null;
-      _displayName = null;
-      notifyListeners();
-      return;
-    }
     await _newGuest();
     await refreshWallet();
   }

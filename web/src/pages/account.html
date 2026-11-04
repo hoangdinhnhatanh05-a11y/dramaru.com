@@ -89,40 +89,16 @@
         <p class="small muted" id="marketing-state" role="status"></p>
         <p class="small muted" id="pd-state"></p>
         <button type="button" class="link" id="consents-retry" hidden>Попробовать ещё раз</button>
-        <p class="small muted">Отозвать согласие на обработку персональных данных можно, удалив аккаунт ниже или написав на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>. Подробнее — в <a href="/consent/">тексте согласия</a> и <a href="/privacy/">Политике обработки персональных данных</a>.</p>
-        <button type="button" class="link danger" id="withdraw-open">Отозвать согласие на обработку данных</button>
+        <p class="small muted">Отозвать согласие на обработку персональных данных можно, написав на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>. Подробнее — в <a href="/consent/">тексте согласия</a> и <a href="/privacy/">Политике обработки персональных данных</a>.</p>
       </div>
 
       <div class="account-actions">
         <button type="button" class="btn btn-secondary" id="signout">Выйти</button>
-        <button type="button" class="btn btn-ghost danger" id="delete-open">Удалить аккаунт</button>
       </div>
     </div>
 
-    <div id="deleted" hidden>
-      <div class="alert success">Аккаунт удалён.</div>
-      <a class="btn btn-secondary" href="/">На главную</a>
-    </div>
   </div>
 </section>
-
-<dialog class="dialog" id="delete-dialog" aria-labelledby="delete-title">
-  <form method="dialog" id="delete-form">
-    <h2 id="delete-title">Удалить аккаунт?</h2>
-    <p id="delete-explanation">Аккаунт, ВИП-доступ, история просмотров и список сериалов будут удалены во всех приложениях. Восстановить аккаунт будет нельзя.</p>
-    <p class="alert info" id="delete-vip" hidden></p>
-    <p class="small muted">Если у вас есть оплаченный и неиспользованный ВИП-доступ, до удаления вы можете потребовать возврата денег по разделу 10 <a href="/terms/" target="_blank" rel="noopener">Пользовательского соглашения</a>: напишите на <a href="mailto:{{SUPPORT_EMAIL}}">{{SUPPORT_EMAIL}}</a>.</p>
-    <label class="check">
-      <input type="checkbox" id="delete-confirm">
-      <span>Я понимаю, что удаление необратимо</span>
-    </label>
-    <div class="alert error" id="delete-error" role="alert" hidden></div>
-    <div class="dialog-actions">
-      <button type="button" class="btn btn-secondary" id="delete-cancel">Отмена</button>
-      <button type="button" class="btn btn-danger" id="delete-submit" disabled>Удалить навсегда</button>
-    </div>
-  </form>
-</dialog>
 
 <dialog class="dialog" id="signout-dialog" aria-labelledby="signout-title">
   <h2 id="signout-title">Выйти из аккаунта?</h2><p>Сеанс в этом браузере будет завершён.</p>

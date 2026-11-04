@@ -34,13 +34,13 @@ Tài liệu đi kèm:
 
 ## 1. Bundle ID và tên
 
-Bundle ID hiện là `com.phimnganai.phimNganAi` (tên dự án cũ). Đổi **trước** lần tải lên đầu tiên,
-vì sau đó không đổi được nữa. Gợi ý: đảo ngược tên miền của bạn, ví dụ `ru.dramaru.app`.
+Bundle ID iOS là `com.dramaru.app`, thống nhất với applicationId Android.
+Giữ nguyên ID này khi tạo hồ sơ App Store Connect và tải bản build.
 
 1. Mở `app/ios/Runner.xcworkspace` bằng Xcode → target **Runner** → **Signing & Capabilities**:
    - chọn **Team** (tài khoản Apple Developer của bạn);
-   - **Bundle Identifier**: `ru.dramaru.app` (Xcode tự đăng ký App ID).
-2. Target **RunnerTests**: đổi tương ứng thành `ru.dramaru.app.RunnerTests`.
+   - **Bundle Identifier**: `com.dramaru.app` (Xcode tự đăng ký App ID).
+2. Target **RunnerTests**: đổi tương ứng thành `com.dramaru.app.RunnerTests`.
 
 Tên hiển thị dưới icon đã là **DramaRU** (`CFBundleDisplayName`).
 
@@ -58,10 +58,10 @@ Tên hiển thị dưới icon đã là **DramaRU** (`CFBundleDisplayName`).
 | Mục | Giá trị |
 | --- | --- |
 | Platforms | iOS |
-| Name | `DramaRU — короткие сериалы` (tối đa 30 ký tự) |
+| Name | `Dramaru` (hồ sơ đã tạo, Apple ID `6830851184`) |
 | Primary Language | Russian |
 | Bundle ID | chọn Bundle ID ở bước 1 |
-| SKU | `dramaru-ios` (mã nội bộ, không hiện ra ngoài) |
+| SKU | `dramaru-ios-001` (mã nội bộ, không hiện ra ngoài) |
 | User Access | Full Access |
 
 ## 3. Build và tải lên

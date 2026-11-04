@@ -13,7 +13,7 @@ Phần 5 đến 7 làm mỗi khi có phim mới.
 máy của bạn                Yandex Object Storage        Yandex Cloud CDN              app
 prepare-videos.sh  ──────► bucket phim-video ─────────► video.example.ru ◄──────────  (link có chữ ký,
 (ffmpeg: MP4 720x1280)     (chỉ CDN đọc được)          (Доступ по защищённому         hết hạn sau 6 giờ)
-upload-videos.mjs  ──────► bucket phim-covers ───────────────────────────────────►  ảnh bìa (link thường)
+upload-videos.mjs  ──────► bucket phim-covers ──► CDN ảnh ────────────────────────►  ảnh bìa (link thường)
                                                                                       ▲
 import-csv.mjs ──────────► Supabase: bảng episodes.video_path ── get_drama_list() ────┘
                            (server ký link cho tập đã mở khóa; tập đang khóa không có link)
@@ -64,6 +64,7 @@ Vào [console.yandex.cloud](https://console.yandex.cloud), chọn thư mục (fo
    YC_S3_SECRET=YCM...             # Секретный ключ
    YC_BUCKET=phim-video
    YC_COVERS_BUCKET=phim-covers
+   YC_COVERS_BASE_URL=https://images.dramaru.com  # tên miền CDN ảnh của server hiện tại
    ```
 
 ## 3. Chỉ cho CDN đọc bucket video
@@ -260,3 +261,13 @@ Nhập lại cùng một file không bị trùng: tập được nhận theo (ph
   video trên điện thoại vẫn dùng được. Link sống từ 6 giờ đến 6 giờ 10 phút.
 - Khi làm website sau này, phát video từ CDN trên trang web cần bật thêm CORS cho tên miền website trong
   cài đặt CDN («HTTP-заголовки и методы»).
+
+
+## CDN ảnh trên server hiện tại
+
+Server DramaRU dùng `images.dramaru.com` với nguồn `dramaru-covers`, cache 1 ngày.
+Cấu hình DNS/TLS và mã resource nằm trong [hướng dẫn server](../deploy/dramaru.com.md#cdn-ảnh-bìa).
+Đặt `YC_COVERS_BASE_URL=https://images.dramaru.com` cho CLI và `deploy/functions.env`.
+URL ảnh có `?v=`: MD5 cho script CLI, mã mới cho mỗi lần admin chuẩn bị tải ảnh.
+CDN phải giữ tham số `v` trong cache key. Việc tải file lên S3 vẫn dùng endpoint và
+chữ ký PUT cũ; chỉ link đọc ảnh được chuyển sang CDN.

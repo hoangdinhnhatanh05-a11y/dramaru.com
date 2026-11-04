@@ -283,14 +283,14 @@ class _Consent extends ChangeNotifier {
 
   // Withdrawal of the consent to personal data processing: the service
   // cannot work without it. The withdrawal is recorded first (the record is
-  // kept as evidence), then the account and its data are deleted and the
-  // app goes back to the consent screen. Throws when offline.
+  // kept as evidence), then this session ends and the app goes back to the
+  // consent screen. It does not delete the account. Throws when offline.
   Future<void> withdraw() async {
     final userId = account.userId;
     final version = await currentVersion();
     await flush();
     await _record(consentPdProcessing, version, false);
-    await account.deleteAccount(newGuest: false);
+    await _auth.signOut(scope: SignOutScope.local);
     _pending.removeWhere((p) => p.userId == null || p.userId == userId);
     _given = false;
     _outdated = false;

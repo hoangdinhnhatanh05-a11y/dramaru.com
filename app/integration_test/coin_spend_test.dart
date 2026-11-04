@@ -34,13 +34,18 @@ void main() {
     final price = quote['episode_price'] as int;
     expect(before, greaterThanOrEqualTo(price));
     await openDramaBySearch(tester, title);
-    final confirm = find.byKey(const Key('unlock-single'));
-    await pumpUntil(tester, () => visible(confirm),
-        reason: 'coin price confirmation');
+    final confirm = find.byKey(const Key('coin-unlock-open'));
+    await pumpUntil(
+        tester, () => visible(find.text(l10n.unlockThisEpisode(price))),
+        reason: 'inline coin price');
+    await tester.pump(const Duration(seconds: 1));
+    expect(account.coins, before,
+        reason: 'entering a locked episode never charges');
+    expect(find.byType(SimpleDialog), findsNothing);
     expect(find.text(l10n.unlockTopUp), findsNothing);
     expect(anyVideoPlaying(), isFalse);
     // VIP stays a separate, usable option even when buying passes is paused.
-    await tester.tap(find.byKey(const Key('unlock-vip')));
+    await tester.tap(find.byKey(const Key('vip-access-open')));
     await pumpUntil(
         tester, () => visible(find.byKey(const Key('vip-access-sheet'))),
         reason: 'VIP benefits and access status');
@@ -53,17 +58,8 @@ void main() {
     await pumpUntil(
         tester, () => !visible(find.byKey(const Key('vip-access-sheet'))),
         reason: 'return from VIP');
-    await tester.tap(find.byKey(const Key('coin-unlock-open')));
-    await pumpUntil(tester, () => visible(confirm),
-        reason: 'coin confirmation after VIP');
-    // Dismissing the quote must not charge, and a visible button can reopen it.
-    await tester.tapAt(const Offset(12, 80));
-    await tester.pumpAndSettle();
     expect(account.coins, before);
-    expect(confirm, findsNothing);
-    await tester.tap(find.byKey(const Key('coin-unlock-open')));
-    await pumpUntil(tester, () => visible(confirm),
-        reason: 'reopened price confirmation');
+    expect(find.byType(SimpleDialog), findsNothing);
     await tester.tap(confirm);
     await pumpUntil(tester, () => account.coins == before - price,
         reason: 'one debit');
@@ -81,6 +77,7 @@ void main() {
     expect(account.coins, before - price,
         reason: 'reopening does not charge again');
     expect(confirm, findsNothing);
+    expect(find.byType(SimpleDialog), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const Key('player-back')));
     await tester.pump(const Duration(milliseconds: 400));

@@ -438,11 +438,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileGuest => 'Гость';
 
   @override
-  String get profileNotSaved => 'Аккаунт не сохранён';
+  String get profileNotSaved => 'Гостевой просмотр без сохранения данных';
 
   @override
   String get profileNotSavedCoins =>
-      'Аккаунт не сохранён: монеты и ВИП только на этом устройстве';
+      'Войдите, чтобы получать монеты и сохранять данные';
 
   @override
   String profileId(String id) {
@@ -703,7 +703,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get storeSaveAccountReason =>
-      'Чтобы оплатить, сохраните аккаунт: на эту почту придёт электронный чек, а покупки сохранятся при смене телефона.';
+      'Войдите или зарегистрируйтесь, чтобы оформить покупку и сохранить доступ в аккаунте.';
 
   @override
   String get storeProductUnavailable => 'Этот пакет сейчас недоступен';
@@ -767,7 +767,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get accountSheetTitleSave => 'Сохранить аккаунт';
 
   @override
-  String get accountSheetTitleLogin => 'Вход';
+  String get accountSheetTitleLogin => 'Вход / Регистрация';
 
   @override
   String get accountSheetTitlePassword => 'Вход с паролем';
@@ -782,7 +782,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountSheetSubtitleLogin =>
-      'Введите электронную почту аккаунта — мы отправим на неё код из 6 цифр.';
+      'Введите электронную почту — мы отправим код из 6 цифр. Если аккаунта ещё нет, он будет создан после подтверждения почты.';
 
   @override
   String get accountSheetSubtitlePassword =>
@@ -881,11 +881,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get authErrorSignInFailed => 'Не удалось войти. Попробуйте позже.';
 
   @override
+  String get consentReaderIntro =>
+      'Вы можете смотреть бесплатные серии как гость. Чтобы сохранять историю и избранное и пользоваться доступом своего аккаунта, войдите по электронной почте.';
+
+  @override
   String get consentWelcome => 'Добро пожаловать!';
 
   @override
   String get consentIntro =>
-      'Чтобы начать просмотр, мы создадим для вас гостевой аккаунт: в нём хранятся «Мой список» и история просмотра. Для этого нужно ваше согласие на обработку персональных данных.';
+      'Вы можете смотреть бесплатные серии как гость. Чтобы получать монеты, сохранять историю и избранное, пользоваться ВИП, войдите или зарегистрируйтесь по электронной почте.';
 
   @override
   String get consentPd => 'Я даю согласие на обработку персональных данных';
@@ -1214,4 +1218,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recoDocuments => 'Документы';
+
+  @override
+  String get guestViewOnlyHint =>
+      'Гостям доступны бесплатные серии. Войдите или зарегистрируйтесь, чтобы получать монеты, сохранять историю и избранное, пользоваться ВИП.';
+
+  @override
+  String get unlockPriceChanged =>
+      'Цена изменилась. Проверьте новую цену и нажмите ещё раз.';
 }

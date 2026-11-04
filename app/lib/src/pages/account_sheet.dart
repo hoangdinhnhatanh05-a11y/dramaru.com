@@ -3,17 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 
-enum AccountSheetMode {
-  // attach an email to the current (anonymous) account
-  save,
-  // sign in to an existing account on this phone
-  login,
-}
+// A single flow handles both existing and new email accounts.
+enum AccountSheetMode { login }
 
 // Email + 6-digit code, or email + password for accounts that have one (the
 // App Store review demo account). Returns true when the viewer is signed in
@@ -48,7 +43,6 @@ class _AccountSheetState extends State<_AccountSheet> {
   final _email = TextEditingController();
   final _code = TextEditingController();
   final _password = TextEditingController();
-  late AccountSheetMode _mode = widget.mode;
   bool _codeSent = false;
   bool _withPassword = false;
   bool _busy = false;
@@ -56,7 +50,7 @@ class _AccountSheetState extends State<_AccountSheet> {
   int _resendIn = 0;
   Timer? _resendTimer;
 
-  String get _address => _email.text.trim();
+  String get _address => _email.text.trim().toLowerCase();
 
   bool get _validEmail =>
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_address);
@@ -99,7 +93,10 @@ class _AccountSheetState extends State<_AccountSheet> {
 
   void _done(String message) {
     Fluttertoast.showToast(msg: message);
-    if (mounted) {
+    // StartGate may already have popped this sheet on an identity change.
+    // It stays mounted during the closing animation; another pop would then
+    // remove home (or a newly opened route), leaving the viewer with no page.
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
       Navigator.pop(context, true);
     }
   }
@@ -111,7 +108,7 @@ class _AccountSheetState extends State<_AccountSheet> {
       return l10n.authErrorNetwork;
     }
     return switch (e.code) {
-      'otp_disabled' || 'user_not_found' => l10n.authErrorNoAccount,
+      'user_not_found' => l10n.authErrorNoAccount,
       'otp_expired' => l10n.authErrorBadCode,
       'invalid_credentials' => l10n.authErrorBadCredentials,
       'email_not_confirmed' => l10n.authErrorEmailNotConfirmed,
@@ -131,32 +128,14 @@ class _AccountSheetState extends State<_AccountSheet> {
     }
     await _run(() async {
       try {
-        if (_mode == AccountSheetMode.save) {
-          final needsCode = await account.sendLinkCode(_address);
-          if (!needsCode) {
-            _done(l10n.accountSaved);
-            return;
-          }
-        } else {
-          await account.sendLoginCode(_address);
-        }
+        await account.sendLoginCode(_address);
         if (!mounted) return;
         _code.clear();
         setState(() => _codeSent = true);
         _startResendTimer();
       } on AuthException catch (e) {
         if (!mounted) return;
-        if (_mode == AccountSheetMode.save && e.code == 'email_exists') {
-          setState(() {
-            _mode = AccountSheetMode.login;
-            _error = hasCoinFeatures
-                ? l10n.accountEmailTaken
-                : l10n.accountEmailTakenReader;
-          });
-        } else {
-          setState(
-              () => _error = _authError(l10n, e, l10n.authErrorSendFailed));
-        }
+        setState(() => _error = _authError(l10n, e, l10n.authErrorSendFailed));
       } catch (e) {
         if (!mounted) return;
         setState(() => _error = l10n.authErrorNetwork);
@@ -173,13 +152,8 @@ class _AccountSheetState extends State<_AccountSheet> {
     }
     await _run(() async {
       try {
-        if (_mode == AccountSheetMode.save) {
-          await account.verifyLinkCode(_address, code);
-          _done(l10n.accountSaved);
-        } else {
-          await account.verifyLoginCode(_address, code);
-          _done(l10n.accountSignedIn);
-        }
+        await account.verifyLoginCode(_address, code);
+        _done(l10n.accountSignedIn);
       } on AuthException catch (e) {
         if (!mounted) return;
         setState(() => _error = _authError(l10n, e, l10n.authErrorBadCode));
@@ -238,22 +212,14 @@ class _AccountSheetState extends State<_AccountSheet> {
     if (_withPassword) {
       return l10n.accountSheetTitlePassword;
     }
-    return _mode == AccountSheetMode.save
-        ? l10n.accountSheetTitleSave
-        : l10n.accountSheetTitleLogin;
+    return l10n.accountSheetTitleLogin;
   }
 
   String _subtitle(AppLocalizations l10n) {
     if (_withPassword) {
       return l10n.accountSheetSubtitlePassword;
     }
-    if (_mode == AccountSheetMode.login) {
-      return l10n.accountSheetSubtitleLogin;
-    }
-    return widget.reason ??
-        (hasCoinFeatures
-            ? l10n.accountSheetSubtitleSave
-            : l10n.accountSheetSubtitleSaveReader);
+    return widget.reason ?? l10n.accountSheetSubtitleLogin;
   }
 
   @override
@@ -387,16 +353,15 @@ class _AccountSheetState extends State<_AccountSheet> {
               ),
             ),
           // secondary option for accounts with a password (App Store review)
-          if (_mode == AccountSheetMode.login)
-            Center(
-              child: TextButton(
-                onPressed: _busy ? null : _togglePassword,
-                style: TextButton.styleFrom(foregroundColor: kMuted),
-                child: Text(_withPassword
-                    ? l10n.accountUseCode
-                    : l10n.accountUsePassword),
-              ),
+          Center(
+            child: TextButton(
+              onPressed: _busy ? null : _togglePassword,
+              style: TextButton.styleFrom(foregroundColor: kMuted),
+              child: Text(_withPassword
+                  ? l10n.accountUseCode
+                  : l10n.accountUsePassword),
             ),
+          ),
         ],
       ),
     );

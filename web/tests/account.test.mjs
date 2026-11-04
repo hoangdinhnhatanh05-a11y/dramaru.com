@@ -84,18 +84,15 @@ test('wallet failures show an unknown balance and recover on refresh',async()=>{
   p.state.walletError=false;p.$('#account-refresh').click();await tick();
   assert.match(p.$('#coin-balance').textContent,/100/);assert.equal(p.$('#vip-action').hidden,false);
 });
-test('withdrawal requires confirmation, records withdrawal before delete, and preserves retry state',async()=>{
-  const p=await accountPage({deleteError:true});
-  p.$('#withdraw-open').click();p.$('#delete-submit').click();await tick();
+test('account deletion is absent and signout only ends the session',async()=>{
+  const p=await accountPage();
+  assert.equal(p.$('#delete-open'),null);
+  assert.equal(p.$('#delete-dialog'),null);
+  assert.equal(p.$('#withdraw-open'),null);
+  p.$('#signout').click();
+  p.$('#signout-confirm').click();await tick();
   assert.equal(p.state.calls.filter(([name])=>name==='delete_my_account').length,0);
-  p.$('#delete-confirm').checked=true;p.$('#delete-confirm').dispatchEvent(new p.window.Event('change'));
-  p.$('#delete-submit').click();await tick();
-  const actions=p.state.calls.filter(([name])=>['record_consent','delete_my_account','signout'].includes(name));
-  assert.equal(actions[0][0],'record_consent');assert.equal(actions[0][1].p_granted,false);assert.equal(actions[1][0],'delete_my_account');
-  assert.match(p.$('#delete-error').textContent,/Согласие отозвано/);
-  p.state.deleteError=false;p.$('#delete-submit').click();await tick();
-  assert.equal(p.state.calls.filter(([name])=>name==='record_consent').length,1);
-  assert.equal(p.$('#deleted').hidden,false);
+  assert.equal(p.state.calls.filter(([name])=>name==='signout').length,1);
 });
 test('signout waits for confirmation and affects only this browser',async()=>{
   const p=await accountPage();p.$('#signout').click();await tick();

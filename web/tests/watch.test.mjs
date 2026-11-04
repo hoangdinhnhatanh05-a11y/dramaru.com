@@ -20,11 +20,24 @@ async function player(t, options = {}) {
   const $ = (s) => document.querySelector(s);
   const video = $('#video');
   const calls = [];
-  const state = { now: 0, time: 0, duration: 40, paused: true, ended: false };
+  const state = { now: 0, time: 0, duration: 40, paused: true, ended: false, playCalls: 0 };
   const row = { id: ID, title: 'Тестовый сериал', tags: ['animal', 'sex'], age_rating: 16, season_group: options.seasons ? 'series' : null, season_number: 1 };
   const episodes = [1, 2].map((order) => ({ vid: `${ID.slice(0, -1)}${order + 2}`, order, vip: false, play_url: `https://video.example.test/${order}.mp4` }));
   if(options.locked) episodes[1]={...episodes[1],vip:true,play_url:null};
   const env = { user: options.guest ? null : { id: 'viewer' }, hooks: {}, progress: options.progress, episodes, related: options.related ?? [] };
+  const hlsInstances = [];
+  if (options.hls) {
+    episodes.forEach(e => { e.play_url = e.play_url.replace('.mp4', '.m3u8'); });
+    window.Hls = class {
+      static isSupported() { return true; }
+      static Events = { ERROR: 'error' };
+      constructor() { this.destroyed = false; hlsInstances.push(this); }
+      on() {}
+      loadSource(url) { this.url = url; }
+      attachMedia() {}
+      destroy() { this.destroyed = true; }
+    };
+  }
   const location = new URL(`http://127.0.0.1:8080${watchUrl(ID, options.episode ?? 1, { resume: options.resume })}`);
   const assigned = [];
   location.assign = (url) => assigned.push(url);
@@ -57,7 +70,11 @@ async function player(t, options = {}) {
     duration: { get: () => state.duration }, paused: { get: () => state.paused }, ended: { get: () => state.ended },
     src: { get: () => video.getAttribute('src'), set: (v) => video.setAttribute('src', v) },
   });
-  video.play = async () => { state.paused = false; state.ended = false; emit('play'); emit('playing'); };
+  video.play = async () => {
+    state.playCalls++;
+    await env.playGate?.promise;
+    state.paused = false; state.ended = false; emit('play'); emit('playing');
+  };
   video.pause = () => { const wasPlaying = !state.paused; state.paused = true; if (wasPlaying) emit('pause'); };
   video.load = () => { state.time = 0; state.ended = false; };
   for (const dialog of document.querySelectorAll('dialog')) {
@@ -89,7 +106,13 @@ async function player(t, options = {}) {
   await entry.evaluate();
   await tick();
   const click = async (s) => { $(s).click(); await tick(); };
-  return { $, video, state, env, calls, location, assigned, click, emit,
+  return { $, video, state, env, calls, location, assigned, click, emit, hlsInstances,
+    visibility: async (hidden) => {
+      Object.defineProperty(document, 'hidden', {value: hidden, configurable: true});
+      document.dispatchEvent(new window.Event('visibilitychange')); await tick();
+    },
+    pagehide: async () => { window.dispatchEvent(new window.Event('pagehide')); await tick(); },
+    pageshow: async () => { window.dispatchEvent(new window.Event('pageshow')); await tick(); },
     online: async () => { window.dispatchEvent(new window.Event('online')); await tick(); },
     focus: async () => { window.dispatchEvent(new window.Event('focus')); await tick(); },
     metadata: async () => { emit('loadedmetadata'); await tick(); },
@@ -365,4 +388,110 @@ test('VIP remains an alternative when a viewer cannot afford the coin quote', as
   assert.equal(p.$('#unlock-vip').hasAttribute('hidden'), false);
   await p.click('#unlock-vip');
   assert.equal(p.calls.some(c => c.name.startsWith('unlock_episodes')), false);
+});
+
+test('hiding a playing tab stops audio; showing it does not autoplay', async (t) => {
+  const p = await player(t); await p.metadata(); await p.video.play();
+  p.state.time = 12;
+  await p.visibility(true);
+  assert.equal(p.state.paused, true);
+  assert.ok(p.calls.some(c => c.name === 'save_progress' && c.payload.p_position_seconds === 12));
+  await p.visibility(false);
+  assert.equal(p.state.paused, true);
+  await p.video.play();
+  assert.equal(p.state.paused, false, 'manual playback still works after returning');
+});
+
+test('late play completion cannot restart audio after a quick hide/show cycle', async (t) => {
+  const p = await player(t);
+  await p.click('#next');
+  p.env.playGate = deferred();
+  await p.metadata();
+  assert.equal(p.state.playCalls, 1);
+  await p.visibility(true); await p.visibility(false);
+  p.env.playGate.resolve(); await tick();
+  assert.equal(p.state.paused, true);
+});
+
+test('a new explicit play is not cancelled by an older play promise', async (t) => {
+  const p = await player(t);
+  await p.click('#next');
+  const old = p.env.playGate = deferred();
+  await p.metadata();
+  await p.visibility(true); await p.visibility(false);
+  p.env.playGate = null;
+  await p.click('#prev'); await p.metadata();
+  assert.equal(p.state.paused, false);
+  old.resolve(); await tick();
+  assert.equal(p.state.paused, false);
+  await p.visibility(true);
+  assert.equal(p.state.paused, true);
+});
+
+test('delayed episode fetch after leaving and returning cannot autoplay', async (t) => {
+  const p = await player(t); await p.metadata(); await p.video.play();
+  const request = deferred();
+  p.env.hooks.get_drama_list = () => request.promise;
+  await p.click('#next');
+  await p.visibility(true); await p.visibility(false);
+  request.resolve({data: p.env.episodes}); await tick();
+  await p.metadata();
+  assert.match(p.video.src, /2\.mp4$/);
+  assert.equal(p.state.paused, true);
+  assert.equal(p.state.playCalls, 1);
+});
+
+test('late metadata and seek events after hiding never autoplay', async (t) => {
+  const p = await player(t);
+  await p.click('#next');
+  await p.visibility(true); await p.visibility(false);
+  await p.metadata(); p.emit('seeked'); await tick();
+  assert.equal(p.state.playCalls, 0);
+  assert.equal(p.state.paused, true);
+});
+
+test('pagehide detaches media and discards an in-flight episode request', async (t) => {
+  const p = await player(t); await p.metadata(); await p.video.play();
+  const request = deferred();
+  p.env.hooks.get_drama_list = () => request.promise;
+  await p.click('#next'); await p.pagehide();
+  request.resolve({data: p.env.episodes}); await tick();
+  await p.metadata();
+  assert.equal(p.video.getAttribute('src'), null);
+  assert.equal(p.state.paused, true);
+});
+
+test('pagehide destroys HLS; back/forward restoration preserves position without autoplay', async (t) => {
+  const p = await player(t, {hls: true}); await p.metadata(); await p.video.play();
+  p.state.time = 17;
+  await p.pagehide();
+  assert.equal(p.state.paused, true);
+  assert.ok(p.hlsInstances.every(hls => hls.destroyed));
+  await p.pageshow(); await p.metadata();
+  assert.equal(p.video.currentTime, 17);
+  assert.equal(p.state.paused, true);
+  assert.equal(p.hlsInstances.filter(hls => !hls.destroyed).length, 1);
+  await p.video.play();
+  assert.equal(p.state.paused, false);
+});
+
+test('following a navigation link stops audio before the next page loads', async (t) => {
+  const p = await player(t); await p.metadata(); await p.video.play();
+  await p.click('.crumbs a');
+  assert.equal(p.state.paused, true);
+  assert.equal(p.video.getAttribute('src'), null);
+});
+
+test('rapid episode changes and tab switches always finish silent when hidden', async (t) => {
+  const p = await player(t); await p.metadata();
+  for (let i = 0; i < 20; i++) {
+    await p.visibility(false);
+    await p.click(i % 2 ? '#prev' : '#next');
+    await p.metadata();
+    assert.equal(p.state.paused, false);
+    await p.visibility(true);
+    assert.equal(p.state.paused, true);
+  }
+  await p.video.play();
+  assert.equal(p.state.paused, true, 'even a late native play event is stopped while hidden');
 });

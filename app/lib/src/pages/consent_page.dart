@@ -111,16 +111,17 @@ class _ConsentPageState extends State<ConsentPage> {
                     Text(
                         consent.outdated
                             ? l10n.consentUpdatedIntro
-                            : l10n.consentIntro,
+                            : (hasCoinFeatures
+                                ? l10n.consentIntro
+                                : l10n.consentReaderIntro),
                         key: const Key('consent-intro'),
                         style: const TextStyle(color: kMuted, height: 1.35)),
                     const SizedBox(height: 20),
                     _CheckRow(
                       key: const Key('consent-pd'),
                       value: _pd,
-                      onChanged: _busy
-                          ? null
-                          : (value) => setState(() => _pd = value),
+                      onChanged:
+                          _busy ? null : (value) => setState(() => _pd = value),
                       label: _pdLabel(l10n),
                     ),
                     const SizedBox(height: 4),

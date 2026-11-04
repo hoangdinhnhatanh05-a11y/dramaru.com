@@ -6,6 +6,9 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/meta/video_meta.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 
 class PlayerController {
+  PlayerController({this.canPlay});
+
+  final bool Function()? canPlay;
   final List<DramaItem> videoList = [];
 
   // 存储一份数据的冗余，方便快速查找，直接查找VideoController, 开销会比较大
@@ -34,9 +37,16 @@ class PlayerController {
     }
   }
 
+  void pauseAll() {
+    for (final controller in videoControllers.values) {
+      controller.pause();
+    }
+  }
+
   // 设置当前播放的视频
   void setCurVideoVidByIndex(int index) {
     final videoMeta = videoList[index].videoMeta;
+    if (_curVideoVid != videoMeta.vid) pauseAll();
     _curVideoVid = videoMeta.vid;
   }
 
@@ -61,6 +71,8 @@ class PlayerController {
       videoControllers[videoMeta.vid!] = VideoController(
           videoMeta: videoMeta,
           dramaMeta: video.dramaMeta,
+          canPlay: () =>
+              _curVideoVid == videoMeta.vid && (canPlay?.call() ?? true),
           refreshVideo: () async {
             final owner = account.userId;
             final rows = await Request.rpc(
@@ -118,7 +130,7 @@ class PlayerController {
   }
 
   void dispose() {
-    pauseCurrentVideo();
+    pauseAll();
     clearVideos();
   }
 }

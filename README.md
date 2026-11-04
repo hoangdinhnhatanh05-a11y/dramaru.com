@@ -58,12 +58,12 @@ Người xem ở Nga
   Phim 18+ hỏi «Мне исполнилось 18 лет» một lần trên mỗi máy trước khi phát.
 - **Báo lỗi tập phim**: nút cờ trong trình phát/đề xuất, chọn loại lỗi và thêm mô tả; tự gắn phim,
   số tập và vị trí xem. Chỉ admin xem và xử lý, không hiển thị công khai.
-- **Tài khoản**: mở app là có tài khoản khách, sau khi đồng ý xử lý dữ liệu. Lưu tài khoản / đăng nhập bằng
-  **email + mã 6 số** (không SMS, không mật khẩu). Đăng xuất, **xóa tài khoản** (Apple bắt buộc).
+- **Tài khoản**: khách chỉ xem các tập miễn phí. Một luồng **email + mã 6 số** dùng chung cho đăng nhập
+  và đăng ký; email mới được xác nhận rồi mới có ví xu, thưởng, VIP, yêu thích và lịch sử xem.
+  Đăng xuất giữ nguyên tài khoản. Đã bỏ chức năng tự xóa tài khoản ở app/web và vô hiệu hóa API xóa.
 - **Đồng ý theo 152-ФЗ**: màn hình đầu tiên có ô đồng ý bắt buộc, ô nhận tin (tùy chọn), link Соглашение,
   Политика, Согласие và dòng xác nhận đủ 16 tuổi. Mọi lần đồng ý / rút lại được ghi vào bảng `consents`
-  (phiên bản văn bản, thời điểm, IP). Văn bản đổi phiên bản thì app hỏi lại. Trong hồ sơ: bật/tắt nhận tin,
-  rút lại đồng ý (kèm xóa tài khoản).
+  (phiên bản văn bản, thời điểm, IP). Văn bản đổi phiên bản thì app hỏi lại. Trong hồ sơ: bật/tắt nhận tin; yêu cầu về dữ liệu qua bộ phận hỗ trợ.
 - **Tìm kiếm** theo tên. Chữ trong app theo luật tiếng Nga 168-ФЗ: «ВИП», «почта» thay cho chữ Latin.
 
 ## Chạy thử trên máy Mac
@@ -151,6 +151,6 @@ nằm trong bảng `store_products`.
 - Nộp bản Android đã kiểm thử lên RuStore / Google Play theo cấu hình cửa hàng.
 - Nút «Управление аккаунтом» dẫn ra trang web trong app iOS: cần Apple cấp External Link Account
   Entitlement trước (xem `app/env/README.md`).
-- Đổi Bundle ID `com.phimnganai.phimNganAi` và icon tạm trước lần tải lên App Store đầu tiên.
+- Kiểm tra icon trước lần tải lên App Store đầu tiên; Bundle ID iOS đã là `com.dramaru.app`, thống nhất với Android.
 - Luật sư xem lại văn bản pháp lý và việc đăng nhập bằng email theo 149-ФЗ (`docs/legal/`).
 - Thông báo đẩy khi có tập mới, thống kê lượt xem và doanh thu.

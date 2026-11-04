@@ -6,6 +6,7 @@ import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/drama_grid.dart';
+import 'package:phim_ngan_ai/src/widgets/account_required_prompt.dart';
 
 // "Мой список" tab: dramas being watched and dramas the viewer saved.
 class MyListPage extends StatefulWidget {
@@ -55,6 +56,9 @@ class _MyListPageState extends State<MyListPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.loadData == null && !account.isRegistered) {
+      return const Center(child: AccountRequiredPrompt());
+    }
     final l10n = context.l10n;
     final padding = MediaQuery.of(context).padding;
     return FutureBuilder(

@@ -30,7 +30,9 @@ class VideoController extends ChangeNotifier {
   Future<void>? _initFuture;
   Future<void>? _retryFuture;
   int _seekRevision = 0;
+  int _playRevision = 0;
   final Future<VideoMeta> Function()? refreshVideo;
+  final bool Function()? canPlay;
 
   bool _didStartToPlay = false;
   PlaybackEngagement _engagement = PlaybackEngagement();
@@ -82,12 +84,16 @@ class VideoController extends ChangeNotifier {
       required this.dramaMeta,
       this.source,
       this.refreshVideo,
+      this.canPlay,
       ScreenProtectionService? protection})
       : _protection = protection ?? screenProtection {
     _protection.addListener(_onProtectionChanged);
   }
 
   final ScreenProtectionService _protection;
+
+  bool get _allowed =>
+      !_disposed && !_protection.blocked && (canPlay?.call() ?? true);
 
   void _onProtectionChanged() {
     if (_protection.blocked) pause();
@@ -141,9 +147,11 @@ class VideoController extends ChangeNotifier {
       }
       await player.setLooping(_looping);
       await player.setPlaybackSpeed(speed.speed);
+      if (_player != player) return;
       if (_resumeAt > Duration.zero) {
         await player.seekTo(_resumeAt);
       }
+      if (_player != player) return;
       _didVideoReady = true;
       _loadStatus = LoadState.playable;
       _notify();
@@ -162,9 +170,10 @@ class VideoController extends ChangeNotifier {
   }
 
   Future<void> play() async {
-    if (source == null || _disposed || _protection.blocked) {
+    if (source == null || !_allowed) {
       return;
     }
+    final revision = ++_playRevision;
     _wantPlay = true;
     if (!_didStartToPlay) {
       _didStartToPlay = true;
@@ -172,21 +181,30 @@ class VideoController extends ChangeNotifier {
     }
     await init();
     final player = _player;
-    if (!_wantPlay ||
-        _protection.blocked ||
+    if (revision != _playRevision ||
+        !_wantPlay ||
+        !_allowed ||
         player == null ||
         !player.value.isInitialized) {
       return;
     }
+    await player.setVolume(1);
+    if (revision != _playRevision || !_wantPlay || !_allowed) return;
     _completedNotified = false;
     await player.play();
-    // Capture can begin while the platform play call is in flight.
-    if (_protection.blocked || !_wantPlay || _disposed) await player.pause();
+    // The tab/route/player can change while a native play call is in flight.
+    if (!_allowed || !_wantPlay || _player != player) {
+      await player.setVolume(0);
+      await player.pause();
+    }
   }
 
   pause() {
+    _playRevision++;
     _wantPlay = false;
     _engagement.discontinuity();
+    // Keep an in-flight native play silent even before its Future completes.
+    _player?.setVolume(0);
     _player?.pause();
   }
 
@@ -196,8 +214,9 @@ class VideoController extends ChangeNotifier {
       return;
     }
     final value = player.value;
-    if (_protection.blocked && value.isPlaying) {
+    if ((!_allowed || !_wantPlay) && value.isPlaying) {
       pause();
+      return;
     }
     if (value.hasError) {
       _logger.e('video error: ${value.errorDescription}');
@@ -226,7 +245,8 @@ class VideoController extends ChangeNotifier {
                 !value.isBuffering &&
                 !_protection.blocked,
             speed: value.playbackSpeed) &&
-        owner != null) {
+        owner != null &&
+        account.isRegistered) {
       unawaited(Request.rpc('record_play', {'p_episode_id': videoMeta.vid})
           .catchError((_) => null));
     }
@@ -242,7 +262,8 @@ class VideoController extends ChangeNotifier {
 
     positionDuration =
         value.buffered.isEmpty ? Duration.zero : value.buffered.last.end;
-    if (!_protection.blocked &&
+    if (_allowed &&
+        _wantPlay &&
         !_looping &&
         value.isCompleted &&
         !_completedNotified) {
@@ -257,6 +278,8 @@ class VideoController extends ChangeNotifier {
   // Frees the native player but keeps the metadata, so a far-away page in a
   // long feed does not hold memory. The next play() creates it again.
   Future<void> release() async {
+    pause();
+    _seekRevision++;
     final player = _player;
     if (player == null) {
       return;
@@ -280,14 +303,19 @@ class VideoController extends ChangeNotifier {
   }
 
   // after a network or source error: rebuild the player and play again
-  Future<void> retry() =>
-      _retryFuture ??= _retry().whenComplete(() => _retryFuture = null);
+  Future<void> retry() {
+    if (!_allowed) return Future.value();
+    return _retryFuture ??= _retry().whenComplete(() => _retryFuture = null);
+  }
 
   Future<void> _retry() async {
+    final released = release();
+    final revision = _playRevision;
     try {
-      await release();
+      await released;
+      if (!_allowed || revision != _playRevision) return;
       final fresh = await refreshVideo?.call();
-      if (_disposed) return;
+      if (!_allowed || revision != _playRevision) return;
       if (fresh != null) {
         videoMeta = fresh;
         source = fresh.vip == true ? null : fresh.playUrl;
@@ -295,7 +323,7 @@ class VideoController extends ChangeNotifier {
       }
       await play();
     } catch (_) {
-      if (!_disposed) {
+      if (_allowed && revision == _playRevision) {
         _playStatus = PlaybackState.error;
         _loadStatus = LoadState.error;
         _notify();
@@ -358,6 +386,8 @@ class VideoController extends ChangeNotifier {
 
   @override
   void dispose() {
+    pause();
+    _seekRevision++;
     _disposed = true;
     _protection.removeListener(_onProtectionChanged);
     final player = _player;

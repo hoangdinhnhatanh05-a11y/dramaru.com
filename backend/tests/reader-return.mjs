@@ -1,5 +1,5 @@
 // iOS Simulator only, with disposable local fixtures and no bank calls.
-// --spend: native coin confirmation; --coins: access bought while the reader is away.
+// --spend: inline coin unlocking; --coins: access bought while the reader is away.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -85,7 +85,7 @@ try {
   });
   if (grantError) throw grantError;
   assert.equal(code, 0, 'Reader return integration failed');
-  console.log(spendCoins ? 'PASS: native coin confirmation debited once and started playback with purchases disabled.'
+  console.log(spendCoins ? 'PASS: inline button debited once and started playback; entering the episode and VIP never charged.'
     : `PASS: returning to the reader app refreshed ${coinAccess ? 'the episode opened with coins elsewhere' : 'VIP'} and started playback.`);
 } finally {
   await checked(service.from('dramas').delete().eq('id', fixture));

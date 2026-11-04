@@ -3,6 +3,7 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
+import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 
 // Seven-day check-in strip with the claim button.
@@ -144,7 +145,7 @@ class _CheckinCardState extends State<CheckinCard> {
 
 // Shown once per launch when today's reward is still waiting.
 Future<void> showCheckinPopupIfNeeded(BuildContext context) async {
-  if (!dailyRewardsEnabled) return;
+  if (!dailyRewardsEnabled || !account.isRegistered) return;
   try {
     final status = await library.checkinStatus();
     if (status.claimedToday ||

@@ -7,7 +7,7 @@ import 'package:loader_overlay/loader_overlay.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
-import 'package:phim_ngan_ai/src/pages/account_sheet.dart';
+import 'package:phim_ngan_ai/src/widgets/account_required_prompt.dart';
 import 'package:phim_ngan_ai/src/pages/consent_page.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
@@ -88,7 +88,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _run(Future<void> Function() action, String done) async {
     final failed = context.l10n.somethingWentWrong;
-    context.loaderOverlay.show();
+    // Signing out replaces this account's profile before the request finishes.
+    // Keep the global overlay handle so it can be dismissed after disposal.
+    final overlay = context.loaderOverlay..show();
     try {
       await action();
       Fluttertoast.showToast(msg: done);
@@ -96,9 +98,7 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (e) {
       Fluttertoast.showToast(msg: failed);
     } finally {
-      if (mounted) {
-        context.loaderOverlay.hide();
-      }
+      overlay.hide();
     }
   }
 
@@ -121,58 +121,11 @@ class _ProfilePageState extends State<ProfilePage> {
     return ok == true;
   }
 
-  Future<void> _signIn() async {
-    await showAccountSheet(context, AccountSheetMode.login);
-    if (mounted) setState(() => _generation++);
-  }
-
   Future<void> _signOut() async {
     final l10n = context.l10n;
     if (await _confirm(l10n.signOutTitle, l10n.signOutBody(account.email ?? ''),
         l10n.menuSignOut)) {
       await _run(account.signOut, l10n.signedOut);
-    }
-  }
-
-  Future<void> _deleteAccount() async {
-    final l10n = context.l10n;
-    final data =
-        hasCoinFeatures ? l10n.deleteAccountData : l10n.deleteAccountDataReader;
-    final warning = account.isAnonymous
-        ? l10n.deleteAccountGuestWarning(data)
-        : [
-            l10n.deleteAccountWarning(account.email ?? '', data),
-            if (store.usesStoreBilling && purchasesEnabled)
-              l10n.deleteAccountStoreNote,
-          ].join(' ');
-    if (await _confirm(l10n.deleteAccountTitle, warning, l10n.deleteForever)) {
-      await _run(account.deleteAccount, l10n.accountDeleted);
-    }
-  }
-
-  // The service cannot work without the consent to personal data
-  // processing: withdrawing it deletes the account and goes back to the
-  // consent screen.
-  Future<void> _withdrawConsent() async {
-    final l10n = context.l10n;
-    final data =
-        hasCoinFeatures ? l10n.deleteAccountData : l10n.deleteAccountDataReader;
-    if (!await _confirm(l10n.withdrawConsentTitle,
-        l10n.withdrawConsentBody(data), l10n.withdrawConsentAction)) {
-      return;
-    }
-    if (!mounted) {
-      return;
-    }
-    // the profile is gone once the consent screen is back
-    final overlay = context.loaderOverlay..show();
-    try {
-      await consent.withdraw();
-      Fluttertoast.showToast(msg: l10n.consentWithdrawn);
-    } catch (e) {
-      Fluttertoast.showToast(msg: l10n.somethingWentWrong);
-    } finally {
-      overlay.hide();
     }
   }
 
@@ -201,8 +154,9 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               _header(),
               const SizedBox(height: 16),
-              if (coinWalletEnabled) _walletRow() else _vipCard(),
-              if (dailyRewardsEnabled) ...[
+              if (account.isRegistered)
+                if (coinWalletEnabled) _walletRow() else _vipCard(),
+              if (account.isRegistered && dailyRewardsEnabled) ...[
                 const SizedBox(height: 16),
                 CheckinCard(key: ValueKey(_generation)),
               ],
@@ -217,6 +171,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _header() {
     final l10n = context.l10n;
+    if (!account.isRegistered) return const AccountRequiredPrompt();
     final name = account.isAnonymous
         ? l10n.profileGuest
         : (account.email ?? account.displayName ?? '');
@@ -251,11 +206,6 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ]),
       ),
-      if (account.isAnonymous)
-        FilledButton(
-          onPressed: () => showAccountSheet(context, AccountSheetMode.save),
-          child: Text(l10n.profileSave),
-        ),
     ]);
   }
 
@@ -345,35 +295,37 @@ class _ProfilePageState extends State<ProfilePage> {
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
-        item(Icons.notifications_outlined, l10n.notificationsTitle,
-            () => Navigator.pushNamed(context, '/notifications')),
-        if (coinWalletEnabled)
+        if (account.isRegistered)
+          item(Icons.notifications_outlined, l10n.notificationsTitle,
+              () => Navigator.pushNamed(context, '/notifications')),
+        if (account.isRegistered && coinWalletEnabled)
           item(Icons.receipt_long, l10n.menuCoinHistory,
               () => Navigator.pushNamed(context, '/transactions')),
-        if (purchasesEnabled && store.usesStoreBilling)
+        if (account.isRegistered && purchasesEnabled && store.usesStoreBilling)
           item(Icons.restore, l10n.menuRestorePurchases,
               () => _run(store.restore, l10n.purchasesRestored)),
-        if (account.isAnonymous)
-          item(Icons.login, l10n.signIn, _signIn)
-        else
+        if (account.isRegistered)
           item(Icons.logout, l10n.menuSignOut, _signOut),
-        if (readerMode) const ReaderAccountLink(),
-        const RecommendationSettings(),
-        ValueListenableBuilder<bool>(
-            valueListenable: consent.recommendationsEnabled,
-            builder: (_, enabled, __) => enabled
-                ? item(
-                    Icons.category_outlined, l10n.recoEditGenres, _editGenres)
-                : const SizedBox.shrink()),
-        SwitchListTile(
-          key: const Key('marketing-switch'),
-          secondary: const Icon(Icons.campaign_outlined, color: Colors.white70),
-          title: Text(l10n.menuMarketing),
-          value: _marketing ?? false,
-          activeTrackColor: kAccent,
-          onChanged:
-              _marketing == null || _savingMarketing ? null : _setMarketing,
-        ),
+        if (account.isRegistered && readerMode) const ReaderAccountLink(),
+        if (account.isRegistered) const RecommendationSettings(),
+        if (account.isRegistered)
+          ValueListenableBuilder<bool>(
+              valueListenable: consent.recommendationsEnabled,
+              builder: (_, enabled, __) => enabled
+                  ? item(
+                      Icons.category_outlined, l10n.recoEditGenres, _editGenres)
+                  : const SizedBox.shrink()),
+        if (account.isRegistered)
+          SwitchListTile(
+            key: const Key('marketing-switch'),
+            secondary:
+                const Icon(Icons.campaign_outlined, color: Colors.white70),
+            title: Text(l10n.menuMarketing),
+            value: _marketing ?? false,
+            activeTrackColor: kAccent,
+            onChanged:
+                _marketing == null || _savingMarketing ? null : _setMarketing,
+          ),
         Padding(
             padding: const EdgeInsets.all(16), child: Text(l10n.recoDocuments)),
         item(Icons.info_outline, l10n.recoDisclosure,
@@ -388,10 +340,6 @@ class _ProfilePageState extends State<ProfilePage> {
             () => supportEmail.isEmpty
                 ? openLegalPage(supportUrl)
                 : open('mailto:$supportEmail')),
-        item(Icons.gpp_maybe_outlined, l10n.menuWithdrawConsent,
-            _withdrawConsent),
-        item(Icons.delete_forever, l10n.menuDeleteAccount, _deleteAccount,
-            color: kAccent),
       ]),
     );
   }

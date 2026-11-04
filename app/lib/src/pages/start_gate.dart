@@ -59,7 +59,7 @@ class _StartGateState extends State<StartGate> {
         // _onIdentityChanged rebuilds this gate; each viewer gets fresh state.
         ConsentStatus.given => GenreGate(
             key: ValueKey(account.identity.value),
-            userId: account.identity.value,
+            userId: account.isRegistered ? account.identity.value : null,
             child: DramaChannelView(key: ValueKey(account.identity.value))),
       },
     );

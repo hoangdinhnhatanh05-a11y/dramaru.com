@@ -9,7 +9,7 @@ import { initBrowserPush } from './push-client.js';
 const ORDER_STATUS = { paid:['Оплачен','paid'], pending:['Не оплачен','wait'], new:['Не оплачен','wait'],
   failed:['Не прошёл','bad'], canceled:['Отменён','bad'], refunded:['Возвращён','bad'], review:['На проверке','wait'] };
 let wallet = null, activeUser = null, generation = 0, claiming = false, leaving = false;
-let checkin = null, marketingGranted = null, savingMarketing = false, deleting = false;
+let checkin = null, marketingGranted = null, savingMarketing = false;
 let recommendationsGranted = null, savingRecommendations = false;
 let initialAnchor = true;
 const requests = { wallet:0, orders:0, coins:0, checkin:0, consents:0 };
@@ -207,50 +207,6 @@ $('#recommendations-toggle').addEventListener('change', async () => {
   }
 });
 
-const dialog = $('#delete-dialog');
-let withdrawal = false, withdrawalRecorded = false;
-function openDelete(withdraw) {
-  if (deleting) return;
-  withdrawal = withdraw; withdrawalRecorded = false;
-  $('#delete-confirm').checked = false;
-  $('#delete-submit').disabled = true;
-  $('#delete-title').textContent = withdraw ? 'Отозвать согласие и удалить аккаунт?' : 'Удалить аккаунт?';
-  $('#delete-explanation').textContent = withdraw
-    ? 'После отзыва согласия аккаунт будет удалён. Вы потеряете доступ к ВИП, монетам, истории просмотров и списку сериалов. Восстановить аккаунт будет нельзя.'
-    : 'Аккаунт, ВИП-доступ, монеты, история просмотров и список сериалов будут удалены во всех приложениях. Восстановить аккаунт будет нельзя.';
-  $('#delete-submit').textContent = withdraw ? 'Отозвать и удалить' : 'Удалить навсегда';
-  hide($('#delete-error'));
-  if (wallet?.is_vip) show($('#delete-vip'), `У вас действует ВИП-доступ до ${formatDate(wallet.vip_until)}. После удаления он пропадёт.`);
-  else hide($('#delete-vip'));
-  dialog.showModal();
-}
-$('#delete-open').addEventListener('click', () => openDelete(false));
-$('#withdraw-open').addEventListener('click', () => openDelete(true));
-$('#delete-cancel').addEventListener('click', () => { if (!deleting) dialog.close(); });
-dialog.addEventListener('cancel', event => { if (deleting) event.preventDefault(); });
-$('#delete-confirm').addEventListener('change', () => { $('#delete-submit').disabled = deleting || !$('#delete-confirm').checked; });
-$('#delete-submit').addEventListener('click', async () => {
-  if (!$('#delete-confirm').checked || deleting || !activeUser) return;
-  deleting = true;
-  $('#delete-submit').disabled = true; $('#delete-cancel').disabled = true;
-  try {
-    if (withdrawal && !withdrawalRecorded) {
-      await rpc('record_consent', {p_type:'pd_processing',p_version:cfg.LEGAL_VERSIONS.consent,p_source:'web',p_granted:false});
-      withdrawalRecorded = true;
-    }
-    await rpc('delete_my_account');
-  } catch {
-    show($('#delete-error'), withdrawalRecorded
-      ? 'Согласие отозвано, но аккаунт удалить не удалось. Повторите удаление.'
-      : 'Не удалось выполнить действие. Попробуйте ещё раз или напишите в поддержку.');
-    deleting = false; $('#delete-submit').disabled = false; $('#delete-cancel').disabled = false;
-    return;
-  }
-  leaving = true; generation++;
-  await signOutHere();
-  dialog.close(); hide($('#account')); show($('#deleted')); hide($('#account-refresh'));
-});
-
 $('#signout').addEventListener('click', () => $('#signout-dialog').showModal());
 $('#signout-cancel').addEventListener('click', () => $('#signout-dialog').close());
 $('#signout-confirm').addEventListener('click', async () => {
@@ -262,7 +218,7 @@ $('#signout-confirm').addEventListener('click', async () => {
 });
 
 async function refreshProfile() {
-  if (leaving || claiming || savingMarketing || deleting) return;
+  if (leaving || claiming || savingMarketing) return;
   const epoch = ++generation;
   $('#account-refresh').disabled = true; hide($('#account-error'));
   try {

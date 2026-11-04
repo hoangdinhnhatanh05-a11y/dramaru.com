@@ -120,8 +120,10 @@ Từ gốc repo chạy `bash app/tool/build-server-test.sh all`, hoặc chọn `
 cấu hình công khai của website và không đưa khóa quản trị vào app. Chạy tuần tự hai
 kiểu build để các file plugin được sinh đúng theo chế độ debug/release.
 
-- Android: `app/build/server-test/dramaru-android-test.apk` là bản tối ưu, hiện ký
-  bằng khóa debug của máy để cài thử; chưa phải bản nộp Google Play/RuStore.
+- Android: `app/build/server-test/dramaru-android-test.apk` là bản tối ưu để cài thử,
+  build mới dùng khóa release trong `android/key.properties`. APK cũ build trước khi
+  cấu hình khóa release có thể vẫn ký bằng khóa debug. Bản tải lên Google Play dùng
+  AAB; xem [hướng dẫn Android](../../docs/android.md).
 - iOS trên Mac: `app/build/server-test/dramaru-ios-simulator.zip`; bản `.app` gốc ở
   `app/build/ios/iphonesimulator/Runner.app`. Chỉ dành cho Simulator, không cài lên iPhone thật.
   Giữ bước ký của Xcode (không dùng `--no-codesign`) để Keychain có quyền lưu phiên

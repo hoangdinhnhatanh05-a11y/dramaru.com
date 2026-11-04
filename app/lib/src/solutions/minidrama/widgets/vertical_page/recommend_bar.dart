@@ -28,19 +28,19 @@ class _RecommendBarState extends State<RecommendBar> {
   }
 
   gotoPlayer(int order) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     widget.videoController.markFeedOpen();
     widget.videoController.pause();
     Navigator.pushNamed(context, '/drama_player', arguments: {
       'order': order,
       'dramaMeta': widget.videoController.dramaMeta,
       'currentTime': widget.videoController.position.inSeconds,
-    }).then((_) {
-        widget.videoController.play();
     });
   }
-  
+
   _showRecommend() async {
-    showModalBottomSheet<int>(
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final order = await showModalBottomSheet<int>(
       backgroundColor: const Color.fromRGBO(0, 0, 0, 1),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
@@ -60,7 +60,8 @@ class _RecommendBarState extends State<RecommendBar> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const Image(
-                          image: AssetImage('assets/minidrama/common/union.png'),
+                          image:
+                              AssetImage('assets/minidrama/common/union.png'),
                           width: 12,
                           height: 12,
                         ),
@@ -96,18 +97,17 @@ class _RecommendBarState extends State<RecommendBar> {
               ]),
               Expanded(
                   child: !_dramaService.dramaList!.isEmpty
-                      ? _renderDramaList()
+                      ? _renderDramaList(context)
                       : FutureBuilder(
                           future: _dramaService.loadDramaList(),
                           builder: (context, snapshot) {
                             if (snapshot.hasError) {
                               return Center(
-                                  child:
-                                      Text(context.l10n.loadFailedTryLater));
+                                  child: Text(context.l10n.loadFailedTryLater));
                             }
                             if (snapshot.connectionState ==
                                 ConnectionState.done) {
-                              return _renderDramaList();
+                              return _renderDramaList(context);
                             }
                             return const Center(
                                 child: CircularProgressIndicator(
@@ -119,16 +119,18 @@ class _RecommendBarState extends State<RecommendBar> {
         );
       },
     );
+    if (order != null) gotoPlayer(order);
   }
 
-  _renderDramaList() {
+  _renderDramaList(BuildContext sheetContext) {
     return ListView.builder(
       itemCount: _dramaService.dramaList!.length,
       itemBuilder: (context, index) {
         final item = _dramaService.getDramaItemByIndex(index);
         return GestureDetector(
           onTap: () {
-            gotoPlayer(item.videoMeta.order!);
+            if (ModalRoute.of(sheetContext)?.isCurrent != true) return;
+            Navigator.pop(sheetContext, item.videoMeta.order!);
           },
           child: Container(
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.w),

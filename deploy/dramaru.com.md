@@ -124,6 +124,41 @@ nhập và bật thông báo lại khi chuyển từ IP sang tên miền.
 Văn bản pháp lý nguồn được giữ nguyên; chỉ dùng build `--release` khi thông tin
 người bán và văn bản đã hoàn thiện.
 
+### CDN ảnh bìa
+
+Ảnh bìa dùng `https://images.dramaru.com`, lấy từ bucket công khai
+`dramaru-covers` qua HTTPS. Cloudflare chỉ quản lý DNS, không bật proxy cho bản ghi này.
+
+| Cấu hình | Giá trị |
+| --- | --- |
+| CDN resource | `bc8r4v6dzlfwjvr5w4gh` |
+| Origin group | `7831293282270334` (`s3-dramaru-covers`) |
+| Host nguồn | `dramaru-covers.storage.yandexcloud.net` |
+| CNAME `images` | `a4042adef7ad4039.topology.gslb.yccdn.ru` |
+| Certificate Manager | `fpqf052uocn52313je6q` |
+| CNAME `_acme-challenge.images` | `fpqf052uocn52313je6q.cm.yandexcloud.net` |
+| Cache | Theo nguồn; mặc định 86400 giây, browser cache 86400 giây |
+| Query nằm trong cache key | `v` |
+
+`deploy/functions.env` đặt `YC_COVERS_BASE_URL=https://images.dramaru.com` cho
+trang quản trị. Script tải từ Mac dùng cùng biến trong `~/.phim-video.env`.
+Ảnh tải từ admin có `?v=<UUID>`; script CLI dùng MD5 của ảnh để đổi phiên bản khi nội
+dung thay đổi. Vì CDN giữ `v` trong cache key, thay poster không phải chờ cache cũ hết hạn.
+
+Migration `20261103000200_image_cdn.sql` đổi các link ảnh của bucket này trong
+`dramas` và `episodes`. Trigger cũng đổi link nguồn được dán/nhập sau này; URL của
+host khác và query phiên bản được giữ nguyên. Video vẫn dùng CDN có chữ ký riêng.
+
+Trước khi áp migration/cập nhật URL, kiểm tra chứng chỉ thật tại hostname mới,
+HTTP 200, ảnh khớp nguồn và phản hồi cache `HIT`; trạng thái `READY` ở control plane
+chưa đảm bảo cấu hình đã đến mọi máy chủ CDN. Không tắt kiểm tra TLS để thử app.
+
+```bash
+yc cdn resource get bc8r4v6dzlfwjvr5w4gh
+yc certificate-manager certificate get fpqf052uocn52313je6q --full
+curl -I https://images.dramaru.com/covers/me-vo-va-con-dau/ep-001.jpg
+```
+
 ## Sao lưu và cập nhật
 
 `dramaru.service` bật backend khi boot, `nginx-stack.service` bật proxy; các container có `restart: unless-stopped`.

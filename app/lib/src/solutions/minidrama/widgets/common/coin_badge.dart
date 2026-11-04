@@ -13,6 +13,7 @@ class CoinBadge extends StatelessWidget {
     return ListenableBuilder(
       listenable: account,
       builder: (context, child) {
+        if (!account.isRegistered) return const SizedBox.shrink();
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
@@ -26,11 +27,15 @@ class CoinBadge extends StatelessWidget {
                 size: 16, color: Color.fromRGBO(255, 193, 7, 1)),
             const SizedBox(width: 4),
             Text(
-              account.isVip ? context.l10n.walletVip : context.l10n.coins(account.coins),
+              account.isVip
+                  ? context.l10n.walletVip
+                  : context.l10n.coins(account.coins),
               style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: dark ? Colors.white : const Color.fromRGBO(22, 24, 35, 1)),
+                  color: dark
+                      ? Colors.white
+                      : const Color.fromRGBO(22, 24, 35, 1)),
             ),
           ]),
         );

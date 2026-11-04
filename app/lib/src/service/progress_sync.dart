@@ -29,7 +29,8 @@ class ProgressSync with WidgetsBindingObserver {
       final raw = _prefs!.getString(_key);
       if (raw != null) restored = jsonDecode(raw) as Map<String, dynamic>;
     } catch (_) {}
-    await queue.bind(account.userId, restored: restored);
+    await queue.bind(account.isRegistered ? account.userId : null,
+        restored: restored);
     account.identity.addListener(_identityChanged);
     consent.addListener(_tryFlush);
     Connectivity().onConnectivityChanged.listen((states) {
@@ -41,13 +42,16 @@ class ProgressSync with WidgetsBindingObserver {
 
   void _identityChanged() {
     // bind clears the old queue synchronously, before another screen can save.
-    unawaited(
-        queue.bind(account.userId).then((_) => _tryFlush()).catchError((_) {}));
+    unawaited(queue
+        .bind(account.isRegistered ? account.userId : null)
+        .then((_) => _tryFlush())
+        .catchError((_) {}));
     changes.value++;
   }
 
   void _tryFlush() {
-    if (consent.status == ConsentStatus.given &&
+    if (account.isRegistered &&
+        consent.status == ConsentStatus.given &&
         queue.owner == account.userId) {
       unawaited(queue.flush().catchError((_) {}));
     }
@@ -55,7 +59,7 @@ class ProgressSync with WidgetsBindingObserver {
 
   Future<void> save(
       String owner, String dramaId, int episode, int seconds) async {
-    if (owner != account.userId) return;
+    if (!account.isRegistered || owner != account.userId) return;
     await queue.enqueue(owner,
         WatchProgress(dramaId, episode, seconds, DateTime.now().toUtc()));
     _tryFlush();
@@ -64,8 +68,9 @@ class ProgressSync with WidgetsBindingObserver {
   Future<void> _send(String owner, WatchProgress p) async {
     final client = Supabase.instance.client;
     final session = client.auth.currentSession;
-    if (session == null || session.user.id != owner)
+    if (!account.isRegistered || session == null || session.user.id != owner) {
       throw StateError('Account changed');
+    }
     // Explicit token prevents an in-flight request from taking the next account's token.
     await client
         .rpc('save_progress_at', params: {

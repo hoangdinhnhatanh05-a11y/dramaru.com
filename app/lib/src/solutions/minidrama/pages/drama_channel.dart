@@ -34,6 +34,7 @@ class _DramaChannelViewState extends State<DramaChannelView>
   late TabController _tabController;
 
   int _curIndex = 0;
+  final _feedActive = ValueNotifier<bool>(false);
 
   AppLifecycleListener? _lifecycleListener;
   bool _openingReminder = false;
@@ -45,6 +46,7 @@ class _DramaChannelViewState extends State<DramaChannelView>
     _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(() {
       _curIndex = _tabController.index;
+      _feedActive.value = _curIndex == _feedTab;
       setState(() {});
     });
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -138,6 +140,7 @@ class _DramaChannelViewState extends State<DramaChannelView>
 
   updateSelectedIndex(int index) {
     _curIndex = index;
+    _feedActive.value = index == _feedTab;
     _tabController.index = index;
     setState(() {});
   }
@@ -147,6 +150,7 @@ class _DramaChannelViewState extends State<DramaChannelView>
     reminders.pendingTap.removeListener(_onReminderTap);
     _lifecycleListener?.dispose();
     _tabController.dispose();
+    _feedActive.dispose();
     super.dispose();
   }
 
@@ -175,6 +179,7 @@ class _DramaChannelViewState extends State<DramaChannelView>
                     keepAlive: true,
                     child: FeedView(
                       active: _curIndex == _feedTab,
+                      activeListenable: _feedActive,
                     ),
                   ),
                   const KeepAliveWrapper(keepAlive: true, child: MyListPage()),

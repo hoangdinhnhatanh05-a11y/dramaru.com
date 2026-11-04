@@ -40,6 +40,10 @@ let pendingSeek = null;
 let restoring = false;
 let autoplayWanted = false;
 let navigation = 0;
+let playbackRevision = 0;
+let playAttempt = 0;
+let leavingPage = false;
+let returnPosition = 0;
 let pendingProgress = null;
 let savingProgress = false;
 let retryProgress = false;
@@ -103,7 +107,7 @@ let openingDetails = false;
 async function openDetails() {
   if (openingDetails || details.open || !finished.hidden) return;
   openingDetails = true;
-  video.pause();
+  suspendPlayback();
   paused.hidden = true;
   const grid = h('div', { 'aria-live': 'polite' });
   try {
@@ -118,7 +122,7 @@ async function openDetails() {
             h('span', { class: 'age-mark' }, ageMark(drama.ageRating)), ` ${episodeCount()} · ▶ ${formatViews(drama.views)}`))),
       h('div', { class: 'actions sheet-actions' },
         h('button', {
-          type: 'button', class: 'btn btn-primary', onclick: () => { details.close(); video.play().catch(() => {}); },
+          type: 'button', class: 'btn btn-primary', onclick: () => { details.close(); requestPlay(); },
         }, '▶ Смотреть'),
         followHere),
       drama.description ? h('p', { class: 'drama-desc' }, drama.description) : null,
@@ -145,7 +149,30 @@ details.addEventListener('close', async () => {
   if (video.paused) showPaused();
 });
 video.addEventListener('pause', showPaused);
-video.addEventListener('play', () => { paused.hidden = true; });
+const playbackAllowed = () => !leavingPage && !document.hidden &&
+  Boolean(activeEpisode) && finished.hidden && !details.open && !$('#report-dialog').open;
+
+// Invalidating the intent also cancels autoplay from delayed metadata, seeks,
+// URL renewals and play promises, including a quick hide/show cycle.
+function suspendPlayback() {
+  playbackRevision++;
+  autoplayWanted = false;
+  video.pause();
+}
+
+async function requestPlay() {
+  if (!playbackAllowed()) return;
+  const revision = playbackRevision, attempt = ++playAttempt;
+  try {
+    await video.play();
+    if (!playbackAllowed() || (attempt === playAttempt && revision !== playbackRevision)) video.pause();
+  } catch { /* Autoplay can be rejected or interrupted by pause/load. */ }
+}
+
+video.addEventListener('play', () => {
+  if (!playbackAllowed()) { suspendPlayback(); return; }
+  paused.hidden = true;
+});
 
 function stopVideo() {
   engagement = new PlaybackEngagement();
@@ -155,14 +182,13 @@ function stopVideo() {
   mediaReady = false;
   pendingSeek = null;
   restoring = false;
-  autoplayWanted = false;
   clearTimeout(ageTimer);
   ageOverlay.hidden = true;
   if (hls) {
     hls.destroy();
     hls = null;
   }
-  video.pause();
+  suspendPlayback();
   video.removeAttribute('src');
   video.load();
 }
@@ -274,9 +300,7 @@ function show(e, autoplay, seconds = 0) {
 }
 
 function playWhenReady() {
-  if (autoplayWanted && !document.hidden && !details.open && !$('#report-dialog').open && finished.hidden) {
-    video.play().catch(() => {});
-  }
+  if (autoplayWanted) requestPlay();
   autoplayWanted = false;
 }
 
@@ -300,10 +324,11 @@ video.addEventListener('seeked', () => {
 });
 
 async function go(target, autoplay, { push = true, seconds = 0, requireFresh = false } = {}) {
-  if (!episodes.some((x) => x.order === target)) return;
+  if (leavingPage || !episodes.some((x) => x.order === target)) return;
   const request = ++navigation;
   saveProgress(true);
   stopVideo();
+  const playback = playbackRevision;
   ep = target;
   recoveryPosition = seconds;
   paused.hidden = true;
@@ -323,7 +348,7 @@ async function go(target, autoplay, { push = true, seconds = 0, requireFresh = f
   if (request !== navigation) return;
   const e = current();
   renderInfo(e);
-  show(e, autoplay, seconds);
+  show(e, autoplay && playback === playbackRevision && !document.hidden, seconds);
   window.scrollTo({ top: 0 });
 }
 
@@ -356,13 +381,13 @@ function goNext() {
   }
   const season = nextSeason();
   if (season) {
-    saveProgress(true);
+    leavePage();
     location.assign(watchUrl(season.id, 1));
   } else showFinished();
 }
 nextBtn.addEventListener('click', goNext);
 video.addEventListener('ended', () => {
-  if (!activeEpisode || !mediaReady || !video.ended) return;
+  if (!playbackAllowed() || !mediaReady || !video.ended) return;
   saveProgress(true);
   goNext();
 });
@@ -372,6 +397,7 @@ video.addEventListener('error', () => {
 
 // Age mark appears immediately; a play is counted only after five actual seconds.
 video.addEventListener('playing', () => {
+  if (!playbackAllowed()) { suspendPlayback(); return; }
   const e = activeEpisode;
   if (e && ageShown !== e.vid) { ageShown = e.vid; flashAgeMark(); }
   engagement.sample(video.currentTime, performance.now(), true, video.playbackRate || 1);
@@ -429,7 +455,7 @@ window.addEventListener('popstate', () => {
 });
 let refreshingAccess = false;
 async function refreshLockedAccess() {
-  if (refreshingAccess || document.hidden || !drama || !current()?.vip || $('#unlock-dialog').open) return;
+  if (refreshingAccess || leavingPage || document.hidden || !drama || !current()?.vip || $('#unlock-dialog').open) return;
   refreshingAccess = true;
   const request = navigation, owner = user?.id, order = ep, dramaId = drama.id;
   try {
@@ -443,11 +469,40 @@ async function refreshLockedAccess() {
   finally { refreshingAccess = false; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveProgress(true);
+  if (document.hidden) {
+    saveProgress(true);
+    suspendPlayback();
+  }
   else refreshLockedAccess();
 });
 window.addEventListener('focus', refreshLockedAccess);
-window.addEventListener('pagehide', () => saveProgress(true));
+function leavePage() {
+  if (leavingPage) return;
+  returnPosition = activeEpisode && mediaReady ? video.currentTime : recoveryPosition;
+  saveProgress(true);
+  leavingPage = true;
+  navigation++;
+  stopVideo();
+}
+window.addEventListener('pagehide', leavePage);
+window.addEventListener('pageshow', () => {
+  if (!leavingPage) return;
+  leavingPage = false;
+  // A page restored from the back/forward cache is ready to resume manually.
+  if (drama && episodes.length) go(ep, false, { push: false, seconds: returnPosition });
+  else start();
+});
+document.addEventListener('click', (event) => {
+  const link = event.target.closest?.('a[href]');
+  if (!link || event.defaultPrevented || (event.button != null && event.button !== 0) ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+      (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+  const target = new URL(link.href, location.href);
+  if (!['http:', 'https:'].includes(target.protocol)) return;
+  if (target.origin === location.origin && target.pathname === location.pathname &&
+      target.search === location.search && target.hash) return;
+  leavePage();
+});
 window.addEventListener('online', () => { flushProgress(true); refreshLockedAccess(); });
 
 initEpisodeReport(() => {
@@ -456,9 +511,10 @@ initEpisodeReport(() => {
     id: e.vid, dramaId: drama.id, title: drama.title, order: e.order,
     seconds: activeEpisode?.vid === e.vid ? video.currentTime : 0,
   } : null;
-}, () => { video.pause(); paused.hidden = true; });
+}, () => { suspendPlayback(); paused.hidden = true; });
 
 async function start() {
+  if (leavingPage) return;
   const request=++navigation;
   if (!UUID.test(id)) {
     info.replaceChildren(h('p', { class: 'alert error' }, 'Сериал не найден.'));

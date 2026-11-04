@@ -1,8 +1,10 @@
+import 'package:phim_ngan_ai/src/pages/account_sheet.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/playback_scope.dart';
 import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
 import 'package:phim_ngan_ai/src/service/reminder_service.dart';
@@ -12,7 +14,6 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/vertical_player.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_pay_modal.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/single_unlock_modal.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
 import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
@@ -37,8 +38,7 @@ class DramaPlayerView extends StatefulWidget {
   State<DramaPlayerView> createState() => _DramaPlayerViewState();
 }
 
-class _DramaPlayerViewState extends State<DramaPlayerView>
-    with WidgetsBindingObserver {
+class _DramaPlayerViewState extends State<DramaPlayerView> {
   // replaced together with dramaService when another season is opened
   late PlayerController playerController;
 
@@ -52,7 +52,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
 
   late Future<void> initFuture;
 
-  AppLifecycleListener? _lifecycleListener;
+  late final PlaybackScope _playback;
 
   // where playback starts, in seconds of the first episode shown
   double startTime = 0;
@@ -61,6 +61,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   bool _playbackFinished = false;
   bool _openingDrama = false;
   Future<void>? _accessRefresh;
+  bool _unlocking = false;
 
   Timer? _progressTimer;
   int? _savedOrder;
@@ -79,9 +80,9 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   void initState() {
     super.initState();
     WakelockPlus.enable();
-    WidgetsBinding.instance.addObserver(this);
-
-    initAppLifecycleListener();
+    _playback = PlaybackScope(
+        onHidden: () => changePlayerState(true),
+        onVisible: () => changePlayerState(false));
 
     ready = Future.microtask(() {
       if (!mounted) return;
@@ -91,7 +92,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       defaultOrder = (dramaInfo['order'] ?? 1) as int;
       startTime = double.tryParse('${dramaInfo['currentTime'] ?? 0}') ?? 0;
       _resume = dramaInfo['resume'] == true;
-      playerController = PlayerController();
+      playerController = _newPlayerController();
       dramaService = DramaService(dramaId: dramaMeta.dramaId!);
       _configured = true;
     });
@@ -212,7 +213,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
         seasons = const [];
         _savedOrder = null;
         _savedSeconds = -1;
-        playerController = PlayerController();
+        playerController = _newPlayerController();
         dramaService = DramaService(dramaId: season.dramaId!);
         initFuture = _init();
       });
@@ -240,6 +241,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   void _saveProgress() {
+    if (!account.isRegistered) return;
     if (!_configured || _owner == null || _owner != account.userId) return;
     final controller = playerController.getCurrentVideoController();
     if (controller == null ||
@@ -277,18 +279,22 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
         .catchError((_) {});
   }
 
-  initAppLifecycleListener() {
-    _lifecycleListener = AppLifecycleListener(onResume: () {
-      changePlayerState(false);
-    }, onInactive: () {
-      changePlayerState(true);
-    }, onHide: () {
-      changePlayerState(true);
-    }, onShow: () {
-      changePlayerState(false);
-    }, onDetach: () {
-      changePlayerState(true);
-    });
+  PlayerController _newPlayerController() {
+    late final PlayerController controller;
+    controller = PlayerController(
+        canPlay: () =>
+            mounted &&
+            identical(controller, playerController) &&
+            _playback.allowed &&
+            !_playbackFinished &&
+            _adultGate == null);
+    return controller;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _playback.bind(context);
   }
 
   changePlayerState(isNeedPause) async {
@@ -301,7 +307,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       try {
         _saveProgress();
       } catch (_) {/* player may still be loading */}
-      currentPlaybackController?.pause();
+      playerController.pauseAll();
     } else {
       if (currentPlaybackController?.isVip == true) {
         await _refreshAccess();
@@ -313,7 +319,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
           ModalRoute.of(context)?.isCurrent == true) {
         playerController.getCurrentVideoController()?.play();
       } else {
-        currentPlaybackController?.pause();
+        playerController.pauseAll();
       }
     }
   }
@@ -328,8 +334,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   void dispose() {
     // closed by the back gesture while the 18+ question was on screen
     _answerAdult(false);
-    _lifecycleListener?.dispose();
-    WidgetsBinding.instance.removeObserver(this);
+    _playback.dispose();
     _progressTimer?.cancel();
     try {
       _saveProgress();
@@ -409,6 +414,10 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   Future<void> _openVip() async {
+    if (!account.isRegistered) {
+      await showAccountSheet(context, AccountSheetMode.login);
+      return;
+    }
     if (purchasesEnabled) {
       await Navigator.pushNamed(context, '/store', arguments: 'unlock');
     } else {
@@ -418,7 +427,15 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
   }
 
   Future<void> doUnlock([int? order]) async {
+    if (!account.isRegistered) {
+      await showAccountSheet(context, AccountSheetMode.login);
+      return;
+    }
     if (readerMode) {
+      await _refreshAccess();
+      return;
+    }
+    if (order != null) {
       await _refreshAccess();
       return;
     }
@@ -430,38 +447,27 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
       await _reloadEpisodes();
       return;
     }
-    if (order == null) {
-      unLockAll(quote);
+    await unLockAll(quote);
+  }
+
+  // Called only by the visible button, with the price the viewer just saw.
+  Future<void> _unlockEpisode(int order, UnlockQuote quote) async {
+    if (!account.isRegistered) {
+      await showAccountSheet(context, AccountSheetMode.login);
       return;
     }
-    final result = await showDialog<LockSelect?>(
-        context: context,
-        builder: (context) {
-          return SingleUnLockModal(
-              dramaMeta: dramaMeta,
-              dramaService: dramaService,
-              order: order,
-              quote: quote);
-        });
-    // 单集解锁
-    if (result == LockSelect.unlockSingle) {
-      final item = dramaService.getDramaItemByIndex(order - 1);
-      if (item != null) {
-        await _unlock([item.videoMeta.vid!]);
-      }
+    if (readerMode || _unlocking) return;
+    if (quote.isVip || quote.lockedCount == 0) {
+      await _refreshAccess();
       return;
     }
-    // 全部解锁
-    if (result == LockSelect.unlockAll) {
-      unLockAll(quote);
+    if (quote.coins < quote.episodePrice) {
+      if (purchasesEnabled) await _topUp(order);
       return;
     }
-    if (result == LockSelect.topUp) {
-      await _topUp(order);
-    }
-    if (result == LockSelect.vip) {
-      await _openVip();
-    }
+    final item = dramaService.getDramaItemByIndex(order - 1);
+    if (item == null || item.videoMeta.vid == null) return;
+    await _unlock([item.videoMeta.vid!], expectedMaxCost: quote.episodePrice);
   }
 
   Future<void> unLockAll(UnlockQuote quote) async {
@@ -487,19 +493,22 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
 
   // Spends coins on the server, then swaps the unlocked episodes into the
   // player and resumes the episode on screen.
-  Future<void> _unlock(List<String> vidList) async {
-    if (vidList.isEmpty || readerMode) {
+  Future<void> _unlock(List<String> vidList, {int? expectedMaxCost}) async {
+    if (vidList.isEmpty || readerMode || _unlocking || !account.isRegistered) {
       return;
     }
     final l10n = context.l10n;
-    context.loaderOverlay.show();
+    final service = dramaService;
+    final player = playerController;
+    final overlay = context.loaderOverlay..show();
+    _unlocking = true;
     try {
-      await dramaService.unlockDrama(vidList);
-      playerController.updateVideo(dramaService.dramaList);
-      if (!mounted) {
+      await service.unlockDrama(vidList, expectedMaxCost: expectedMaxCost);
+      if (!mounted || service != dramaService || player != playerController) {
         return;
       }
-      context.loaderOverlay.hide();
+      player.updateVideo(service.dramaList);
+      overlay.hide();
       setState(() {});
       Fluttertoast.showToast(
         msg: l10n.unlockSuccess(vidList.length),
@@ -511,25 +520,27 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
         fontSize: 16.0,
       );
       Future.microtask(() {
-        playerController.getCurrentVideoController()?.play();
+        if (mounted) playerController.getCurrentVideoController()?.play();
       });
     } catch (e) {
-      if (mounted) {
-        context.loaderOverlay.hide();
-      }
       final insufficient = Request.isInsufficientCoins(e);
       Fluttertoast.showToast(
           msg: insufficient
               ? (purchasesEnabled
                   ? l10n.unlockNotEnoughCoins
                   : l10n.insufficientCoins)
-              : l10n.unlockFailed,
+              : (e.toString().contains('PRICE_CHANGED')
+                  ? l10n.unlockPriceChanged
+                  : l10n.unlockFailed),
           toastLength: Toast.LENGTH_SHORT,
           gravity: ToastGravity.CENTER,
           timeInSecForIosWeb: 1,
           backgroundColor: Colors.red,
           textColor: Colors.white,
           fontSize: 16.0);
+    } finally {
+      _unlocking = false;
+      overlay.hide();
     }
   }
 
@@ -589,6 +600,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView>
             dramaMeta: dramaMeta,
             currentTime: currentTime,
             doUnlock: doUnlock,
+            unlockEpisode: _unlockEpisode,
             openVip: _openVip,
             seasons: seasons,
             onOpenDrama: _openDrama,

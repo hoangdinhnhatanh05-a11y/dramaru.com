@@ -649,13 +649,13 @@ abstract class AppLocalizations {
   /// No description provided for @profileNotSaved.
   ///
   /// In ru, this message translates to:
-  /// **'Аккаунт не сохранён'**
+  /// **'Гостевой просмотр без сохранения данных'**
   String get profileNotSaved;
 
   /// No description provided for @profileNotSavedCoins.
   ///
   /// In ru, this message translates to:
-  /// **'Аккаунт не сохранён: монеты и ВИП только на этом устройстве'**
+  /// **'Войдите, чтобы получать монеты и сохранять данные'**
   String get profileNotSavedCoins;
 
   /// No description provided for @profileId.
@@ -997,7 +997,7 @@ abstract class AppLocalizations {
   /// No description provided for @storeSaveAccountReason.
   ///
   /// In ru, this message translates to:
-  /// **'Чтобы оплатить, сохраните аккаунт: на эту почту придёт электронный чек, а покупки сохранятся при смене телефона.'**
+  /// **'Войдите или зарегистрируйтесь, чтобы оформить покупку и сохранить доступ в аккаунте.'**
   String get storeSaveAccountReason;
 
   /// No description provided for @storeProductUnavailable.
@@ -1081,7 +1081,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountSheetTitleLogin.
   ///
   /// In ru, this message translates to:
-  /// **'Вход'**
+  /// **'Вход / Регистрация'**
   String get accountSheetTitleLogin;
 
   /// No description provided for @accountSheetTitlePassword.
@@ -1105,7 +1105,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountSheetSubtitleLogin.
   ///
   /// In ru, this message translates to:
-  /// **'Введите электронную почту аккаунта — мы отправим на неё код из 6 цифр.'**
+  /// **'Введите электронную почту — мы отправим код из 6 цифр. Если аккаунта ещё нет, он будет создан после подтверждения почты.'**
   String get accountSheetSubtitleLogin;
 
   /// No description provided for @accountSheetSubtitlePassword.
@@ -1276,6 +1276,12 @@ abstract class AppLocalizations {
   /// **'Не удалось войти. Попробуйте позже.'**
   String get authErrorSignInFailed;
 
+  /// No description provided for @consentReaderIntro.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы можете смотреть бесплатные серии как гость. Чтобы сохранять историю и избранное и пользоваться доступом своего аккаунта, войдите по электронной почте.'**
+  String get consentReaderIntro;
+
   /// No description provided for @consentWelcome.
   ///
   /// In ru, this message translates to:
@@ -1285,7 +1291,7 @@ abstract class AppLocalizations {
   /// No description provided for @consentIntro.
   ///
   /// In ru, this message translates to:
-  /// **'Чтобы начать просмотр, мы создадим для вас гостевой аккаунт: в нём хранятся «Мой список» и история просмотра. Для этого нужно ваше согласие на обработку персональных данных.'**
+  /// **'Вы можете смотреть бесплатные серии как гость. Чтобы получать монеты, сохранять историю и избранное, пользоваться ВИП, войдите или зарегистрируйтесь по электронной почте.'**
   String get consentIntro;
 
   /// Required checkbox on the consent screen (152-FZ art. 9)
@@ -1857,6 +1863,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Документы'**
   String get recoDocuments;
+
+  /// No description provided for @guestViewOnlyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Гостям доступны бесплатные серии. Войдите или зарегистрируйтесь, чтобы получать монеты, сохранять историю и избранное, пользоваться ВИП.'**
+  String get guestViewOnlyHint;
+
+  /// No description provided for @unlockPriceChanged.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цена изменилась. Проверьте новую цену и нажмите ещё раз.'**
+  String get unlockPriceChanged;
 }
 
 class _AppLocalizationsDelegate

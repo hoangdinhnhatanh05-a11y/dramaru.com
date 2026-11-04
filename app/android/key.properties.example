@@ -1,0 +1,6 @@
+# Copy to key.properties (ignored by Git) and supply your private upload key.
+# storeFile can be absolute or relative to the android directory.
+storeFile=/absolute/path/to/upload-keystore.jks
+storePassword=CHANGE_ME
+keyAlias=upload
+keyPassword=CHANGE_ME

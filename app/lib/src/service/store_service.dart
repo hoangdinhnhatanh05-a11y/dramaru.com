@@ -114,7 +114,7 @@ class _Store extends ChangeNotifier {
   bool get usesStoreBilling => provider == PaymentProvider.iap;
 
   // T-Kassa sends the 54-FZ receipt to the account email
-  bool get requiresAccount => provider == PaymentProvider.tkassa;
+  bool get requiresAccount => true;
 
   // StoreKit / Google Play Billing exist only with PAYMENT_PROVIDER=iap:
   // nothing else touches InAppPurchase. On iOS the plugin itself is
@@ -209,6 +209,7 @@ class _Store extends ChangeNotifier {
     if (!purchasesEnabled) {
       return PurchaseResult.failed;
     }
+    if (!account.isRegistered) return PurchaseResult.accountRequired;
     switch (provider) {
       case PaymentProvider.tkassa:
         return _tkassaBuy(product, onPaymentPage);

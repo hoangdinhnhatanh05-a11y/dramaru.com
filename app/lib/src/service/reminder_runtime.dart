@@ -19,7 +19,9 @@ class ReminderRuntime with WidgetsBindingObserver {
 
   void _sync() {
     if (consent.status == ConsentStatus.checking) return;
-    final owner = consent.status == ConsentStatus.given ? account.userId : null;
+    final owner = consent.status == ConsentStatus.given && account.isRegistered
+        ? account.userId
+        : null;
     unawaited(reminders.bindUser(owner).then((_) => _refresh(owner)));
   }
 
