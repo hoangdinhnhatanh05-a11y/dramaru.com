@@ -49,8 +49,11 @@ Trang tải video thẳng từ trình duyệt lên Object Storage bằng link PU
    YC_COVERS_BUCKET=dramaru-covers
    ```
 
-   Trên máy chủ chạy lại `deploy/scripts/deploy-functions.sh`. Máy mình: các biến này đã có trong
-   `backend/supabase/functions/.env.local`, chạy `npm run functions` trong `backend/` là trang tải được.
+   Trên máy chủ chạy lại `deploy/scripts/deploy-functions.sh`. Máy mình: **không** chép khóa của bucket
+   thật vào `backend/supabase/functions/.env.local`, vì Supabase chạy thử mở cổng cho cả mạng Wi-Fi và
+   dùng khóa mặc định công khai. Muốn thử tải lên trên máy thì tạo bucket và khóa riêng cho thử nghiệm,
+   ghi vào `.env.local`, rồi chạy `npm run functions` trong `backend/`. Khóa ký CDN (`cdn_secure_token`)
+   của bản thật cũng không đưa vào DB chạy thử.
 3. Trong `web/config.json` thêm nguồn upload để CSP cho phép trình duyệt PUT thẳng:
 
    ```json

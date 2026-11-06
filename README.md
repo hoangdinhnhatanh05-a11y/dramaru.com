@@ -145,6 +145,7 @@ nằm trong bảng `store_products`.
 | Tài khoản demo cho người duyệt Apple | `docs/app-store-review.md` |
 | **Nộp App Store / TestFlight** | **`docs/app-store-submission.md`** |
 | Văn bản pháp lý, việc cần luật sư xem | `docs/legal/README.md` |
+| **Checklist bảo mật trước khi lên production** | **`docs/pre-launch-security.md`** |
 
 ## Chưa làm
 
