@@ -24,6 +24,7 @@ const ERRORS = {
 let user = null;
 let products = [];
 let checkoutConfig = null;
+let submitting = false;
 
 const selected = () => products.find((p) => p.id === form.elements.product?.value);
 
@@ -41,10 +42,10 @@ function planCard(p) {
 function update() {
   const p = selected();
   hide(payError);
-  payBtn.disabled = !checkoutEnabled || !p || Boolean(user && !checkoutConfig);
+  payBtn.disabled = !checkoutEnabled || !p || submitting || Boolean(user && !checkoutConfig);
   total.textContent = p ? formatRub(p.price_rub_kopecks) : '—';
   if (!p) return;
-  payBtn.textContent = user ? `Оплатить ${formatRub(p.price_rub_kopecks)}` : 'Войти и оплатить';
+  if (!submitting) payBtn.textContent = user ? `Оплатить ${formatRub(p.price_rub_kopecks)}` : 'Войти и оплатить';
   history.replaceState(null, '', `/vip/?plan=${encodeURIComponent(p.id)}`);
 }
 
@@ -75,7 +76,12 @@ async function render() {
 async function renderAccount() {
   if (!user) return;
   if (checkoutEnabled) try {
-    checkoutConfig = await callFunction('tkassa-init', { action: 'configuration' });
+    const configuration = await callFunction('tkassa-init', { action: 'configuration' });
+    if (cfg.CHECKOUT_DEMO_ONLY && (configuration?.mode !== 'demo' || configuration.automaticConfirmation !== false)) {
+      show($('#payment-mode'), 'Для проверки подключите тестовый терминал Т-Банка.');
+      return;
+    }
+    checkoutConfig = configuration;
     if (checkoutConfig.mode === 'demo') {
       show($('#payment-mode'), 'Тестовая оплата Т-Банка. Реальные деньги не списываются. Используйте только тестовые реквизиты карты.');
     } else if (checkoutConfig.mode === 'local') {
@@ -97,7 +103,7 @@ async function renderAccount() {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!checkoutEnabled || (user && !checkoutConfig)) return;
+  if (!checkoutEnabled || submitting || (user && !checkoutConfig)) return;
   const p = selected();
   if (!p) return;
   if (!user) {
@@ -105,6 +111,7 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   hide(payError);
+  submitting = true;
   payBtn.disabled = true;
   payBtn.textContent = 'Переходим к оплате…';
   try {
@@ -117,8 +124,10 @@ form.addEventListener('submit', async (event) => {
       return;
     }
     // local test mode (TKASSA_DEV_AUTOCONFIRM): already paid, no payment form
+    if (checkoutConfig.mode !== 'local' || result?.status !== 'paid') throw new Error('MISSING_PAYMENT_URL');
     location.assign(`/pay/success/?order=${encodeURIComponent(result.orderId)}`);
   } catch (error) {
+    submitting = false;
     if (['ACCOUNT_REQUIRED', 'CONTACT_REQUIRED', 'NOT_AUTHENTICATED', 'HTTP_401'].includes(error.code)) {
       await relogin(`/vip/?plan=${encodeURIComponent(p.id)}`);
       return;
@@ -130,7 +139,10 @@ form.addEventListener('submit', async (event) => {
 
 // back from the payment form with the browser button: the page may come from the cache
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) update();
+  if (event.persisted) {
+    submitting = false;
+    update();
+  }
 });
 
 user = await sessionUser();

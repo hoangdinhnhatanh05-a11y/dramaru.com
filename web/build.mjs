@@ -2,6 +2,7 @@
 // foreign CDNs at runtime (supabase-js is copied from node_modules).
 //
 //   node build.mjs                            web/config.json, or the local Supabase stack if it is missing
+//   node build.mjs --payment-demo              local Supabase with a T-Bank DEMO terminal
 //   node build.mjs --config config.prod.json  another config file
 //   node build.mjs --release                  refuse legal drafts, empty seller details, a non-https API
 //
@@ -23,6 +24,7 @@ const LEGAL_DIR = path.join(ROOT, 'docs', 'legal', 'ru');
 
 const args = process.argv.slice(2);
 const release = args.includes('--release');
+const paymentDemo = args.includes('--payment-demo');
 const configArg = args.includes('--config') ? args[args.indexOf('--config') + 1] : null;
 
 // paths match the links written in docs/legal/ru/*.md (https://домен/privacy ...)
@@ -80,6 +82,13 @@ function localStackConfig() {
 
 function loadConfig() {
   const defaults = JSON.parse(readFileSync(path.join(WEB, 'config.example.json'), 'utf8'));
+  if (paymentDemo) {
+    if (args.includes('--config') || release) throw new Error('--payment-demo requires the local Supabase stack.');
+    const local = localStackConfig();
+    if (local.SUPABASE_URL !== 'http://127.0.0.1:54321') throw new Error('Unexpected local Supabase URL.');
+    console.log('config: local Supabase stack (T-Bank DEMO checkout only)');
+    return { ...defaults, ...local, CHECKOUT_DEMO_ONLY: true };
+  }
   const file = path.resolve(WEB, configArg ?? 'config.json');
   if (existsSync(file)) {
     console.log(`config: ${path.relative(WEB, file)}`);
@@ -310,6 +319,7 @@ function build() {
     AGE_MARK: c.AGE_MARK,
     SELL_COINS: Boolean(c.SELL_COINS),
     CHECKOUT_ENABLED: c.CHECKOUT_ENABLED === true,
+    ...(paymentDemo ? { CHECKOUT_DEMO_ONLY: true } : {}),
     ENABLE_COIN_WALLET: c.ENABLE_COIN_WALLET === true,
     ENABLE_DAILY_REWARDS: c.ENABLE_DAILY_REWARDS === true,
     WEB_PUSH_ENABLED: c.WEB_PUSH_ENABLED === true,

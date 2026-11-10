@@ -18,6 +18,7 @@
     "test:reco": "node tests/recommendations.mjs",
     "test:related": "node tests/related-dramas.mjs",
     "functions:demo": "node scripts/serve-tkassa-demo.mjs",
+    "web:demo": "node scripts/serve-tkassa-demo.mjs --yandex-otp",
     "test:payments": "deno test --node-modules-dir=none tests/tkassa.test.ts && node tests/tkassa-payments.mjs",
     "payments:demo:probe": "deno run --node-modules-dir=none --env-file=supabase/functions/.env.tkassa-demo --allow-env --allow-write=/tmp --allow-net=securepay.tinkoff.ru,rest-api-test.tinkoff.ru scripts/tkassa-demo-probe.ts",
     "payments:demo:app-probe": "deno run --node-modules-dir=none --env-file=supabase/functions/.env.tkassa-demo --allow-env --allow-run --allow-read --allow-write=/tmp --allow-net=127.0.0.1,localhost,securepay.tinkoff.ru,rest-api-test.tinkoff.ru scripts/tkassa-demo-app-probe.ts",

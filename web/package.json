@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "build:demo": "node build.mjs --payment-demo",
     "build:release": "node build.mjs --config config.prod.json --release",
     "serve": "node serve.mjs 8080",
     "test": "node --experimental-vm-modules --test tests/*.test.mjs"

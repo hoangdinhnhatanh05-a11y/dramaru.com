@@ -66,6 +66,20 @@ Mở trang bằng `http://127.0.0.1:8080` (không phải `localhost`): video dem
 Trên máy, thư không gửi ra ngoài: mã đăng nhập nằm trong Mailpit http://127.0.0.1:54324. Bấm «Оплатить» sẽ
 thành công ngay (chế độ `TKASSA_DEV_AUTOCONFIRM`), không mở trang T-Bank.
 
+### Thử thanh toán T-Bank DEMO với OTP qua Yandex
+
+Đặt khóa và mật khẩu DEMO trong `backend/supabase/functions/.env.tkassa-demo` theo
+[hướng dẫn T-Kassa](../docs/payments-tkassa.md#bản-demo-đang-thử-với-dramaru).
+Trong `backend/`, chạy `npm run stop` nếu stack thường đang chạy, sau đó chạy
+`npm run web:demo`. Lệnh này khởi động Supabase local với các cổng chỉ mở trên
+loopback, dùng cấu hình SMTP Yandex từ `~/.config/dramaru.com/.env` và tắt Mailpit.
+Dùng `DRAMARU_SMTP_ENV_FILE` nếu bản cấu hình SMTP đã lưu nằm ở đường dẫn khác.
+
+Trong `web/`, chạy `npm run build:demo` rồi `npm run serve`. Mở
+`http://127.0.0.1:8080/vip/`, lấy OTP từ hộp thư của địa chỉ vừa nhập, chọn gói và
+bấm «Оплатить». Checkout chỉ mở khi backend báo chế độ DEMO. Đơn bắt đầu ở trạng
+thái chờ sau khi `Init` trả link thanh toán của T-Bank.
+
 ## Cấu hình (`web/config.json`, mẫu `config.example.json`)
 
 | Khóa | Ý nghĩa |

@@ -234,17 +234,10 @@ otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
-# Chạy thử trên máy: email không gửi đi thật mà nằm trong Mailpit (http://127.0.0.1:54324).
-# Máy chủ thật gửi qua SMTP ở Nga (Yandex Cloud Postbox), cấu hình bằng biến SMTP_* trong deploy/.env,
-# không phải ở đây (xem deploy/README.md, mục 10).
-# [auth.email.smtp]
-# enabled = true
-# host = "postbox.cloud.yandex.net"
-# port = 587
-# user = "env(SMTP_USER)"
-# pass = "env(SMTP_PASS)"
-# admin_email = "noreply@example.ru"
-# sender_name = "DramaRU"
+# npm run web:demo overrides this section with the saved Yandex SMTP settings.
+# The regular development stack still captures test emails locally.
+[auth.email.smtp]
+enabled = false
 
 # Đăng nhập bằng email: người xem bắt đầu ẩn danh; "lưu tài khoản" = gắn email bằng mã 6 số
 # (updateUser(email) + verifyOTP emailChange), đăng nhập trên máy khác = signInWithOtp(email) +
