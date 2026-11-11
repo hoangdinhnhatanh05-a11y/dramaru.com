@@ -12,6 +12,7 @@ import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETW
 import { initReports, loadReports } from './admin-reports.js';
 import { initAppConfig, loadAppConfig } from './admin-app-config.js';
 import { initDeletions, loadDeletions } from './admin-deletions.js';
+import { adminGate } from './admin-mfa.js';
 
 const MAX_BYTES = 5 * 1024 ** 3;
 
@@ -19,6 +20,7 @@ const errorText = (e) => {
   const code = typeof e === 'string' ? e : e?.code ?? e?.message;
   const texts = {
     FORBIDDEN: 'Нет доступа: этот аккаунт не администратор.',
+    MFA_REQUIRED: 'Нужен код из приложения-аутентификатора. Обновите страницу.',
     NOT_AUTHENTICATED: 'Войдите снова.',
     TITLE_REQUIRED: 'Введите название.',
     DRAMA_NOT_FOUND: 'Сериал не найден.',
@@ -44,6 +46,10 @@ let dramas = [];
 async function init() {
   const user = await verifiedUser();
   if (!user) return denied('Войдите с почтой администратора, чтобы управлять сериалами.');
+  // second step: the code of an authenticator app (admin functions need an aal2 session)
+  hide($('#admin-loading'));
+  if (await adminGate() === 'not_admin') return denied('Этот аккаунт не администратор.');
+  show($('#admin-loading'));
   try {
     dramas = await rpc('admin_list_dramas');
   } catch (e) {

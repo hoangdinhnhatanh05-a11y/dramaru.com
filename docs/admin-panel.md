@@ -16,6 +16,28 @@ Trang này dành cho chủ app: mở `https://<tên miền>/admin/` (máy mình:
 Phim đăng (`Опубликован`) hiện ngay trong app và trên web; khán giả nhận link CDN đã ký như mô tả trong
 docs/video-pipeline.md — server chỉ ký link cho tập đã mở khóa.
 
+## Đăng nhập hai bước (bắt buộc từ migration `20261112000100_admin_mfa.sql`)
+
+Đăng nhập `/admin/` cần **hai bước**: mã 6 số gửi qua email như người xem, rồi mã 6 số trong
+**ứng dụng xác thực** trên điện thoại (Яндекс Ключ, Google Authenticator, 2FAS, Bitwarden…). Mọi hàm
+`admin_*` (qua `is_admin()`) và function `admin-upload` chỉ chạy với phiên đã qua bước hai (JWT `aal = aal2`).
+Người chỉ vào được hộp thư của admin thì không xóa được tài khoản, không bật bảo trì, không sửa catalog.
+
+- **Lần đầu:** sau khi nhập mã email, trang hiện mã QR. Quét bằng ứng dụng xác thực (hoặc nhập khóa
+  hiện dưới mã QR), rồi nhập 6 số đang hiện trong ứng dụng. Từ đó mỗi lần đăng nhập chỉ hỏi 6 số.
+  Lưu khóa đó ở nơi an toàn (trình quản lý mật khẩu): đó là cách khôi phục khi mất điện thoại.
+- **Mất điện thoại / đổi máy:** người có quyền postgres (Studio qua SSH tunnel) xóa yếu tố cũ, lần đăng
+  nhập sau trang sẽ hiện mã QR mới:
+  ```sql
+  delete from auth.mfa_factors
+  where user_id = (select id from auth.users where email = 'admin@dramaru.ru');
+  ```
+- **Thứ tự cập nhật server** (làm một lần): `git pull`, `docker compose up -d auth` (bật TOTP:
+  `GOTRUE_MFA_TOTP_ENROLL_ENABLED` / `_VERIFY_ENABLED` trong `deploy/docker-compose.yml`), đưa function
+  `admin-upload` lên (`deploy/scripts/deploy-functions.sh`), chạy migration, build lại web. Chạy migration
+  trước khi bật TOTP thì `/admin/` báo «На сервере не включены коды из приложения» cho tới khi bật.
+- Người xem không dùng bước này; app iOS/Android không đổi.
+
 ## Cấp quyền quản trị (làm một lần)
 
 Không ai tự đăng ký làm quản trị được. Trên máy của bạn, với khóa service role (máy mình có sẵn trong
@@ -97,6 +119,10 @@ cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
   `videos/<slug-tên-phim>/ep-NNN.<ext>` (slug theo scripts/upload-videos.mjs, giữ nguyên thư mục của phim),
   ký link PUT bằng `_shared/s3-presign.ts` (SigV4 tự viết — chuẩn đã đối chiếu ký với aws-sdk và PUT thử
   lên bucket thật). Ảnh bìa/poster trả thêm `publicUrl` công khai.
+- Đăng nhập hai bước: migration `20261112000100_admin_mfa.sql` (`is_admin()` cần `aal2`, `admin_session()`
+  cho trang biết tài khoản có phải admin và phiên đã qua bước hai chưa), `web/src/assets/js/admin-mfa.js`
+  (Supabase Auth MFA: `enroll`, `challengeAndVerify`). Kiểm tra: `backend/tests/admin-mfa.sql`,
+  `backend/tests/episode-reports.mjs` (mã TOTP thật với Auth local), `web/tests/admin.test.mjs`.
 - Trang: `web/src/pages/admin.html` + `web/src/assets/js/admin.js` (tiến độ qua XHR, ảnh bìa vẽ từ
   `<video>` lên canvas), không dùng innerHTML, dữ liệu chỉ qua `textContent` như các trang khác.
   Tab «Приложение» và «Удаление аккаунтов»: `admin-app-config.js`, `admin-deletions.js`, RPC trong

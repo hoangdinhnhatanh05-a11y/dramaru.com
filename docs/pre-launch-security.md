@@ -104,17 +104,19 @@ Hiện tại mã có 6 số, sống 1 giờ, và chỉ bị giới hạn số l�
 
 ### 6. Xác thực hai bước cho admin (GAP2-3)
 
-Admin hiện chỉ cần mã email 6 số. Chiếm được admin là đổi được phim, giá và cấu hình CDN.
+Trước đây admin chỉ cần mã email 6 số, nên chiếm được hộp thư admin là đổi được phim, giá, cấu hình CDN,
+xóa tài khoản người dùng và bật bảo trì. Code đã xong (migration `20261112000100_admin_mfa.sql`,
+`docs/admin-panel.md` mục «Đăng nhập hai bước»):
 
-Làm **đúng thứ tự** này:
+- [x] Màn hình đăng ký (mã QR) và nhập mã TOTP trong `/admin/`; admin chưa có mã được đăng ký ngay ở mức `aal1`.
+- [x] `is_admin()` và `admin-upload` yêu cầu phiên mức `aal2`.
+- [x] TOTP bật trong `deploy/docker-compose.yml` và `backend/supabase/config.toml`.
+- [ ] Trên server, **theo thứ tự**: `git pull` → `docker compose up -d auth` (bật TOTP) → đưa function
+  `admin-upload` lên → chạy migration → build lại web.
+- [ ] Admin đăng ký TOTP ở lần đăng nhập `/admin/` đầu tiên sau khi cập nhật; lưu khóa dự phòng.
 
-- [ ] Bật TOTP MFA trong GoTrue.
-- [ ] Làm màn hình đăng ký và nhập mã TOTP trong `/admin/`.
-- [ ] Admin đăng ký TOTP.
-- [ ] Sau cùng mới sửa `is_admin()` (và kiểm tra trong `admin-upload`) để yêu cầu phiên mức `aal2`.
-
-⚠ Sửa ẩu thì hỏng: sửa `is_admin()` trước khi có TOTP là tự khoá mình khỏi trang quản trị. Mọi RPC admin
-đều dùng hàm này, viết sai một chữ là mọi trang admin báo FORBIDDEN.
+⚠ Chạy migration khi TOTP chưa bật trong Auth thì `/admin/` không vào được (báo cần bật TOTP) cho tới khi bật.
+SQL bằng postgres vẫn dùng được.
 
 ### 7. Dữ liệu cá nhân và 152-FZ (PRV-5, AUTH-5)
 

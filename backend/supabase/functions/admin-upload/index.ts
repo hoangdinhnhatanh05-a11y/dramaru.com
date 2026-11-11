@@ -85,12 +85,26 @@ const CACHE = { video: 'public, max-age=2592000', image: 'public, max-age=86400'
 
 // ---------------------------------------------------------------- xử lý
 
+// Claims of a JWT that Auth has just accepted (getUser below checks it first).
+function jwtClaims(jwt: string): Record<string, unknown> {
+  const part = jwt.split('.')[1] ?? '';
+  try {
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+  } catch {
+    return {};
+  }
+}
+
+// Same rule as is_admin() (migration 20261112000100_admin_mfa.sql): an admin
+// account whose session passed the authenticator-app code (aal2).
 async function requireAdmin(req: Request) {
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
   const { data: { user } } = await admin.auth.getUser(jwt);
   if (!user) throw new HttpError(401, 'NOT_AUTHENTICATED');
   const { data } = await admin.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
   if (!data) throw new HttpError(403, 'FORBIDDEN');
+  if (jwtClaims(jwt).aal !== 'aal2') throw new HttpError(403, 'MFA_REQUIRED');
   return user;
 }
 
