@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- kBackground in lib/src/theme.dart: the app is dark, so is its start -->
+    <color name="launch_background">#FF0E0E12</color>
+</resources>
