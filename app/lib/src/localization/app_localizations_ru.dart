@@ -573,6 +573,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get adultUnavailable => 'Этот сериал недоступен в приложении';
 
   @override
+  String get updateRequiredTitle => 'Обновите приложение';
+
+  @override
+  String get updateRequiredBody =>
+      'Эта версия приложения больше не поддерживается. Установите обновление, чтобы продолжить.';
+
+  @override
+  String get updateAction => 'Обновить';
+
+  @override
+  String get updateAvailable => 'Доступна новая версия приложения';
+
+  @override
+  String get maintenanceTitle => 'Идут технические работы';
+
+  @override
+  String get maintenanceBody =>
+      'Сервис временно недоступен. Пожалуйста, зайдите позже.';
+
+  @override
   String get deletionCanceled => 'Запрос на удаление отменён';
 
   @override

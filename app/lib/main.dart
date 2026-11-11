@@ -15,6 +15,7 @@ import 'package:phim_ngan_ai/src/service/reminder_runtime.dart';
 import 'package:phim_ngan_ai/src/service/screen_protection_service.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/progress_sync.dart';
+import 'package:phim_ngan_ai/src/service/app_config_service.dart';
 
 Future<void> main() async {
   // Set up the SettingsController, which will glue user settings to multiple
@@ -48,6 +49,8 @@ Future<void> main() async {
   await consent.load();
   account.bindAuth();
   account.startWalletSync();
+  // forced / offered update and maintenance (platform + build number only)
+  appConfig.start();
   await progressSync.initialize();
   await reminders.initialize();
   reminderRuntime.start();

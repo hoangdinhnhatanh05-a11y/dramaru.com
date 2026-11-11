@@ -12,6 +12,7 @@ import 'pages/search_page.dart';
 import 'pages/transactions_page.dart';
 import 'pages/notifications_page.dart';
 import 'widgets/screen_protection_boundary.dart';
+import 'widgets/app_config_gate.dart';
 import 'service/playback_scope.dart';
 
 /// The Widget that configures your application.
@@ -44,7 +45,8 @@ class MyApp extends StatelessWidget {
                     navigatorObservers: [playbackRouteObserver],
                     debugShowCheckedModeBanner: false,
                     builder: (context, child) => ScreenProtectionBoundary(
-                        child: child ?? const SizedBox.shrink()),
+                        child: AppConfigGate(
+                            child: child ?? const SizedBox.shrink())),
                     // Providing a restorationScopeId allows the Navigator built by the
                     // MaterialApp to restore the navigation stack when a user leaves and
                     // returns to the app after it has been killed while running in the

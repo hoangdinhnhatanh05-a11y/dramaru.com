@@ -60,6 +60,27 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // The build number (versionCode, the number after + in pubspec.yaml)
+        // for the server's forced / offered update check (get_app_config).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dramaru/app_info")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "build") {
+                    result.notImplemented()
+                } else {
+                    try {
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            info.longVersionCode.toInt()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            info.versionCode
+                        }
+                        result.success(code)
+                    } catch (error: Exception) {
+                        result.success(null)
+                    }
+                }
+            }
         protectionChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dramaru/screen_protection")
         protectionChannel!!
             .setMethodCallHandler { call, result ->

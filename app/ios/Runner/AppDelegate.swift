@@ -19,6 +19,24 @@ import StoreKit
     ScreenCaptureProtection.shared.register(with: engineBridge.pluginRegistry)
     StoreBillingGate.listen(on: engineBridge.pluginRegistry)
     ReaderAccountLinkBridge.register(with: engineBridge.pluginRegistry)
+    AppInfoBridge.register(with: engineBridge.pluginRegistry)
+  }
+}
+
+// The build number (CFBundleVersion, the number after + in pubspec.yaml) for
+// the server's forced / offered update check (get_app_config).
+enum AppInfoBridge {
+  static func register(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "AppInfoBridge") else { return }
+    let channel = FlutterMethodChannel(name: "dramaru/app_info", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "build" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let value = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+      result(value.flatMap { Int($0) })
+    }
   }
 }
 

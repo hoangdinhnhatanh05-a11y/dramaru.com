@@ -149,6 +149,7 @@ nằm trong bảng `store_products`.
 | **Nộp App Store / TestFlight** | **`docs/app-store-submission.md`** |
 | Văn bản pháp lý, việc cần luật sư xem | `docs/legal/README.md` |
 | **Checklist bảo mật trước khi lên production** | **`docs/pre-launch-security.md`** |
+| Ép cập nhật, nhắc cập nhật, bảo trì (không cần build lại app) | `docs/app-config.md` |
 
 ## Chưa làm
 

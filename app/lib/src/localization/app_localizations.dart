@@ -868,6 +868,42 @@ abstract class AppLocalizations {
   /// **'Этот сериал недоступен в приложении'**
   String get adultUnavailable;
 
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновите приложение'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateRequiredBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта версия приложения больше не поддерживается. Установите обновление, чтобы продолжить.'**
+  String get updateRequiredBody;
+
+  /// No description provided for @updateAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить'**
+  String get updateAction;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступна новая версия приложения'**
+  String get updateAvailable;
+
+  /// No description provided for @maintenanceTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Идут технические работы'**
+  String get maintenanceTitle;
+
+  /// No description provided for @maintenanceBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервис временно недоступен. Пожалуйста, зайдите позже.'**
+  String get maintenanceBody;
+
   /// No description provided for @deletionCanceled.
   ///
   /// In ru, this message translates to:
