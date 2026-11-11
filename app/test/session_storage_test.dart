@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -39,6 +40,47 @@ class SessionProbe extends GoTrueClient {
   @override
   Future<void> signOut({SignOutScope scope = SignOutScope.local}) async {
     signedOut = true;
+  }
+}
+
+// Keychain / Keystore that refuses reads [failures] times, then works.
+class FlakyStorage extends FlutterSecureStorage {
+  FlakyStorage(this.failures);
+  int failures;
+  final values = <String, String>{};
+  final writes = <String>[];
+  int reads = 0;
+
+  @override
+  Future<String?> read(
+      {required String key,
+      AppleOptions? iOptions,
+      AndroidOptions? aOptions,
+      LinuxOptions? lOptions,
+      WebOptions? webOptions,
+      AppleOptions? mOptions,
+      WindowsOptions? wOptions}) async {
+    reads++;
+    if (failures > 0) {
+      failures--;
+      throw PlatformException(
+          code: '-25308', message: 'Interaction not allowed');
+    }
+    return values[key];
+  }
+
+  @override
+  Future<void> write(
+      {required String key,
+      required String? value,
+      AppleOptions? iOptions,
+      AndroidOptions? aOptions,
+      LinuxOptions? lOptions,
+      WebOptions? webOptions,
+      AppleOptions? mOptions,
+      WindowsOptions? wOptions}) async {
+    writes.add(key);
+    if (value != null) values[key] = value;
   }
 }
 
@@ -93,5 +135,33 @@ void main() {
     final old =
         SecureSessionLocalStorage(endpoint: 'http://192.168.1.43:54321');
     expect(await old.accessToken(), 'legacy-session');
+  });
+  test('a refusing keychain neither hangs startup nor replaces the account',
+      () async {
+    final keychain = FlakyStorage(100)
+      ..values['supabase_session:https://45.81.33.78'] = 'saved-account';
+    final storage = SecureSessionLocalStorage(
+        endpoint: 'https://45.81.33.78',
+        storage: keychain,
+        retryDelay: Duration.zero);
+    expect(await storage.accessToken(), isNull);
+    expect(storage.unavailable, isTrue);
+    expect(keychain.reads, 3);
+    // a guest created during this run is not saved over the account
+    await storage.persistSession('new-guest');
+    await storage.removePersistedSession();
+    expect(keychain.writes, isEmpty);
+    expect(keychain.values['supabase_session:https://45.81.33.78'],
+        'saved-account');
+  });
+  test('a keychain that recovers on retry restores the account', () async {
+    final keychain = FlakyStorage(2)
+      ..values['supabase_session:https://45.81.33.78'] = 'saved-account';
+    final storage = SecureSessionLocalStorage(
+        endpoint: 'https://45.81.33.78',
+        storage: keychain,
+        retryDelay: Duration.zero);
+    expect(await storage.accessToken(), 'saved-account');
+    expect(storage.unavailable, isFalse);
   });
 }

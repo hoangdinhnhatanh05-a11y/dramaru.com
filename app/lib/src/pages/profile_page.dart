@@ -439,6 +439,11 @@ class _ProfilePageState extends State<ProfilePage> {
             () => supportEmail.isEmpty
                 ? openLegalPage(supportUrl)
                 : open('mailto:$supportEmail')),
+        item(
+            Icons.code,
+            l10n.openSourceLicenses,
+            () =>
+                showLicensePage(context: context, applicationName: 'DramaRU')),
         // App Store 5.1.1(v) / Google Play: deletion starts in the app
         if (account.isRegistered && _deletionDue == null)
           item(Icons.delete_outline, l10n.menuDeleteAccount, _deleteAccount,

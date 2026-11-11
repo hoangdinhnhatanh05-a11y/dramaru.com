@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phim_ngan_ai/src/widgets/cover_image.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
@@ -143,11 +144,10 @@ class _RecommendBarState extends State<RecommendBar> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4.0),
-                    child: Image(
-                      image: NetworkImage(item.videoMeta.coverUrl!),
+                    child: CoverImage(
+                      item.videoMeta.coverUrl,
                       width: 64.w,
                       height: 84.w,
-                      fit: BoxFit.cover,
                     ),
                   ),
                   SizedBox(width: 12.w),

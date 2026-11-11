@@ -379,6 +379,8 @@
   "updateAvailable": "Доступна новая версия приложения",
   "maintenanceTitle": "Идут технические работы",
   "maintenanceBody": "Сервис временно недоступен. Пожалуйста, зайдите позже.",
+  "openSourceLicenses": "Лицензии открытого ПО",
+  "startupFailed": "Не удалось запустить приложение. Проверьте подключение к интернету и попробуйте ещё раз.",
   "deletionCanceled": "Запрос на удаление отменён",
   "checkinTitle": "Ежедневный бонус",
   "checkinStreak": "{days, plural, one{{days} день подряд} few{{days} дня подряд} many{{days} дней подряд} other{{days} дня подряд}}",

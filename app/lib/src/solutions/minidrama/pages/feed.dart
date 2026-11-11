@@ -18,7 +18,6 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/constants/common.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/vertical_page/vertical_video_page.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:logger/logger.dart';
 
 final Logger _logger = Logger();
@@ -203,7 +202,6 @@ class _FeedViewState extends State<FeedView> {
     _exposureTimer = Timer.periodic(
         const Duration(milliseconds: 250), (_) => _tickExposure());
 
-    WakelockPlus.enable();
     _feedService = FeedService();
     _initFeedData();
     _connectivity = Connectivity()
@@ -220,6 +218,8 @@ class _FeedViewState extends State<FeedView> {
         );
         _logger.i('[feed page]: network interrupt');
       } else {
+        // the first load failed while offline: try again by itself
+        if (_loadStatus == LoadStatus.FAILED) _retryFirstLoad();
         if (_networkInterrupt && mounted) {
           Fluttertoast.showToast(
             msg: context.l10n.networkRestored,
@@ -247,14 +247,19 @@ class _FeedViewState extends State<FeedView> {
     _feedService.dispose();
     _playerController.dispose();
     _pageController.dispose();
-    WakelockPlus.disable();
   }
 
   _initFeedData() async {
     final revision = ++_requestRevision;
-    await consent.flush();
-    if (!mounted || revision != _requestRevision) return;
-    final res = await _feedService.loadFeed();
+    RequestStatus res;
+    try {
+      await consent.flush();
+      if (!mounted || revision != _requestRevision) return;
+      res = await _feedService.loadFeed();
+    } catch (e) {
+      _logger.w('[feed page]: first load failed: $e');
+      res = RequestStatus.FAILED;
+    }
     if (!mounted || revision != _requestRevision) {
       return;
     }
@@ -265,6 +270,12 @@ class _FeedViewState extends State<FeedView> {
       if (_feedService.feedCount == 0) _loadStatus = LoadStatus.FAILED;
     }
     setState(() {});
+  }
+
+  void _retryFirstLoad() {
+    if (!mounted) return;
+    setState(() => _loadStatus = LoadStatus.LOADING);
+    _initFeedData();
   }
 
   Future<void> _handleRefresh() async {
@@ -369,7 +380,16 @@ class _FeedViewState extends State<FeedView> {
     }
     if (_loadStatus == LoadStatus.FAILED) {
       body = Center(
-        child: Text(context.l10n.loadFailed),
+        key: const Key('feed-load-failed'),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(context.l10n.loadFailed),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('feed-retry'),
+            onPressed: _retryFirstLoad,
+            child: Text(context.l10n.retry),
+          ),
+        ]),
       );
     }
 

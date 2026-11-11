@@ -1,12 +1,14 @@
-Phim Ngắn AI
+DramaRU
 
-Ứng dụng này dựa trên mã nguồn của BytePlus VideoOne
-(https://github.com/byteplus-sdk/VideoOneSolutions, thư mục Client/Flutter),
-Copyright (c) BytePlus Pte. Ltd., phát hành theo Apache License 2.0 (xem LICENSE).
+This app is based on BytePlus VideoOne
+(https://github.com/byteplus-sdk/VideoOneSolutions, folder Client/Flutter),
+Copyright (c) BytePlus Pte. Ltd., licensed under the Apache License 2.0
+(see LICENSE).
 
-Các thay đổi so với bản gốc (2026):
-- Thay trình phát BytePlus VOD SDK bằng video_player của Flutter.
-- Thay server demo của BytePlus bằng backend Supabase riêng.
-- Thêm mở khóa tập bằng xu, cửa hàng xu & VIP (In-App Purchase), điểm danh,
-  tủ phim, xem tiếp, tìm kiếm, tài khoản email, xóa tài khoản.
-- Việt hóa giao diện, bỏ màn hình demo của VideoOne.
+Changes from the original (2026):
+- The BytePlus VOD SDK player was replaced with Flutter's video_player.
+- The BytePlus demo server was replaced with a separate Supabase backend.
+- Added episode unlocking with coins, VIP access, daily rewards, "My list",
+  continue watching, search, seasons, age ratings, email accounts, account
+  deletion requests and personal recommendations.
+- Russian interface; the VideoOne demo screens and comments were removed.

@@ -10,12 +10,50 @@ import '../config.dart';
 // supabase_flutter's default storage is SharedPreferencesLocalStorage; this class
 // replaces it through Supabase.initialize(authOptions: ...).
 class SecureSessionLocalStorage extends LocalStorage {
-  SecureSessionLocalStorage({String endpoint = supabaseUrl})
-      : _key = 'supabase_session:${Uri.parse(endpoint).origin}';
+  SecureSessionLocalStorage(
+      {String endpoint = supabaseUrl,
+      FlutterSecureStorage storage = const FlutterSecureStorage(),
+      this.retryDelay = const Duration(milliseconds: 300)})
+      : _key = 'supabase_session:${Uri.parse(endpoint).origin}',
+        _storage = storage;
   final String _key;
   static const _legacyKey = 'supabase_session';
 
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage;
+  final Duration retryDelay;
+  final _logger = Logger();
+
+  // The Keychain / Keystore may refuse a read (iOS -25308 before the first
+  // unlock, -34018 without the entitlement, a restored device). Startup must
+  // not hang on a white screen: after a few tries this run continues signed
+  // out, and nothing is written or removed, so the stored account comes back
+  // on the next launch instead of being replaced by a new guest.
+  bool _unavailable = false;
+  bool get unavailable => _unavailable;
+
+  Future<String?> _read(String key) async {
+    for (var attempt = 1;; attempt++) {
+      try {
+        return await _storage.read(key: key);
+      } catch (e) {
+        if (attempt >= 3) {
+          _unavailable = true;
+          _logger.w('secure session storage unavailable: $e');
+          return null;
+        }
+        await Future<void>.delayed(retryDelay);
+      }
+    }
+  }
+
+  Future<void> _write(String key, String value) async {
+    if (_unavailable) return;
+    try {
+      await _storage.write(key: key, value: value);
+    } catch (e) {
+      _logger.w('secure session not saved: $e');
+    }
+  }
 
   @override
   Future<void> initialize() async {}
@@ -25,25 +63,31 @@ class SecureSessionLocalStorage extends LocalStorage {
 
   @override
   Future<String?> accessToken() async {
-    final current = await _storage.read(key: _key);
-    if (current != null) return current;
-    if (await _storage.read(key: '$_key:migrated') == 'true') return null;
-    final legacy = await _storage.read(key: _legacyKey);
+    final current = await _read(_key);
+    if (current != null || _unavailable) return current;
+    if (await _read('$_key:migrated') == 'true' || _unavailable) return null;
+    final legacy = await _read(_legacyKey);
+    if (_unavailable) return null;
     // Preserve the old entry so switching back to the local backend remains recoverable.
-    if (legacy != null) await _storage.write(key: _key, value: legacy);
-    await _storage.write(key: '$_key:migrated', value: 'true');
+    if (legacy != null) await _write(_key, legacy);
+    await _write('$_key:migrated', 'true');
     return legacy;
   }
 
   @override
   Future<void> removePersistedSession() async {
-    await _storage.write(key: '$_key:migrated', value: 'true');
-    await _storage.delete(key: _key);
+    if (_unavailable) return;
+    await _write('$_key:migrated', 'true');
+    try {
+      await _storage.delete(key: _key);
+    } catch (e) {
+      _logger.w('secure session not removed: $e');
+    }
   }
 
   @override
   Future<void> persistSession(String persistSessionString) =>
-      _storage.write(key: _key, value: persistSessionString);
+      _write(_key, persistSessionString);
 }
 
 // Reject a restored token only when this backend explicitly rejects it. Offline

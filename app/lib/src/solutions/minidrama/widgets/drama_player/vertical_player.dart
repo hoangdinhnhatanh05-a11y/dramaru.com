@@ -1,4 +1,5 @@
 import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/widgets/cover_image.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:phim_ngan_ai/src/widgets/episode_report.dart';
@@ -206,10 +207,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                 }
                 if (videoController!.isVip) {
                   return Stack(fit: StackFit.expand, children: [
-                    Image(
-                      image: NetworkImage(videoController.videoMeta.coverUrl!),
-                      fit: BoxFit.cover,
-                    ),
+                    CoverImage(videoController.videoMeta.coverUrl),
                     // reader mode: a notice instead of the unlock dialog
                     if (readerMode)
                       VipOnlyNotice(

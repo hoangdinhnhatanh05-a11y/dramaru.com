@@ -19,7 +19,6 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller
 import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
 import 'package:phim_ngan_ai/src/widgets/vip_access_sheet.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:logger/logger.dart';
 import 'package:loader_overlay/loader_overlay.dart';
 
@@ -79,7 +78,6 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   @override
   void initState() {
     super.initState();
-    WakelockPlus.enable();
     _playback = PlaybackScope(
         onHidden: () => changePlayerState(true),
         onVisible: () => changePlayerState(false));
@@ -190,7 +188,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   // route (back still goes to where the viewer came from). The route is not
   // replaced: that would complete the push future of the page below (the
   // feed resumes its own video on it) and dispose this player only after the
-  // new one is shown (its WakelockPlus.disable() would come last).
+  // new one is shown.
   Future<void> _openDrama(DramaMeta season) async {
     if (_openingDrama || season.dramaId == dramaMeta.dramaId) {
       return;
@@ -352,7 +350,6 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       playerController.dispose();
       dramaService.dispose();
     }
-    WakelockPlus.disable();
     super.dispose();
   }
 

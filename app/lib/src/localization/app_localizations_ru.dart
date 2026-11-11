@@ -593,6 +593,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сервис временно недоступен. Пожалуйста, зайдите позже.';
 
   @override
+  String get openSourceLicenses => 'Лицензии открытого ПО';
+
+  @override
+  String get startupFailed =>
+      'Не удалось запустить приложение. Проверьте подключение к интернету и попробуйте ещё раз.';
+
+  @override
   String get deletionCanceled => 'Запрос на удаление отменён';
 
   @override

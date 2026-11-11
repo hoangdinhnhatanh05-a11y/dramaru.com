@@ -10,7 +10,12 @@ import 'reminder_service.dart';
 // Kept for the process lifetime. No permission request, guest creation or
 // network access before the existing consent gate grants access.
 class ReminderRuntime with WidgetsBindingObserver {
+  bool _started = false;
+
+  // once: «Повторить» after a failed startup runs main() again
   void start() {
+    if (_started) return;
+    _started = true;
     WidgetsBinding.instance.addObserver(this);
     consent.addListener(_sync);
     Supabase.instance.client.auth.onAuthStateChange.listen((_) => _sync());

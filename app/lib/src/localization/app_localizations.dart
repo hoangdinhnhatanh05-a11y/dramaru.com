@@ -904,6 +904,18 @@ abstract class AppLocalizations {
   /// **'Сервис временно недоступен. Пожалуйста, зайдите позже.'**
   String get maintenanceBody;
 
+  /// No description provided for @openSourceLicenses.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лицензии открытого ПО'**
+  String get openSourceLicenses;
+
+  /// No description provided for @startupFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось запустить приложение. Проверьте подключение к интернету и попробуйте ещё раз.'**
+  String get startupFailed;
+
   /// No description provided for @deletionCanceled.
   ///
   /// In ru, this message translates to:

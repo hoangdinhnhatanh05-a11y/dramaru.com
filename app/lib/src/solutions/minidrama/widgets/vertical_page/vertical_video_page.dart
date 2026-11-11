@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phim_ngan_ai/src/widgets/cover_image.dart';
 import 'package:phim_ngan_ai/src/widgets/episode_report.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/avatar.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
@@ -75,17 +76,14 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
     final videoController = widget.videoController;
     return Center(
       child: AspectRatio(
-        aspectRatio: videoController.videoMeta.width! /
-            videoController.videoMeta.height!,
+        aspectRatio: videoController.aspectRatio,
         child: Stack(
           fit: StackFit.expand,
           children: [
             videoController.getPlayView(),
             if (!videoController.didVideoReady)
-              Image(
-                image: NetworkImage(videoController.videoMeta.coverUrl!),
-                fit: BoxFit.contain,
-              ),
+              CoverImage(videoController.videoMeta.coverUrl,
+                  fit: BoxFit.contain),
             GestureDetector(
               onTap: () {
                 if (videoController.getPlayStatus() == PlaybackState.playing) {
@@ -261,10 +259,7 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
       videoController.getPlayView(),
       if (videoController.didVideoReady == false)
         SizedBox.expand(
-          child: Image(
-            image: NetworkImage(videoController.videoMeta.coverUrl!),
-            fit: BoxFit.cover,
-          ),
+          child: CoverImage(videoController.videoMeta.coverUrl),
         )
     ]);
   }

@@ -1,4 +1,5 @@
 import 'package:phim_ngan_ai/src/service/playback_engagement.dart';
+import 'package:phim_ngan_ai/src/service/playback_wakelock.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'dart:async';
@@ -103,7 +104,16 @@ class VideoController extends ChangeNotifier {
 
   bool get didVideoReady => _didVideoReady;
 
-  bool get isVertical => videoMeta.height! > videoMeta.width!;
+  // The server always sends a size (orientation default); a missing one is
+  // treated as a portrait 9:16 episode instead of a null check failure.
+  bool get isVertical => (videoMeta.height ?? 16) > (videoMeta.width ?? 9);
+
+  double get aspectRatio {
+    final width = videoMeta.width, height = videoMeta.height;
+    return width != null && height != null && width > 0 && height > 0
+        ? width / height
+        : 9 / 16;
+  }
 
   get isVip => videoMeta.vip == true;
 
@@ -232,6 +242,7 @@ class VideoController extends ChangeNotifier {
           ? LoadState.stalled
           : (value.isInitialized ? LoadState.playable : LoadState.unknown);
     }
+    playbackWakelock.setPlaying(this, _playStatus == PlaybackState.playing);
     final owner = account.userId;
     if (_engagementOwner != owner) {
       _engagementOwner = owner;
@@ -289,6 +300,7 @@ class VideoController extends ChangeNotifier {
     _player = null;
     _initFuture = null;
     _wantPlay = false;
+    playbackWakelock.setPlaying(this, false);
     _didStartToPlay = false;
     _didVideoReady = false;
     _playStatus = null;
@@ -387,6 +399,7 @@ class VideoController extends ChangeNotifier {
   @override
   void dispose() {
     pause();
+    playbackWakelock.setPlaying(this, false);
     _seekRevision++;
     _disposed = true;
     _protection.removeListener(_onProtectionChanged);

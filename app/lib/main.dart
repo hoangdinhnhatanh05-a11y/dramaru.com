@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'src/app.dart';
+import 'src/licenses.dart';
 import 'src/config.dart';
 import 'src/localization/l10n.dart';
 import 'src/settings/settings_controller.dart';
@@ -16,11 +17,26 @@ import 'package:phim_ngan_ai/src/service/screen_protection_service.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/progress_sync.dart';
 import 'package:phim_ngan_ai/src/service/app_config_service.dart';
+import 'package:phim_ngan_ai/src/service/timeout_http_client.dart';
+import 'package:phim_ngan_ai/src/widgets/startup_failed.dart';
+import 'package:logger/logger.dart';
 
 Future<void> main() async {
-  // Set up the SettingsController, which will glue user settings to multiple
-  // Flutter Widgets.
   WidgetsFlutterBinding.ensureInitialized();
+  final MyApp app;
+  try {
+    app = await _start();
+  } catch (error, stack) {
+    // a failed step must not leave the white launch screen up for good
+    Logger().e('startup failed', error: error, stackTrace: stack);
+    runApp(const StartupFailedApp(onRetry: main));
+    return;
+  }
+  runApp(app);
+}
+
+Future<MyApp> _start() async {
+  registerAppLicenses();
   // The whole app, including playback, stays upright in portrait.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await screenProtection.initialize();
@@ -37,6 +53,10 @@ Future<void> main() async {
   await Supabase.initialize(
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
+    // no request waits for the OS timeout (75 s to minutes) or forever
+    httpClient: TimeoutHttpClient(),
+    postgrestOptions:
+        const PostgrestClientOptions(requestTimeout: Duration(seconds: 15)),
     // tokens go to the keystore/keychain, not plaintext SharedPreferences (R2-1)
     authOptions:
         FlutterAuthClientOptions(localStorage: SecureSessionLocalStorage()),
@@ -55,8 +75,7 @@ Future<void> main() async {
   await reminders.initialize();
   reminderRuntime.start();
 
-  // Run the app and pass in the SettingsController. The app listens to the
-  // SettingsController for changes, then passes it further down to the
-  // SettingsView.
-  runApp(MyApp(settingsController: settingsController));
+  // The app listens to the SettingsController for changes, then passes it
+  // further down to the SettingsView.
+  return MyApp(settingsController: settingsController);
 }
