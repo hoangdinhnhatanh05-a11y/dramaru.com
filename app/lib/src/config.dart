@@ -51,6 +51,14 @@ bool? debugReaderModeOverride;
 bool get readerMode =>
     debugReaderModeOverride ?? (Platform.isIOS && iosReaderMode);
 
+@visibleForTesting
+bool? debugAdultContentOverride;
+
+// The App Store age rating is 16+, so the iOS app never lists, offers or
+// plays 18+ dramas (age_rating 18), whatever the viewer chose. Android and the
+// website keep the «Мне исполнилось 18 лет» gate and the 18+ switch.
+bool get adultContentAvailable => debugAdultContentOverride ?? !Platform.isIOS;
+
 // Independent display/engagement options. The reader restriction remains a
 // hard ceiling for purchases even when ENABLE_PURCHASES is true.
 @immutable

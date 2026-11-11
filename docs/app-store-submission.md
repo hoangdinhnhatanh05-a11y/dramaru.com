@@ -102,7 +102,8 @@ Nên thử trên iPhone thật trước khi gửi duyệt:
 - phát video từ CDN Yandex trên 4G và Wi-Fi ở Nga;
 - tập bị khóa hiện «Эта серия доступна с ВИП‑доступом», không có giá hay link mua;
 - mua ВИП trên trang web bằng cùng email → đăng nhập trong app → tập mở khóa;
-- phim 18+: hỏi «Мне исполнилось 18 лет» một lần; phim không có trong tab «Рекомендации»;
+- phim 18+: không có ở đâu trên iPhone (không có công tắc «Показывать сериалы 18+», không có trong tìm kiếm,
+  «Мой список», «Продолжить», mùa phim); mở bằng cách khác thì báo «Этот сериал недоступен в приложении»;
 - tab hồ sơ → «Удалить аккаунт»: hiện thông báo «Аккаунт будет удалён», rồi bấm «Отменить удаление».
 
 ## 5. Thông tin trang App Store (tiếng Nga)
@@ -131,8 +132,7 @@ DramaRU — короткие сериалы, снятые для экрана т
 Первые серии каждого сериала бесплатны. Остальные серии доступны с ВИП-доступом,
 который оформляется в вашем аккаунте DramaRU.
 
-Сервис предназначен для зрителей старше 16 лет. Сериалы с маркировкой «18+»
-открываются только после подтверждения возраста.
+Сервис предназначен для зрителей старше 16 лет.
 ```
 
 Không ghi giá, tên trang web hay cách mua trong mô tả (cùng lý do như trong app: 3.1.3(a)).
@@ -181,7 +181,7 @@ Account deletion: Profile tab → scroll down → "Удалить аккаунт
 This files a deletion request; our team completes it within 30 days, and the profile shows the
 deadline with a "Отменить удаление" (Cancel deletion) button until then. Payment records are kept
 as Russian accounting law requires.
-Some titles are marked 18+; they ask the viewer to confirm their age once before playing.
+The iOS app never lists or plays titles rated 18+ (the app is rated 16+).
 ```
 
 Sửa tên nút trong ghi chú cho khớp với bản build gửi duyệt nếu chữ trong app đổi.
@@ -207,10 +207,11 @@ Sửa tên nút trong ghi chú cho khớp với bản build gửi duyệt nếu 
 
 ## 8. Age Rating, quyền nội dung, quốc gia
 
-- **Age Rating**: trả lời bảng câu hỏi theo nội dung thật của các phim. Dịch vụ ghi 16+ trên màn
-  hình đồng ý; nếu catalog có phim 18+ (nhãn `age_rating = 18`) thì phải khai đúng các mục bạo lực /
-  tình dục / ngôn từ tương ứng, nên kết quả thường là **18+** (cần kiểm tra lại thang tuổi hiện tại của Apple).
-  Không nộp với nhãn thấp hơn nội dung thật: Apple gỡ app khi phát hiện.
+- **Age Rating: 16+** (chủ dự án chọn 11/11/2026). Bản iOS không bao giờ hiện hay phát phim
+  `age_rating = 18` (`adultContentAvailable` trong `app/lib/src/config.dart`): không công tắc 18+,
+  không xin `p_include_adult`, lọc «Мой список»/«Продолжить»/mùa phim, chặn trình phát. Trả lời bảng câu hỏi
+  theo phim 16+ nặng nhất trong catalog. Không đăng phim nội dung 18+ mà gắn nhãn 16: nhãn trên iOS
+  dựa vào `age_rating`. Android và web vẫn có 18+ sau khi hỏi tuổi; khai IARC của Play theo nội dung thật.
 - **Content Rights**: "Yes, it contains third-party content… and I have the rights": các phim do bạn
   tạo bằng AI; nhạc, giọng đọc và hình ảnh dùng trong phim cũng phải có giấy phép. Giữ giấy tờ
   chứng minh để gửi khi Apple hỏi.

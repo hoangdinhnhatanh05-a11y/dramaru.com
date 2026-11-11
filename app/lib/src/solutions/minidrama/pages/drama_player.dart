@@ -133,6 +133,11 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   // 18+ dramas: nothing loads or plays until the viewer confirms their age,
   // once per device. False when they went back instead.
   Future<bool> _confirmAdult(DramaMeta meta) async {
+    if (meta.isAdult && !adultContentAvailable) {
+      // iOS (App Store 16+): 18+ dramas never play
+      Fluttertoast.showToast(msg: context.l10n.adultUnavailable);
+      return false;
+    }
     if (!meta.isAdult || await ageGate.isConfirmed()) {
       return true;
     }
@@ -171,6 +176,8 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       return res is List
           ? res
               .map((e) => DramaMeta.fromJson(e as Map<String, dynamic>))
+              // iOS: an 18+ season is neither listed nor offered as next
+              .where((d) => adultContentAvailable || !d.isAdult)
               .toList()
           : const [];
     } catch (e) {

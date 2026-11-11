@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:phim_ngan_ai/src/config.dart';
 
 // 18+ dramas on this device (436-ФЗ):
 // - confirmed: the viewer said «Мне исполнилось 18 лет» once; 18+ dramas
 //   then open without asking again;
 // - showAdult: they also chose «Показывать сериалы 18+», so the home tabs,
 //   genres and search list 18+ dramas (p_include_adult). Off by default.
+// On iOS neither applies: adultContentAvailable is false (App Store 16+).
 class AgeGateService extends ChangeNotifier {
   static const _confirmedKey = 'adult_confirmed';
   static const _showKey = 'show_adult';
@@ -14,7 +16,7 @@ class AgeGateService extends ChangeNotifier {
   bool _showAdult = false;
   bool _loaded = false;
 
-  bool get showAdult => _showAdult;
+  bool get showAdult => adultContentAvailable && _showAdult;
 
   Future<void> _load() async {
     if (_loaded) {
@@ -33,7 +35,7 @@ class AgeGateService extends ChangeNotifier {
   // whether lists should include 18+ dramas, read before the first request
   Future<bool> includeAdult() async {
     await _load();
-    return _showAdult;
+    return adultContentAvailable && _showAdult;
   }
 
   Future<bool> isConfirmed() async {

@@ -57,8 +57,13 @@ class _Library {
   // bumped whenever favorites or progress change, so lists can reload
   final ValueNotifier<int> changes = ValueNotifier(0);
 
+  // Saved lists come back whatever the age rating (a drama may have been
+  // added on the website): 18+ ones are dropped where they are unavailable.
   List<DramaMeta> _dramas(dynamic res) => res is List
-      ? res.map((e) => DramaMeta.fromJson(e as Map<String, dynamic>)).toList()
+      ? res
+          .map((e) => DramaMeta.fromJson(e as Map<String, dynamic>))
+          .where((d) => adultContentAvailable || !d.isAdult)
+          .toList()
       : [];
 
   Future<CheckinStatus> checkinStatus() async {
@@ -106,6 +111,7 @@ class _Library {
     return res is List
         ? res
             .map((e) => ContinueItem.fromJson(e as Map<String, dynamic>))
+            .where((e) => adultContentAvailable || !e.dramaMeta.isAdult)
             .toList()
         : [];
   }

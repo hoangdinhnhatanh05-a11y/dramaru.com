@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:phim_ngan_ai/main.dart' as app;
+import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/pages/search_page.dart';
 import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
@@ -145,6 +146,30 @@ void main() {
     void openAdult() => Navigator.of(tester.element(find.byType(SearchPage)))
         .pushNamed('/drama_player',
             arguments: {'dramaMeta': adultMeta, 'order': 1});
+
+    if (!adultContentAvailable) {
+      // iOS (App Store 16+): an 18+ drama never plays, there is no question
+      // to answer and no «Показывать сериалы 18+» switch
+      openAdult();
+      await pumpUntil(tester, onSearch, reason: 'iOS: 18+ drama refused');
+      expect(gate, findsNothing);
+      expect(anyVideoPlaying(), isFalse);
+      await closeSearch(tester);
+      await tester.tap(find.byKey(const Key('home-filter')));
+      await pumpUntil(
+          tester, () => visible(find.byKey(const Key('genre-sheet'))),
+          reason: 'genre sheet');
+      expect(find.byKey(const Key('show-adult-switch')), findsNothing);
+      // a choice stored before this rule does not list 18+ either
+      await ageGate.confirm();
+      await ageGate.setShowAdult(true);
+      expect(ageGate.showAdult, isFalse);
+      expect(await ageGate.includeAdult(), isFalse);
+      await tester.tapAt(const Offset(200, 100));
+      await ageGate.reset();
+      return;
+    }
+
     openAdult();
     await pumpUntil(tester, () => visible(gate), reason: '18+ question');
     expect(find.text(l10n.adultGateTitle), findsOneWidget);

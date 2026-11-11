@@ -55,7 +55,8 @@ Người xem ở Nga
   Gợi ý 18+ tuân theo lựa chọn hiển thị của người xem. Nếu không có phim khác, hiện thông báo trống;
   lỗi tải gợi ý có nút thử lại. Bộ có mùa tiếp theo vẫn dùng nút «Следующий сезон».
 - **Nhãn tuổi** (436-ФЗ): «0+ / 6+ / 12+ / 16+ / 18+» trên bìa phim và ở góc video trong 5 giây đầu mỗi tập.
-  Phim 18+ hỏi «Мне исполнилось 18 лет» một lần trên mỗi máy trước khi phát.
+  Phim 18+ hỏi «Мне исполнилось 18 лет» một lần trên mỗi máy trước khi phát (Android, web).
+  **iPhone không có phim 18+** (App Store 16+): không công tắc, không trong danh sách, không phát được.
 - **Báo lỗi tập phim**: nút cờ trong trình phát/đề xuất, chọn loại lỗi và thêm mô tả; tự gắn phim,
   số tập và vị trí xem. Chỉ admin xem và xử lý, không hiển thị công khai.
 - **Tài khoản**: khách chỉ xem các tập miễn phí. Một luồng **email + mã 6 số** dùng chung cho đăng nhập

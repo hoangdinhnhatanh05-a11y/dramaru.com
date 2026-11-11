@@ -862,6 +862,12 @@ abstract class AppLocalizations {
   /// **'Отменить удаление'**
   String get deletionCancel;
 
+  /// No description provided for @adultUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот сериал недоступен в приложении'**
+  String get adultUnavailable;
+
   /// No description provided for @deletionCanceled.
   ///
   /// In ru, this message translates to:

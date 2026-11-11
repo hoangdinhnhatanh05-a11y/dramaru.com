@@ -570,6 +570,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deletionCancel => 'Отменить удаление';
 
   @override
+  String get adultUnavailable => 'Этот сериал недоступен в приложении';
+
+  @override
   String get deletionCanceled => 'Запрос на удаление отменён';
 
   @override

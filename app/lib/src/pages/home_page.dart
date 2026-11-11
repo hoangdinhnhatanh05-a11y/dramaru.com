@@ -335,20 +335,22 @@ class _GenreSheetState extends State<_GenreSheet> {
                 Text(l10n.homeGenresTitle,
                     style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.w700)),
-                // above the genres, so it never ends up off screen
-                ListenableBuilder(
-                  listenable: ageGate,
-                  builder: (context, _) => SwitchListTile(
-                    key: const Key('show-adult-switch'),
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: kAccent,
-                    title: Text(l10n.showAdultTitle),
-                    subtitle: Text(l10n.showAdultSubtitle,
-                        style: const TextStyle(color: Colors.white54)),
-                    value: ageGate.showAdult,
-                    onChanged: _toggleAdult,
+                // above the genres, so it never ends up off screen; never on
+                // iOS (App Store 16+)
+                if (adultContentAvailable)
+                  ListenableBuilder(
+                    listenable: ageGate,
+                    builder: (context, _) => SwitchListTile(
+                      key: const Key('show-adult-switch'),
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: kAccent,
+                      title: Text(l10n.showAdultTitle),
+                      subtitle: Text(l10n.showAdultSubtitle,
+                          style: const TextStyle(color: Colors.white54)),
+                      value: ageGate.showAdult,
+                      onChanged: _toggleAdult,
+                    ),
                   ),
-                ),
                 const SizedBox(height: 8),
                 if (genres == null && !_failed)
                   const Padding(

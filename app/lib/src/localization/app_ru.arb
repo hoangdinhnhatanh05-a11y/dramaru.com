@@ -372,6 +372,7 @@
     }
   },
   "deletionCancel": "Отменить удаление",
+  "adultUnavailable": "Этот сериал недоступен в приложении",
   "deletionCanceled": "Запрос на удаление отменён",
   "checkinTitle": "Ежедневный бонус",
   "checkinStreak": "{days, plural, one{{days} день подряд} few{{days} дня подряд} many{{days} дней подряд} other{{days} дня подряд}}",
