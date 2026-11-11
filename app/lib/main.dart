@@ -47,6 +47,7 @@ Future<void> main() async {
   // processing of personal data first (see StartGate)
   await consent.load();
   account.bindAuth();
+  account.startWalletSync();
   await progressSync.initialize();
   await reminders.initialize();
   reminderRuntime.start();

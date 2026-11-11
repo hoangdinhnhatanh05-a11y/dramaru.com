@@ -60,7 +60,9 @@ Người xem ở Nga
   số tập và vị trí xem. Chỉ admin xem và xử lý, không hiển thị công khai.
 - **Tài khoản**: khách chỉ xem các tập miễn phí. Một luồng **email + mã 6 số** dùng chung cho đăng nhập
   và đăng ký; email mới được xác nhận rồi mới có ví xu, thưởng, VIP, yêu thích và lịch sử xem.
-  Đăng xuất giữ nguyên tài khoản. Đã bỏ chức năng tự xóa tài khoản ở app/web và vô hiệu hóa API xóa.
+  Đăng xuất giữ nguyên tài khoản. **Xóa tài khoản** (Apple 5.1.1(v), Google Play): Hồ sơ → «Удалить аккаунт»
+  gửi yêu cầu, người vận hành xóa trong 30 ngày và giữ hồ sơ thanh toán; trước đó người dùng hủy được
+  (xem `docs/legal/privacy-operations.md`). API xóa ngay `delete_my_account()` vẫn bị tắt.
 - **Đồng ý theo 152-ФЗ**: màn hình đầu tiên có ô đồng ý bắt buộc, ô nhận tin (tùy chọn), link Соглашение,
   Политика, Согласие và dòng xác nhận đủ 16 tuổi. Mọi lần đồng ý / rút lại được ghi vào bảng `consents`
   (phiên bản văn bản, thời điểm, IP). Văn bản đổi phiên bản thì app hỏi lại. Trong hồ sơ: bật/tắt nhận tin; yêu cầu về dữ liệu qua bộ phận hỗ trợ.

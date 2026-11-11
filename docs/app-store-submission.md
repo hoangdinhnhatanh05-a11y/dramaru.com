@@ -103,7 +103,7 @@ Nên thử trên iPhone thật trước khi gửi duyệt:
 - tập bị khóa hiện «Эта серия доступна с ВИП‑доступом», không có giá hay link mua;
 - mua ВИП trên trang web bằng cùng email → đăng nhập trong app → tập mở khóa;
 - phim 18+: hỏi «Мне исполнилось 18 лет» một lần; phim không có trong tab «Рекомендации»;
-- xóa tài khoản và rút lại đồng ý trong tab hồ sơ.
+- tab hồ sơ → «Удалить аккаунт»: hiện thông báo «Аккаунт будет удалён», rồi bấm «Отменить удаление».
 
 ## 5. Thông tin trang App Store (tiếng Nga)
 
@@ -177,7 +177,10 @@ the guest account is created. Tick the first checkbox, then tap "Принять 
 Sign in to the demo account: Profile tab → "Войти" (Sign in) → "Войти с паролем" (Sign in with password),
 then the user name and password above. The demo account has active access, so every episode plays.
 
-Account deletion: Profile tab → "Удалить аккаунт" (Delete account).
+Account deletion: Profile tab → scroll down → "Удалить аккаунт" (Delete account) → confirm.
+This files a deletion request; our team completes it within 30 days, and the profile shows the
+deadline with a "Отменить удаление" (Cancel deletion) button until then. Payment records are kept
+as Russian accounting law requires.
 Some titles are marked 18+; they ask the viewer to confirm their age once before playing.
 ```
 
@@ -225,7 +228,7 @@ Các lý do bị từ chối hay gặp và cách tránh:
 | --- | --- | --- |
 | 3.1.1 / 3.1.3 | Nhắc tới mua bán hoặc dẫn ra trang mua | Bản iOS không có giá, xu, nút hay link mua; mô tả và ảnh cũng không được có |
 | 2.1 | Người duyệt không vào được nội dung | Tài khoản demo có ВИП; backend và CDN phải chạy được từ ngoài nước Nga (người duyệt ở Mỹ) |
-| 5.1.1(v) | Thiếu xóa tài khoản | Tab hồ sơ → «Удалить аккаунт» |
+| 5.1.1(v) | Thiếu xóa tài khoản | Tab hồ sơ → «Удалить аккаунт» (yêu cầu xóa trong 30 ngày, hủy được). Yêu cầu từ tài khoản demo: chỉ hủy, không xóa |
 | 5.1.1 | Bắt đăng ký mới cho xem | App vào thẳng bằng tài khoản khách, chỉ cần đồng ý xử lý dữ liệu |
 | 4.2 | App quá đơn giản | Nhiều phim thật, đủ tập, ảnh bìa thật khi gửi duyệt |
 | 1.1 | Nội dung nhạy cảm | Nhãn tuổi trung thực và kiểm duyệt phim; chức năng bình luận đã được gỡ |

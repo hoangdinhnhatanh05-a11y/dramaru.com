@@ -548,6 +548,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get accountDeleted => 'Аккаунт удалён';
 
   @override
+  String deleteAccountRequestBody(String email, String data) {
+    return 'Мы удалим аккаунт $email и его данные ($data) в течение 30 дней. Вернуть их будет нельзя. Сведения об оплатах хранятся отдельно столько, сколько требует закон. Пока аккаунт не удалён, запрос можно отменить в профиле.';
+  }
+
+  @override
+  String get deletionRequested => 'Запрос на удаление отправлен';
+
+  @override
+  String get deletionPendingTitle => 'Аккаунт будет удалён';
+
+  @override
+  String deletionPendingBody(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Мы удалим аккаунт и его данные до $dateString. Если передумали, отмените запрос.';
+  }
+
+  @override
+  String get deletionCancel => 'Отменить удаление';
+
+  @override
+  String get deletionCanceled => 'Запрос на удаление отменён';
+
+  @override
   String get checkinTitle => 'Ежедневный бонус';
 
   @override

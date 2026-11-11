@@ -121,9 +121,11 @@ Làm **đúng thứ tự** này:
 - [ ] Chuyển hộp thư hỗ trợ từ Gmail sang dịch vụ đặt ở Nga trên tên miền dramaru.com (ví dụ Yandex 360).
   Sửa `SUPPORT_EMAIL` trong config web/app, chính sách, văn bản đồng ý và ghi chú App Store. Nhờ luật sư
   xác nhận việc này.
-- [ ] Ghi chú App Store và văn bản pháp lý phải khớp với app thật: app hiện **không** có nút xoá tài khoản
-  hay rút đồng ý trong app. Hoặc thêm mục «Yêu cầu xoá tài khoản» (chỉ gửi yêu cầu), hoặc sửa văn bản
-  cho đúng quy trình xin xoá qua email.
+- [x] Xoá tài khoản trong app (11/11/2026): Hồ sơ → «Удалить аккаунт» gửi yêu cầu, người vận hành xoá trong
+  30 ngày bằng `admin_execute_account_deletion()` (xem `docs/legal/privacy-operations.md`). Chỉ gửi email
+  thì Apple 5.1.1(v) và Google Play không chấp nhận.
+- [ ] Văn bản pháp lý (Политика, mục xoá dữ liệu) nên nhắc thêm nút trong app; nhờ luật sư khi sửa.
+  App vẫn **không** có nút rút đồng ý.
 
 ⚠ Sửa ẩu thì hỏng:
 - App đã phát hành còn trỏ về Gmail, nên giữ Gmail tự chuyển tiếp một thời gian, đừng xoá ngay.

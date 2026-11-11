@@ -36,13 +36,76 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _savingMarketing = false;
   // the account the newsletter switch was loaded for
   String? _consentsUserId;
+  // deadline of this account's pending deletion request; null when none or
+  // not loaded yet (requesting again returns the pending request)
+  DateTime? _deletionDue;
 
   Future<void> _refresh() async {
     await account.refreshWallet();
     if (!mounted) return;
     setState(() => _generation++);
     await _loadMarketing();
+    await _loadDeletion();
     await consent.refreshRecommendations();
+  }
+
+  Future<void> _loadDeletion() async {
+    final userId = account.userId;
+    if (!account.isRegistered) return;
+    try {
+      final due = await account.deletionDueAt();
+      if (mounted && account.userId == userId) {
+        setState(() => _deletionDue = due);
+      }
+    } catch (e) {
+      // offline: the delete item stays available; filing again is idempotent
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final l10n = context.l10n;
+    final data =
+        hasCoinFeatures ? l10n.deleteAccountData : l10n.deleteAccountDataReader;
+    final warning = [
+      l10n.deleteAccountRequestBody(account.email ?? '', data),
+      if (store.usesStoreBilling && purchasesEnabled)
+        l10n.deleteAccountStoreNote,
+    ].join(' ');
+    if (!await _confirm(
+        l10n.deleteAccountTitle, warning, l10n.menuDeleteAccount)) {
+      return;
+    }
+    if (!mounted) return;
+    final owner = account.userId;
+    final overlay = context.loaderOverlay..show();
+    try {
+      final due = await account.requestDeletion();
+      if (mounted && account.userId == owner) {
+        setState(() => _deletionDue = due);
+      }
+      Fluttertoast.showToast(msg: l10n.deletionRequested);
+    } catch (e) {
+      Fluttertoast.showToast(msg: l10n.somethingWentWrong);
+    } finally {
+      overlay.hide();
+    }
+  }
+
+  Future<void> _cancelDeletion() async {
+    final l10n = context.l10n;
+    final owner = account.userId;
+    final overlay = context.loaderOverlay..show();
+    try {
+      await account.cancelDeletion();
+      if (mounted && account.userId == owner) {
+        setState(() => _deletionDue = null);
+      }
+      Fluttertoast.showToast(msg: l10n.deletionCanceled);
+    } catch (e) {
+      Fluttertoast.showToast(msg: l10n.somethingWentWrong);
+    } finally {
+      overlay.hide();
+    }
   }
 
   Future<void> _loadMarketing() async {
@@ -133,6 +196,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _loadMarketing();
+    _loadDeletion();
   }
 
   @override
@@ -145,7 +209,9 @@ class _ProfilePageState extends State<ProfilePage> {
           // another account: its own newsletter choice
           _consentsUserId = account.userId;
           _marketing = null;
+          _deletionDue = null;
           Future.microtask(_loadMarketing);
+          Future.microtask(_loadDeletion);
         }
         return RefreshIndicator(
           onRefresh: _refresh,
@@ -153,6 +219,10 @@ class _ProfilePageState extends State<ProfilePage> {
             padding: EdgeInsets.fromLTRB(16, padding.top + 16, 16, 24),
             children: [
               _header(),
+              if (account.isRegistered && _deletionDue != null) ...[
+                const SizedBox(height: 16),
+                _deletionNotice(_deletionDue!),
+              ],
               const SizedBox(height: 16),
               if (account.isRegistered)
                 if (coinWalletEnabled) _walletRow() else _vipCard(),
@@ -207,6 +277,35 @@ class _ProfilePageState extends State<ProfilePage> {
         ]),
       ),
     ]);
+  }
+
+  Widget _deletionNotice(DateTime due) {
+    final l10n = context.l10n;
+    return Container(
+      key: const Key('deletion-pending'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: kSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kAccent),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(l10n.deletionPendingTitle,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(l10n.deletionPendingBody(due),
+            style: const TextStyle(color: kMuted)),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            key: const Key('deletion-cancel'),
+            onPressed: _cancelDeletion,
+            child: Text(l10n.deletionCancel,
+                style: const TextStyle(color: kAccent)),
+          ),
+        ),
+      ]),
+    );
   }
 
   // VIP remains visible when the coin wallet is hidden.
@@ -340,6 +439,10 @@ class _ProfilePageState extends State<ProfilePage> {
             () => supportEmail.isEmpty
                 ? openLegalPage(supportUrl)
                 : open('mailto:$supportEmail')),
+        // App Store 5.1.1(v) / Google Play: deletion starts in the app
+        if (account.isRegistered && _deletionDue == null)
+          item(Icons.delete_outline, l10n.menuDeleteAccount, _deleteAccount,
+              color: kAccent),
       ]),
     );
   }

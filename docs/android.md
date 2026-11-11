@@ -26,7 +26,8 @@ riêng trong Supabase local. Các tình huống đã qua:
 
 - Email mới đăng ký bằng mã; email đã có đăng nhập lại đúng tài khoản.
 - Sau xác nhận mã, trang chính vẫn hiện; không bị đóng nhầm thành màn hình đen.
-- Đăng xuất giữ tài khoản, số dư và quyền mở tập; không có nút xóa tài khoản.
+- Đăng xuất giữ tài khoản, số dư và quyền mở tập. «Удалить аккаунт» trong Hồ sơ chỉ gửi yêu cầu xóa
+  (xử lý trong 30 ngày, hủy được); không xóa gì ngay.
 - Khách không nhận xu, mua VIP hoặc lưu lịch sử/yêu thích; không hiện ví và điểm danh.
 - Giá xu nằm trên bảng khóa tập; không có hộp xác nhận trắng thứ hai.
 - Chỉ bấm nút mở tập mới trừ xu, đúng một lần; chọn VIP và vào tập khóa không trừ xu.

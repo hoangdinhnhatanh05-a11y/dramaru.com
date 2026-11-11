@@ -128,7 +128,10 @@ void main() {
     final savedCoins = account.coins;
     expect(savedCoins, greaterThan(0));
     await tapTab(tester, l10n.tabProfile);
-    expect(find.text(l10n.menuDeleteAccount), findsNothing);
+    // deletion is a request in the profile; nothing is deleted at once
+    await tester.dragUntilVisible(find.text(l10n.menuDeleteAccount),
+        find.byType(ListView), const Offset(0, -300));
+    expect(find.text(l10n.menuDeleteAccount), findsOneWidget);
     expect(find.text(l10n.menuWithdrawConsent), findsNothing);
     await signOut(tester);
     await waitForHome(tester);
@@ -183,7 +186,7 @@ void main() {
     await tapTab(tester, l10n.tabProfile);
     await pumpUntil(tester, () => visible(find.byType(ProfilePage)),
         reason: 'profile restored');
-    expect(find.text(l10n.menuDeleteAccount), findsNothing);
+    expect(find.text(l10n.deleteForever), findsNothing);
     expect(tester.takeException(), isNull);
     await reminders.bindUser(null);
   }, timeout: const Timeout(Duration(minutes: 5)));

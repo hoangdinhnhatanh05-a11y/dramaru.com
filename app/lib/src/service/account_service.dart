@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:logger/logger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
@@ -11,19 +12,75 @@ Logger _logger = Logger();
 // Guests can browse and watch free episodes after consenting. One email + OTP
 // flow creates or opens a registered account shared with the website. Coins,
 // VIP, favorites and saved progress belong only to verified email accounts.
-class _Account extends ChangeNotifier {
+class _Account extends ChangeNotifier with WidgetsBindingObserver {
+  static const _walletSyncInterval = Duration(seconds: 30);
+  static const _walletSyncTimeout = Duration(seconds: 10);
   final identity = ValueNotifier<String?>(null);
   StreamSubscription<AuthState>? _authChanges;
   int _walletRequest = 0;
+  int? _walletInFlight;
+  Timer? _walletTimer;
+  bool _walletSyncStarted = false;
 
   void bindAuth() {
-    _authChanges ??= _auth.onAuthStateChange.listen((_) => _syncIdentity());
+    _authChanges ??= _auth.onAuthStateChange.listen((_) {
+      _syncIdentity();
+      _updateWalletTimer();
+    });
     _syncIdentity();
+  }
+
+  void startWalletSync() {
+    if (_walletSyncStarted) return;
+    _walletSyncStarted = true;
+    WidgetsBinding.instance.addObserver(this);
+    consent.addListener(_updateWalletTimer);
+    _updateWalletTimer();
+  }
+
+  void stopWalletSync() {
+    if (!_walletSyncStarted) return;
+    _walletSyncStarted = false;
+    _updateWalletTimer();
+    WidgetsBinding.instance.removeObserver(this);
+    consent.removeListener(_updateWalletTimer);
+  }
+
+  bool get _canSyncWallet =>
+      _walletSyncStarted &&
+      consent.status == ConsentStatus.given &&
+      isRegistered &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  void _updateWalletTimer() {
+    if (!_canSyncWallet) {
+      _walletTimer?.cancel();
+      _walletTimer = null;
+      return;
+    }
+    _walletTimer ??=
+        Timer.periodic(_walletSyncInterval, (_) => unawaited(_syncWallet()));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _updateWalletTimer();
+    if (state == AppLifecycleState.resumed) unawaited(_syncWallet());
+  }
+
+  Future<void> _syncWallet() async {
+    if (!_canSyncWallet || _walletInFlight != null) return;
+    try {
+      await _refreshWallet(automatic: true);
+    } catch (_) {
+      // Keep the last known state. The next foreground check retries.
+    }
   }
 
   void _syncIdentity() {
     if (identity.value == userId) return;
     _walletRequest++;
+    _walletInFlight = null;
     _coins = 0;
     _isVip = false;
     _vipUntil = null;
@@ -83,7 +140,9 @@ class _Account extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshWallet() async {
+  Future<void> refreshWallet() => _refreshWallet();
+
+  Future<void> _refreshWallet({bool automatic = false}) async {
     // OTP verification updates the session before the auth stream is delivered.
     // Sync identity first so that late event cannot discard this wallet result.
     _syncIdentity();
@@ -95,16 +154,33 @@ class _Account extends ChangeNotifier {
     }
     final owner = userId;
     final request = ++_walletRequest;
-    final wallet = await Request.rpc(GET_MY_WALLET);
-    if (owner != userId || request != _walletRequest) return;
-    if (wallet is Map<String, dynamic>) {
-      _coins = wallet['coins'] as int? ?? 0;
-      _isVip = wallet['is_vip'] as bool? ?? false;
-      _vipUntil = wallet['vip_until'] == null
-          ? null
-          : DateTime.parse(wallet['vip_until'] as String).toLocal();
-      _displayName = wallet['display_name'] as String?;
-      notifyListeners();
+    _walletInFlight = request;
+    try {
+      final response = Request.rpc(GET_MY_WALLET);
+      final wallet = automatic
+          ? await response.timeout(_walletSyncTimeout)
+          : await response;
+      if (owner != userId || request != _walletRequest) return;
+      if (wallet is Map<String, dynamic>) {
+        final coins = wallet['coins'] as int? ?? 0;
+        final isVip = wallet['is_vip'] as bool? ?? false;
+        final vipUntil = wallet['vip_until'] == null
+            ? null
+            : DateTime.parse(wallet['vip_until'] as String).toLocal();
+        final displayName = wallet['display_name'] as String?;
+        if (automatic &&
+            coins == _coins &&
+            isVip == _isVip &&
+            vipUntil == _vipUntil &&
+            displayName == _displayName) return;
+        _coins = coins;
+        _isVip = isVip;
+        _vipUntil = vipUntil;
+        _displayName = displayName;
+        notifyListeners();
+      }
+    } finally {
+      if (_walletInFlight == request) _walletInFlight = null;
     }
   }
 
@@ -140,6 +216,38 @@ class _Account extends ChangeNotifier {
   Future<void> _newGuest() async {
     await _auth.signInAnonymously();
     await consent.onAccountChanged(newGuest: true);
+  }
+
+  // Account deletion is a request: an operator carries it out within 30 days
+  // and keeps payment records. Until then the viewer may cancel it.
+  // Returns the deadline of the pending request, or null when there is none.
+  Future<DateTime?> deletionDueAt() async {
+    if (!isRegistered) return null;
+    return _deletionDue(await Request.rpc('get_my_account_deletion'));
+  }
+
+  Future<DateTime> requestDeletion() async {
+    requireRegistered();
+    final source = switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => 'ios',
+      TargetPlatform.android => 'android',
+      _ => 'app',
+    };
+    final due = _deletionDue(
+        await Request.rpc('request_account_deletion', {'p_source': source}));
+    if (due == null) throw StateError('ACCOUNT_DELETION_NOT_RECORDED');
+    return due;
+  }
+
+  Future<void> cancelDeletion() async {
+    requireRegistered();
+    await Request.rpc('cancel_account_deletion');
+  }
+
+  DateTime? _deletionDue(dynamic request) {
+    if (request is! Map || request['status'] != 'pending') return null;
+    final due = request['due_at'];
+    return due is String ? DateTime.parse(due).toLocal() : null;
   }
 
   // Back to a fresh anonymous account.

@@ -37,6 +37,10 @@ void main() {
   const guest = '22222222-2222-4222-8222-222222222222';
   final requests = <String>[];
   var ownerExists = true;
+  var serverVip = false;
+  var serverConsent = false;
+  Map<String, dynamic>? serverDeletion;
+  String? deletionSource;
   Completer<void>? guestResponse;
 
   Map<String, dynamic> session(String id) => {
@@ -77,7 +81,7 @@ void main() {
           localStorage: const EmptyLocalStorage()),
       httpClient: MockClient((request) async {
         requests.add(request.url.path);
-        Object response;
+        Object? response;
         switch (request.url.path) {
           case '/auth/v1/token':
             if (!ownerExists) throw StateError('The saved account was deleted');
@@ -88,12 +92,35 @@ void main() {
             await guestResponse?.future;
             response = session(guest);
           case '/rest/v1/rpc/get_my_wallet':
-            response = {'coins': 110, 'is_vip': false};
+            response = {
+              'coins': 110,
+              'is_vip': serverVip,
+              if (serverVip) 'vip_until': '2027-01-01T00:00:00Z',
+            };
           case '/rest/v1/rpc/get_my_consents':
-            response = <Object>[];
+            response = [
+              if (serverConsent)
+                {
+                  'consent_type': consentPdProcessing,
+                  'document_version': 'test-version',
+                  'granted': true,
+                },
+            ];
           case '/rest/v1/rpc/delete_my_account':
             ownerExists = false;
             response = <String, dynamic>{};
+          case '/rest/v1/rpc/get_my_account_deletion':
+            response = serverDeletion;
+          case '/rest/v1/rpc/request_account_deletion':
+            deletionSource = (jsonDecode(request.body) as Map)['p_source'];
+            response = serverDeletion ??= {
+              'status': 'pending',
+              'requested_at': '2026-11-11T00:00:00Z',
+              'due_at': '2026-12-11T00:00:00Z',
+            };
+          case '/rest/v1/rpc/cancel_account_deletion':
+            serverDeletion = null;
+            response = null;
           default:
             throw StateError('Unexpected request: ${request.url.path}');
         }
@@ -107,6 +134,10 @@ void main() {
 
   setUp(() async {
     ownerExists = true;
+    serverVip = false;
+    serverConsent = false;
+    serverDeletion = null;
+    deletionSource = null;
     guestResponse = null;
     await Supabase.instance.client.auth.signInWithPassword(
         email: 'viewer@example.test', password: 'test-password');
@@ -173,14 +204,76 @@ void main() {
     expect(requests, isNot(contains('/rest/v1/rpc/delete_my_account')));
   });
 
-  testWidgets('profile exposes no account deletion or destructive withdrawal',
-      (tester) async {
+  Future<void> openDeleteDialog(WidgetTester tester) async {
     await openProfile(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pumpAndSettle();
-    expect(find.text(l10n.menuDeleteAccount), findsNothing);
     expect(find.text(l10n.menuWithdrawConsent), findsNothing);
+    await tester.tap(find.text(l10n.menuDeleteAccount));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.deleteAccountTitle), findsOneWidget);
+    expect(
+        find.text(l10n.deleteAccountRequestBody(
+            'viewer@example.test',
+            hasCoinFeatures
+                ? l10n.deleteAccountData
+                : l10n.deleteAccountDataReader)),
+        findsOneWidget);
+  }
+
+  testWidgets(
+      'profile deletion files a request, keeps the account and can be canceled',
+      (tester) async {
+    await openDeleteDialog(tester);
+    await tester.tap(find.widgetWithText(TextButton, l10n.menuDeleteAccount));
+    await tester.pumpAndSettle();
+    expect(requests, contains('/rest/v1/rpc/request_account_deletion'));
     expect(requests, isNot(contains('/rest/v1/rpc/delete_my_account')));
+    expect(deletionSource, 'android');
+    // the request does not sign out or delete anything on the device
+    expect(account.userId, owner);
+    expect(ownerExists, isTrue);
+    expect(find.text(l10n.menuDeleteAccount), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('deletion-pending')), findsOneWidget);
+    expect(
+        find.text(
+            l10n.deletionPendingBody(DateTime.utc(2026, 12, 11).toLocal())),
+        findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('deletion-cancel')));
+    await tester.tap(find.byKey(const Key('deletion-cancel')));
+    await tester.pumpAndSettle();
+    expect(requests, contains('/rest/v1/rpc/cancel_account_deletion'));
+    expect(serverDeletion, isNull);
+    expect(find.byKey(const Key('deletion-pending')), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.menuDeleteAccount), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('canceling the deletion dialog files nothing', (tester) async {
+    await openDeleteDialog(tester);
+    await tester.tap(find.widgetWithText(TextButton, l10n.cancel));
+    await tester.pumpAndSettle();
+    expect(requests, isNot(contains('/rest/v1/rpc/request_account_deletion')));
+    expect(find.byKey(const Key('deletion-pending')), findsNothing);
+  });
+
+  testWidgets('a pending deletion from the server is shown on the profile',
+      (tester) async {
+    serverDeletion = {
+      'status': 'pending',
+      'requested_at': '2026-11-01T00:00:00Z',
+      'due_at': '2026-12-01T00:00:00Z',
+    };
+    await openProfile(tester);
+    expect(find.byKey(const Key('deletion-pending')), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.menuDeleteAccount), findsNothing);
   });
 
   testWidgets(
@@ -190,6 +283,8 @@ void main() {
     await openProfile(tester);
     expect(find.byKey(const Key('guest-sign-in')), findsOneWidget);
     expect(find.text(l10n.profileSave), findsNothing);
+    expect(find.text(l10n.menuDeleteAccount), findsNothing);
+    expect(requests, isNot(contains('/rest/v1/rpc/get_my_account_deletion')));
     expect(find.byKey(const Key('profile-coins')), findsNothing);
     expect(find.byKey(const Key('profile-vip')), findsNothing);
     expect(find.byKey(const Key('checkin-claim')), findsNothing);
@@ -228,5 +323,43 @@ void main() {
     expect(requests, isNot(contains('/rest/v1/rpc/delete_my_account')));
     expect(find.text('Account busy'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('profile syncs server VIP while visible and on returning to app',
+      (tester) async {
+    serverConsent = true;
+    await tester.runAsync(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('consent.pd_given', true);
+      await consent.debugRestart();
+    });
+    expect(consent.status, ConsentStatus.given);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    account.startWalletSync();
+    addTearDown(account.stopWalletSync);
+    await openProfile(tester);
+    expect(find.text(l10n.vipInactive), findsOneWidget);
+
+    // The server settles a web purchase while the app stays on Profile.
+    serverVip = true;
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.vipActive), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    requests.clear();
+    serverVip = false;
+    await tester.pump(const Duration(minutes: 1));
+    expect(requests, isNot(contains('/rest/v1/rpc/get_my_wallet')));
+    expect(find.text(l10n.vipActive), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    account.stopWalletSync();
+    expect(find.text(l10n.vipInactive), findsOneWidget);
   });
 }

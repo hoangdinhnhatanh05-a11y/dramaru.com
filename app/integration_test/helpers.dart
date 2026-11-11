@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
+import 'package:phim_ngan_ai/src/pages/profile_page.dart';
 import 'package:phim_ngan_ai/src/pages/search_page.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/widgets/drama_grid.dart';
@@ -183,7 +184,8 @@ Future<void> waitForHome(WidgetTester tester) async {
   }
   if (visible(find.byKey(const Key('reco-genres-skip')))) {
     await tester.tap(find.byKey(const Key('reco-genres-skip')));
-    await pumpUntil(tester, () => visible(homePosters) || visible(find.text(l10n.checkinTitle)),
+    await pumpUntil(tester,
+        () => visible(homePosters) || visible(find.text(l10n.checkinTitle)),
         reason: 'home after genre onboarding');
   }
   if (visible(find.text(l10n.checkinTitle))) {
@@ -197,24 +199,17 @@ Future<void> waitForHome(WidgetTester tester) async {
     await pumpUntil(tester, () => !visible(find.text(l10n.checkinTitle)),
         reason: 'check-in popup closed');
   }
-  await pumpUntil(tester, () => visible(homePosters),
-      reason: 'home posters');
+  await pumpUntil(tester, () => visible(homePosters), reason: 'home posters');
 }
 
 // Opens the profile tab with a guest account: signs out an account left
-// signed in by an earlier run, and replaces a guest that still has VIP.
+// signed in by an earlier run. Guests never hold VIP or coins.
 Future<void> openProfileAsGuest(WidgetTester tester) async {
   await tapTab(tester, l10n.tabProfile);
-  await pumpUntil(tester, () => visible(find.text(l10n.menuDeleteAccount)),
+  await pumpUntil(tester, () => visible(find.byType(ProfilePage)),
       reason: 'profile');
   if (!account.isAnonymous) {
     await signOut(tester);
-  }
-  if (account.isVip) {
-    await tapText(tester, l10n.menuDeleteAccount);
-    await tapText(tester, l10n.deleteForever);
-    await pumpUntil(tester, () => account.isAnonymous && !account.isVip,
-        reason: 'new guest');
   }
 }
 
@@ -236,8 +231,7 @@ Future<void> signInWithEmailCode(WidgetTester tester, String email) async {
   await pumpUntil(tester, () => visible(submit.hitTestable()),
       reason: 'account sheet open');
   await tester.enterText(find.byKey(const Key('account-email')), email);
-  expect(
-      find.descendant(of: submit, matching: find.text(l10n.accountSendCode)),
+  expect(find.descendant(of: submit, matching: find.text(l10n.accountSendCode)),
       findsOneWidget);
   await tester.tap(submit);
   await pumpUntil(tester, () => visible(find.byKey(const Key('account-code'))),
@@ -400,8 +394,7 @@ Future<(int, Map<String, dynamic>)> publicAuth(
     String path, Map<String, dynamic> body) async {
   final client = HttpClient();
   try {
-    final req =
-        await client.postUrl(Uri.parse('$supabaseUrl/auth/v1/$path'));
+    final req = await client.postUrl(Uri.parse('$supabaseUrl/auth/v1/$path'));
     req.headers
       ..set('apikey', supabaseAnonKey)
       ..contentType = ContentType.json;

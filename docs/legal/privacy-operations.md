@@ -11,8 +11,34 @@ Chủ dự án xác nhận hạ tầng Yandex; không công khai IP, tên tài k
 ## Yêu cầu xóa dữ liệu
 
 Đầu mối hiện tại: vietaifuture@gmail.com. Trang hướng dẫn công khai:
-`https://dramaru.com/doc/support/#delete-account`. Đây là quy trình hỗ trợ thủ công:
-API tự xóa tài khoản đang bị vô hiệu hóa bởi migration `20261103000100_registered_accounts.sql`.
+`https://dramaru.com/doc/support/#delete-account`. API xóa ngay `delete_my_account()` vẫn bị tắt
+(migration `20261103000100_registered_accounts.sql`).
+
+### Yêu cầu gửi từ app (migration `20261111000100_account_deletion_requests.sql`)
+
+Hồ sơ → «Удалить аккаунт» gọi `request_account_deletion()`: ghi một dòng `pending` vào
+`account_deletion_requests` với hạn `due_at` = 30 ngày. Tài khoản vẫn dùng được, Hồ sơ hiện hạn xóa
+và nút «Отменить удаление». Người vận hành xử lý trước hạn, trong Studio (SQL chạy bằng postgres):
+
+```sql
+-- yêu cầu đang chờ, hạn gần nhất trước
+select id, email, source, requested_at, due_at from public.account_deletion_requests
+ where status = 'pending' order by due_at;
+-- thực hiện một yêu cầu
+select public.admin_execute_account_deletion('<id>');
+```
+
+`admin_execute_account_deletion` xóa `auth.users` (kéo theo hồ sơ, xu, ВИП, mở khóa, yêu thích,
+lịch sử, tín hiệu gợi ý, đăng ký push, hàng đợi email) và `auth.audit_log_entries` của người đó.
+`payment_orders`, `purchases`, `consents`, `episode_reports` giữ lại với `user_id = null`. Dòng yêu cầu
+chuyển `done`, xóa email liên hệ, lưu `snapshot` (số xu, hạn ВИП, số đơn và tổng tiền đã trả) để xử lý
+khiếu nại hoàn tiền. Hàm từ chối tài khoản demo App Review (`DEMO_ACCOUNT`) và admin (`ADMIN_ACCOUNT`):
+với tài khoản demo, chỉ hủy yêu cầu (`update ... set status='canceled', canceled_at=now()`).
+Sau khi khôi phục backup, chạy lại các yêu cầu `done` có `processed_at` mới hơn bản backup.
+
+### Yêu cầu gửi qua email
+
+Đây là quy trình hỗ trợ thủ công.
 Không được thông báo cho người dùng là dữ liệu đã xóa khi chỉ tiếp nhận yêu cầu.
 
 1. Theo dõi hộp thư, ghi ngày nhận và nội dung yêu cầu. Kiểm tra quyền sở hữu bằng email

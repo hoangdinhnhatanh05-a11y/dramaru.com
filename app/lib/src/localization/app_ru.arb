@@ -349,6 +349,30 @@
   "deleteAccountStoreNote": "Подписку ВИП в App Store / Google Play нужно отменить отдельно в настройках магазина.",
   "deleteForever": "Удалить навсегда",
   "accountDeleted": "Аккаунт удалён",
+  "deleteAccountRequestBody": "Мы удалим аккаунт {email} и его данные ({data}) в течение 30 дней. Вернуть их будет нельзя. Сведения об оплатах хранятся отдельно столько, сколько требует закон. Пока аккаунт не удалён, запрос можно отменить в профиле.",
+  "@deleteAccountRequestBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      },
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "deletionRequested": "Запрос на удаление отправлен",
+  "deletionPendingTitle": "Аккаунт будет удалён",
+  "deletionPendingBody": "Мы удалим аккаунт и его данные до {date}. Если передумали, отмените запрос.",
+  "@deletionPendingBody": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
+    }
+  },
+  "deletionCancel": "Отменить удаление",
+  "deletionCanceled": "Запрос на удаление отменён",
   "checkinTitle": "Ежедневный бонус",
   "checkinStreak": "{days, plural, one{{days} день подряд} few{{days} дня подряд} many{{days} дней подряд} other{{days} дня подряд}}",
   "@checkinStreak": {

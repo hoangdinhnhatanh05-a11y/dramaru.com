@@ -832,6 +832,42 @@ abstract class AppLocalizations {
   /// **'Аккаунт удалён'**
   String get accountDeleted;
 
+  /// No description provided for @deleteAccountRequestBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мы удалим аккаунт {email} и его данные ({data}) в течение 30 дней. Вернуть их будет нельзя. Сведения об оплатах хранятся отдельно столько, сколько требует закон. Пока аккаунт не удалён, запрос можно отменить в профиле.'**
+  String deleteAccountRequestBody(String email, String data);
+
+  /// No description provided for @deletionRequested.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запрос на удаление отправлен'**
+  String get deletionRequested;
+
+  /// No description provided for @deletionPendingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Аккаунт будет удалён'**
+  String get deletionPendingTitle;
+
+  /// No description provided for @deletionPendingBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мы удалим аккаунт и его данные до {date}. Если передумали, отмените запрос.'**
+  String deletionPendingBody(DateTime date);
+
+  /// No description provided for @deletionCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить удаление'**
+  String get deletionCancel;
+
+  /// No description provided for @deletionCanceled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запрос на удаление отменён'**
+  String get deletionCanceled;
+
   /// No description provided for @checkinTitle.
   ///
   /// In ru, this message translates to:
