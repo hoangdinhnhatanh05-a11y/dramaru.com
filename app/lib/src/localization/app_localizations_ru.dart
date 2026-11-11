@@ -981,15 +981,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get withdrawConsentTitle => 'Отозвать согласие?';
 
   @override
-  String withdrawConsentBody(String data) {
-    return 'Без согласия на обработку персональных данных сервис не может работать. Аккаунт и все его данные ($data) будут удалены безвозвратно, а приложение вернётся к экрану согласия.';
+  String withdrawConsentBody(String email, String data) {
+    return 'Без согласия на обработку персональных данных сервис не может работать. Мы удалим аккаунт $email и его данные ($data) в течение 30 дней, а приложение вернётся к экрану согласия. Если передумаете до удаления, дайте согласие снова, войдите и отмените удаление в профиле.';
   }
 
   @override
   String get withdrawConsentAction => 'Отозвать и удалить';
 
   @override
-  String get consentWithdrawn => 'Согласие отозвано, аккаунт удалён';
+  String get withdrawConsentGuestBody =>
+      'Без согласия на обработку персональных данных сервис не может работать. Приложение вернётся к экрану согласия.';
+
+  @override
+  String get withdrawConsentGuestAction => 'Отозвать';
+
+  @override
+  String get consentWithdrawn => 'Согласие отозвано';
+
+  @override
+  String get consentWithdrawnAccount =>
+      'Согласие отозвано. Аккаунт будет удалён в течение 30 дней';
 
   @override
   String seasonNumber(int number) {

@@ -38,6 +38,18 @@ khiếu nại hoàn tiền. Hàm từ chối tài khoản demo App Review (`DEMO
 với tài khoản demo, chỉ hủy yêu cầu (`update ... set status='canceled', canceled_at=now()`).
 Sau khi khôi phục backup, chạy lại các yêu cầu `done` có `processed_at` mới hơn bản backup.
 
+### Rút đồng ý xử lý dữ liệu cá nhân trong app (152-ФЗ điều 9 khoản 2)
+
+Hồ sơ → «Отозвать согласие на обработку данных» (từ bản 1.0.3 (10)), có hộp thoại xác nhận:
+- **Tài khoản đã đăng ký**: gửi yêu cầu xóa tài khoản như «Удалить аккаунт» (dòng `pending`, hạn 30 ngày,
+  xử lý như mục trên), rồi ghi `consents` loại `pd_processing`, `granted = false`, kết thúc phiên trên máy
+  và quay về màn hình đồng ý. Gửi yêu cầu xóa thất bại (mất mạng) thì không rút gì cả. Nếu người dùng đồng ý
+  lại và đăng nhập trước khi bị xóa, họ có thể hủy yêu cầu trong Hồ sơ.
+- **Khách**: ghi việc rút đồng ý, kết thúc phiên trên máy, quay về màn hình đồng ý. Tài khoản khách ẩn
+  danh trên server còn lại (chỉ có mã khách và nhật ký đồng ý). Chưa có tác vụ tự dọn tài khoản khách cũ.
+- Server: ghi rút `pd_processing` xóa luôn tín hiệu gợi ý và thể loại yêu thích (`record_consent`).
+- Trên web, việc rút đồng ý vẫn qua email hỗ trợ (`/account/`); xử lý như yêu cầu xóa qua email bên dưới.
+
 ### Yêu cầu gửi qua email
 
 Đây là quy trình hỗ trợ thủ công.

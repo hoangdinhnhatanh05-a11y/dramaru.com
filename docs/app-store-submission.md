@@ -203,6 +203,11 @@ Sửa tên nút trong ghi chú cho khớp với bản build gửi duyệt nếu 
 - Nhật ký đồng ý (152-ФЗ) lưu IP và User-Agent làm bằng chứng; Apple không có mục riêng cho việc này
   (IP chỉ phải khai khi dùng để suy ra vị trí) — hỏi luật sư có cần ghi thêm vào Политика không.
 - **Tracking: No**. App không có SDK quảng cáo, phân tích hay theo dõi của bên thứ ba.
+- File khai báo quyền riêng tư của app: `app/ios/Runner/PrivacyInfo.xcprivacy` (từ 1.0.3 (10)). Nó khai
+  lý do dùng các API Apple yêu cầu (UserDefaults `CA92.1`, dấu thời gian file `C617.1`, do plugin
+  shared_preferences và package_info_plus dùng) và `NSPrivacyTracking = false`. Dữ liệu thu thập khai ở
+  bảng trên trong App Store Connect. Thêm plugin mới thì kiểm tra lại bằng
+  `nm -u Runner.app/Runner | grep -E "NSFileCreationDate|NSUserDefaults|systemUptime|NSFileSystemFreeSize"`.
 - Điền **Privacy Policy URL** giống mục 5.
 
 ## 8. Age Rating, quyền nội dung, quốc gia

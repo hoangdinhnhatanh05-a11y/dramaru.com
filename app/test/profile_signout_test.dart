@@ -41,6 +41,8 @@ void main() {
   var serverConsent = false;
   Map<String, dynamic>? serverDeletion;
   String? deletionSource;
+  var failDeletion = false;
+  final consentRecords = <Map<String, dynamic>>[];
   Completer<void>? guestResponse;
 
   Map<String, dynamic> session(String id) => {
@@ -112,6 +114,11 @@ void main() {
           case '/rest/v1/rpc/get_my_account_deletion':
             response = serverDeletion;
           case '/rest/v1/rpc/request_account_deletion':
+            if (failDeletion) {
+              return http.Response('{"message":"offline"}', 503,
+                  request: request,
+                  headers: {'content-type': 'application/json'});
+            }
             deletionSource = (jsonDecode(request.body) as Map)['p_source'];
             response = serverDeletion ??= {
               'status': 'pending',
@@ -120,6 +127,10 @@ void main() {
             };
           case '/rest/v1/rpc/cancel_account_deletion':
             serverDeletion = null;
+            response = null;
+          case '/rest/v1/rpc/record_consent':
+            consentRecords
+                .add((jsonDecode(request.body) as Map).cast<String, dynamic>());
             response = null;
           default:
             throw StateError('Unexpected request: ${request.url.path}');
@@ -138,6 +149,8 @@ void main() {
     serverConsent = false;
     serverDeletion = null;
     deletionSource = null;
+    failDeletion = false;
+    consentRecords.clear();
     guestResponse = null;
     await Supabase.instance.client.auth.signInWithPassword(
         email: 'viewer@example.test', password: 'test-password');
@@ -208,7 +221,8 @@ void main() {
     await openProfile(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pumpAndSettle();
-    expect(find.text(l10n.menuWithdrawConsent), findsNothing);
+    // withdrawing the consent is its own item, next to the deletion
+    expect(find.text(l10n.menuWithdrawConsent), findsOneWidget);
     await tester.tap(find.text(l10n.menuDeleteAccount));
     await tester.pumpAndSettle();
     expect(find.text(l10n.deleteAccountTitle), findsOneWidget);
@@ -361,5 +375,85 @@ void main() {
     await tester.pumpAndSettle();
     account.stopWalletSync();
     expect(find.text(l10n.vipInactive), findsOneWidget);
+  });
+
+  // 152-FZ: the consent to personal data processing can be withdrawn in the
+  // app. These run last: they leave the consent withdrawn on this device.
+  group('withdrawing the consent', () {
+    Future<void> openWithdraw(WidgetTester tester) async {
+      await openProfile(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -1200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.menuWithdrawConsent));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.withdrawConsentTitle), findsOneWidget);
+    }
+
+    bool withdrawn() => consentRecords.any((r) =>
+        r['p_type'] == consentPdProcessing && r['p_granted'] == false);
+
+    testWidgets('canceling the dialog withdraws nothing', (tester) async {
+      await openWithdraw(tester);
+      await tester.tap(find.widgetWithText(TextButton, l10n.cancel));
+      await tester.pumpAndSettle();
+      expect(withdrawn(), isFalse);
+      expect(requests, isNot(contains('/rest/v1/rpc/request_account_deletion')));
+      expect(account.userId, owner);
+    });
+
+    testWidgets('a failed deletion request keeps the consent and the account',
+        (tester) async {
+      failDeletion = true;
+      await openWithdraw(tester);
+      await tester.tap(
+          find.widgetWithText(TextButton, l10n.withdrawConsentAction));
+      await tester.pumpAndSettle();
+      expect(requests, contains('/rest/v1/rpc/request_account_deletion'));
+      expect(withdrawn(), isFalse);
+      expect(requests, isNot(contains('/auth/v1/logout')));
+      expect(account.userId, owner);
+      expect(consent.status, isNot(ConsentStatus.required));
+    });
+
+    testWidgets('a guest withdraws without any deletion request',
+        (tester) async {
+      await Supabase.instance.client.auth.signInAnonymously();
+      await account.refreshWallet();
+      requests.clear();
+      await openWithdraw(tester);
+      expect(find.text(l10n.withdrawConsentGuestBody), findsOneWidget);
+      await tester.tap(
+          find.widgetWithText(TextButton, l10n.withdrawConsentGuestAction));
+      await tester.pumpAndSettle();
+      expect(requests, isNot(contains('/rest/v1/rpc/request_account_deletion')));
+      expect(withdrawn(), isTrue);
+      expect(consent.status, ConsentStatus.required);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an account files its deletion, then the withdrawal',
+        (tester) async {
+      await openWithdraw(tester);
+      final data = hasCoinFeatures
+          ? l10n.deleteAccountData
+          : l10n.deleteAccountDataReader;
+      expect(find.text(l10n.withdrawConsentBody('viewer@example.test', data)),
+          findsOneWidget);
+      await tester.tap(
+          find.widgetWithText(TextButton, l10n.withdrawConsentAction));
+      await tester.pumpAndSettle();
+      expect(deletionSource, 'android');
+      expect(withdrawn(), isTrue);
+      expect(
+          requests.indexOf('/rest/v1/rpc/request_account_deletion'),
+          lessThan(requests.indexOf('/rest/v1/rpc/record_consent')),
+          reason: 'the deletion is filed before the session ends');
+      expect(requests, contains('/auth/v1/logout'));
+      expect(account.userId, isNull, reason: 'this session has ended');
+      expect(consent.status, ConsentStatus.required);
+      expect(ownerExists, isTrue,
+          reason: 'carried out by an operator within 30 days');
+      expect(tester.takeException(), isNull);
+    });
   });
 }

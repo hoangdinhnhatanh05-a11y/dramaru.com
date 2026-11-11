@@ -1447,8 +1447,8 @@ abstract class AppLocalizations {
   /// No description provided for @withdrawConsentBody.
   ///
   /// In ru, this message translates to:
-  /// **'Без согласия на обработку персональных данных сервис не может работать. Аккаунт и все его данные ({data}) будут удалены безвозвратно, а приложение вернётся к экрану согласия.'**
-  String withdrawConsentBody(String data);
+  /// **'Без согласия на обработку персональных данных сервис не может работать. Мы удалим аккаунт {email} и его данные ({data}) в течение 30 дней, а приложение вернётся к экрану согласия. Если передумаете до удаления, дайте согласие снова, войдите и отмените удаление в профиле.'**
+  String withdrawConsentBody(String email, String data);
 
   /// No description provided for @withdrawConsentAction.
   ///
@@ -1456,11 +1456,29 @@ abstract class AppLocalizations {
   /// **'Отозвать и удалить'**
   String get withdrawConsentAction;
 
+  /// No description provided for @withdrawConsentGuestBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без согласия на обработку персональных данных сервис не может работать. Приложение вернётся к экрану согласия.'**
+  String get withdrawConsentGuestBody;
+
+  /// No description provided for @withdrawConsentGuestAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отозвать'**
+  String get withdrawConsentGuestAction;
+
   /// No description provided for @consentWithdrawn.
   ///
   /// In ru, this message translates to:
-  /// **'Согласие отозвано, аккаунт удалён'**
+  /// **'Согласие отозвано'**
   String get consentWithdrawn;
+
+  /// No description provided for @consentWithdrawnAccount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Согласие отозвано. Аккаунт будет удалён в течение 30 дней'**
+  String get consentWithdrawnAccount;
 
   /// Season badge on drama covers and the season switcher in the player
   ///

@@ -108,6 +108,41 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  // Withdrawal of the consent to personal data processing (152-FZ art. 9
+  // part 2). The service cannot run without it: a saved account is deleted
+  // like «Удалить аккаунт» (a request carried out within 30 days, which the
+  // owner can still cancel after consenting and signing in again); then the
+  // withdrawal is recorded, this session ends and the consent screen is back.
+  Future<void> _withdrawConsent() async {
+    final l10n = context.l10n;
+    final registered = account.isRegistered;
+    final data =
+        hasCoinFeatures ? l10n.deleteAccountData : l10n.deleteAccountDataReader;
+    if (!await _confirm(
+        l10n.withdrawConsentTitle,
+        registered
+            ? l10n.withdrawConsentBody(account.email ?? '', data)
+            : l10n.withdrawConsentGuestBody,
+        registered
+            ? l10n.withdrawConsentAction
+            : l10n.withdrawConsentGuestAction)) {
+      return;
+    }
+    if (!mounted) return;
+    final overlay = context.loaderOverlay..show();
+    try {
+      // the deletion request first: if it fails nothing is withdrawn yet
+      if (registered) await account.requestDeletion();
+      await consent.withdraw();
+      Fluttertoast.showToast(
+          msg: registered ? l10n.consentWithdrawnAccount : l10n.consentWithdrawn);
+    } catch (e) {
+      Fluttertoast.showToast(msg: l10n.somethingWentWrong);
+    } finally {
+      overlay.hide();
+    }
+  }
+
   Future<void> _loadMarketing() async {
     final userId = account.userId;
     _consentsUserId = userId;
@@ -444,6 +479,9 @@ class _ProfilePageState extends State<ProfilePage> {
             l10n.openSourceLicenses,
             () =>
                 showLicensePage(context: context, applicationName: 'DramaRU')),
+        // 152-FZ: the consent can be withdrawn where it was given
+        item(Icons.gpp_bad_outlined, l10n.menuWithdrawConsent, _withdrawConsent,
+            color: kAccent),
         // App Store 5.1.1(v) / Google Play: deletion starts in the app
         if (account.isRegistered && _deletionDue == null)
           item(Icons.delete_outline, l10n.menuDeleteAccount, _deleteAccount,

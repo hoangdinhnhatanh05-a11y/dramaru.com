@@ -587,16 +587,22 @@
   "marketingSavedLater": "Нет связи с сервером: изменение сохранится при следующем запуске",
   "menuWithdrawConsent": "Отозвать согласие на обработку данных",
   "withdrawConsentTitle": "Отозвать согласие?",
-  "withdrawConsentBody": "Без согласия на обработку персональных данных сервис не может работать. Аккаунт и все его данные ({data}) будут удалены безвозвратно, а приложение вернётся к экрану согласия.",
+  "withdrawConsentBody": "Без согласия на обработку персональных данных сервис не может работать. Мы удалим аккаунт {email} и его данные ({data}) в течение 30 дней, а приложение вернётся к экрану согласия. Если передумаете до удаления, дайте согласие снова, войдите и отмените удаление в профиле.",
   "@withdrawConsentBody": {
     "placeholders": {
+      "email": {
+        "type": "String"
+      },
       "data": {
         "type": "String"
       }
     }
   },
   "withdrawConsentAction": "Отозвать и удалить",
-  "consentWithdrawn": "Согласие отозвано, аккаунт удалён",
+  "withdrawConsentGuestBody": "Без согласия на обработку персональных данных сервис не может работать. Приложение вернётся к экрану согласия.",
+  "withdrawConsentGuestAction": "Отозвать",
+  "consentWithdrawn": "Согласие отозвано",
+  "consentWithdrawnAccount": "Согласие отозвано. Аккаунт будет удалён в течение 30 дней",
   "seasonNumber": "Сезон {number}",
   "@seasonNumber": {
     "description": "Season badge on drama covers and the season switcher in the player",
