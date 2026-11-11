@@ -34,8 +34,16 @@ begin
   insert into public.payment_orders(id, user_id, product_id, amount_kopecks, product_snapshot)
   values (order_a, buyer, product.id, 19900, snapshot),
          (order_b, buyer, product.id, 19900, snapshot),
-         (order_c, buyer, product.id, 19900, snapshot),
-         (order_d, unverified, product.id, 19900, snapshot);
+         (order_c, buyer, product.id, 19900, snapshot);
+  -- an unverified email cannot even hold an order (registered accounts only,
+  -- migration 20261103000100), so no receipt can go to an unconfirmed address
+  begin
+    insert into public.payment_orders(id, user_id, product_id, amount_kopecks, product_snapshot)
+    values (order_d, unverified, product.id, 19900, snapshot);
+    raise exception 'Order created for an unverified email';
+  exception when others then
+    if sqlerrm <> 'ACCOUNT_REQUIRED' then raise; end if;
+  end;
 
   if exists(select 1 from public.payment_email_outbox where user_id in (buyer, unverified)) then
     raise exception 'Unpaid order queued an email';
@@ -43,10 +51,6 @@ begin
   perform public.confirm_payment_order(order_b, order_b::text, 19901, 'Test');
   if exists(select 1 from public.payment_email_outbox where order_id = order_b) then
     raise exception 'Amount mismatch queued an email';
-  end if;
-  perform public.confirm_payment_order(order_d, order_d::text, 19900, 'Test');
-  if exists(select 1 from public.payment_email_outbox where order_id = order_d) then
-    raise exception 'Unverified recipient queued an email';
   end if;
 
   perform public.confirm_payment_order(order_a, order_a::text, 19900, 'Test');

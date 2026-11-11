@@ -18,8 +18,8 @@ import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/common/coin_badge.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_modal.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_pay_modal.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/single_unlock_modal.dart';
 import 'package:phim_ngan_ai/src/widgets/checkin.dart';
+import 'package:phim_ngan_ai/src/widgets/coin_unlock_notice.dart';
 
 import 'helpers.dart';
 
@@ -34,7 +34,7 @@ void expectNoCommerceWidgets(String where) {
     CoinBadge,
     CheckinCard,
     StorePage,
-    SingleUnLockModal,
+    CoinUnlockNotice,
     SeriesPayModal
   ]) {
     expect(find.byType(type, skipOffstage: false), findsNothing,
@@ -85,36 +85,29 @@ void main() {
     await pumpUntil(tester, anyVideoPlaying, reason: 'feed video playing');
     expectNoCommerceWidgets('feed');
 
-    // profile: no wallet, check-in, coin history or store; VIP status only
+    // profile of a guest: the sign-in prompt only (no wallet, check-in,
+    // coin history, store or VIP card; nothing to delete)
     await openProfileAsGuest(tester);
-    await pumpUntil(tester, () => visible(find.text(l10n.vipInactive)),
-        reason: 'VIP status card');
+    await pumpUntil(
+        tester, () => visible(find.byKey(const Key('guest-sign-in'))),
+        reason: 'guest sign-in prompt');
     expect(find.text(l10n.profileGuest), findsOneWidget);
-    expect(find.text(l10n.signIn), findsOneWidget);
+    expect(find.text(l10n.consentReaderIntro), findsOneWidget);
+    expect(find.text(l10n.menuDeleteAccount), findsNothing);
     if (iosAccountLinkUrl.isEmpty) {
       expect(find.text(l10n.menuAccountManage), findsNothing);
     }
     expectNoCommerceWidgets('profile');
-    // the account texts do not talk about coins either
-    await tapText(tester, l10n.profileSave);
+    // the sign-in texts do not talk about coins either
+    await tester.tap(find.byKey(const Key('guest-sign-in')));
     await pumpUntil(
-        tester, () => visible(find.text(l10n.accountSheetTitleSave)),
-        reason: 'save account sheet');
-    expect(find.text(l10n.accountSheetSubtitleSaveReader), findsOneWidget);
-    expectNoCommerceWidgets('save account sheet');
+        tester, () => visible(find.text(l10n.accountSheetTitleLogin)),
+        reason: 'login sheet');
+    expectNoCommerceWidgets('login sheet from the profile');
     await tester.tapAt(const Offset(200, 120));
     await pumpUntil(
-        tester, () => !visible(find.text(l10n.accountSheetTitleSave)),
+        tester, () => !visible(find.byKey(const Key('account-submit'))),
         reason: 'sheet closed');
-    await tapText(tester, l10n.menuDeleteAccount);
-    await pumpUntil(tester, () => visible(find.text(l10n.deleteForever)),
-        reason: 'delete dialog');
-    expect(
-        find.text(l10n.deleteAccountGuestWarning(l10n.deleteAccountDataReader)),
-        findsOneWidget);
-    expectNoCommerceWidgets('delete account dialog');
-    await tapText(tester, l10n.cancel);
-    await tester.pump(const Duration(milliseconds: 500));
 
     // "Мой список"
     await tapTab(tester, l10n.tabMyList);
@@ -157,7 +150,7 @@ void main() {
     expectNoCommerceWidgets('locked episode');
 
     // the guest signs in from the notice with the website account (no VIP
-    // yet): the episode stays locked
+    // yet): the player stays on episode 4, which stays locked
     await tester.tap(find.byKey(const Key('vip-notice-sign-in')));
     await pumpUntil(
         tester, () => visible(find.text(l10n.accountSheetTitleLogin)),
@@ -169,15 +162,18 @@ void main() {
     await signInWithEmailCode(tester, email);
     await pumpUntil(tester, () => account.userId == userId,
         reason: 'signed in to the website account');
-    await tester.pump(const Duration(seconds: 2));
+    await pumpUntil(
+        tester, () => visible(find.byKey(const Key('vip-notice-refresh'))),
+        reason: 'still on the locked episode after signing in');
+    expect(find.text(l10n.episodeNumber(4)), findsOneWidget);
     expect(find.text(_vipNotice), findsOneWidget);
     expect(find.byKey(const Key('vip-notice-sign-in')), findsNothing);
     expect(anyVideoPlaying(), isFalse);
 
-    // VIP bought on the website: tapping the locked episode checks the
-    // account again and the same episode plays
+    // VIP bought on the website: «Обновить статус» checks the account again
+    // and the same episode plays
     await grantVip(userId);
-    await tester.tap(find.text(_vipNotice));
+    await tester.tap(find.byKey(const Key('vip-notice-refresh')));
     await pumpUntil(tester, () => account.isVip, reason: 'VIP seen by the app');
     await pumpUntil(tester, anyVideoPlaying, reason: 'episode 4 playing');
     expect(find.text(l10n.episodeNumber(4)), findsOneWidget);

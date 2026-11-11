@@ -4,7 +4,9 @@ begin;
 update public.dramas set is_published=false;
 create temporary table reco_ids(name text primary key, id uuid default gen_random_uuid());
 insert into reco_ids(name) values ('user'),('other'),('romance'),('action'),('watched'),('ongoing'),('season1'),('season2'),('season3'),('adult'),('draft'),('skip'),('no-duration');
-insert into auth.users(id) select id from reco_ids where name in ('user','other');
+-- registered accounts (verified email): history and signals are account data only
+insert into auth.users(id,email,email_confirmed_at,is_anonymous)
+  select id, id||'@example.invalid', now(), false from reco_ids where name in ('user','other');
 insert into public.dramas(id,title,tags,is_published,age_rating,sort_order,season_group,season_number,created_at)
 select id,'[TEST reco] '||name,
  case when name in ('romance','watched','ongoing') then array['Романтика'] else array['Боевик'] end,
@@ -213,7 +215,8 @@ declare
   v_weights jsonb := public._setting('reco_weights');
   v_open_score float8; v_closed_score float8; v_score float8; v_ids text[];
 begin
-  insert into auth.users(id) values(v_uid);
+  insert into auth.users(id,email,email_confirmed_at,is_anonymous)
+    values(v_uid, v_uid||'@example.invalid', now(), false);
   insert into public.dramas(id,title,tags,created_at) values
     (v_open,'[TEST open]',array['reco-open-only'],now()-interval '10 days'),
     (v_closed,'[TEST unopened]',array['reco-unopened-only'],now()-interval '10 days'),

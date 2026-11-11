@@ -55,6 +55,27 @@ void main() {
     app.main();
     await waitForHome(tester);
     await openProfileAsGuest(tester);
+
+    // Guests hold no coins or VIP: the profile asks to sign in by email
+    // first (54-FZ receipt to that address). One code creates the account.
+    await tester.tap(find.byKey(const Key('guest-sign-in')));
+    await pumpUntil(
+        tester, () => visible(find.text(l10n.accountSheetTitleLogin)),
+        reason: 'login sheet');
+    // «электронная почта», and the 16+ statement under the button
+    expect(find.text(l10n.accountEmailLabel), findsOneWidget);
+    expect(l10n.accountEmailLabel, 'Электронная почта');
+    expect(find.text(l10n.ageConfirm16), findsOneWidget);
+    expectRussianOnly('login sheet');
+    final email = 'test$stamp@example.com';
+    await signInWithEmailCode(tester, email);
+    await pumpUntil(tester, () => account.isRegistered && account.email == email,
+        reason: 'account created with the email code');
+    final userId = account.userId!;
+    addTearDown(() => deleteUser(userId));
+    await pumpUntil(
+        tester, () => visible(find.byKey(const Key('profile-coins'))),
+        reason: 'wallet in the profile');
     final startCoins = account.coins;
 
     // the store sells packs for rubles
@@ -79,27 +100,11 @@ void main() {
     await tester.drag(storeList, const Offset(0, 2000));
     await tester.pump(const Duration(milliseconds: 500));
 
-    // a guest saves the account by email before paying (54-FZ receipt);
-    // the purchase then goes on by itself (dev autoconfirm on the backend)
+    // the pack is paid on the T-Bank page; the dev autoconfirm on the
+    // backend confirms it and the server credits the coins
     await tapText(tester, '600');
-    await pumpUntil(
-        tester, () => visible(find.text(l10n.accountSheetTitleSave)),
-        reason: 'save account sheet before paying');
-    expect(find.text(l10n.storeSaveAccountReason), findsOneWidget);
-    // «электронная почта», and the 16+ statement under the button
-    expect(find.text(l10n.accountEmailLabel), findsOneWidget);
-    expect(l10n.accountEmailLabel, 'Электронная почта');
-    expect(find.text(l10n.ageConfirm16), findsOneWidget);
-    expectRussianOnly('save account sheet');
-    final email = 'test$stamp@example.com';
-    await signInWithEmailCode(tester, email);
-    await pumpUntil(
-        tester,
-        () =>
-            !account.isAnonymous &&
-            account.email == email &&
-            account.coins == startCoins + 690,
-        reason: 'account saved, then coins credited by the server');
+    await pumpUntil(tester, () => account.coins == startCoins + 690,
+        reason: 'coins credited by the server');
 
     // VIP pass (30 days, not auto-renewing); the product titles are in
     // Russian letters too (168-FZ)
@@ -141,7 +146,7 @@ void main() {
     await pumpUntil(tester, () => visible(find.text(l10n.episodeNumber(8))),
         reason: 'episode 8');
     await pumpUntil(tester, anyVideoPlaying, reason: 'VIP episode playing');
-    expect(find.byKey(const Key('unlock-single')), findsNothing);
+    expect(find.byKey(const Key('coin-unlock-open')), findsNothing);
     await tester.pump(const Duration(seconds: 2));
     // the "‹ Серия 8" label at the top left closes the player
     await tester.tap(find.byKey(const Key('player-back')));
@@ -167,22 +172,47 @@ void main() {
     await signOut(tester);
     await pumpUntil(tester, () => account.isAnonymous && !account.isVip,
         reason: 'guest again');
-    await tapText(tester, l10n.signIn);
+    await tester.tap(find.byKey(const Key('guest-sign-in')));
     await pumpUntil(
         tester, () => visible(find.text(l10n.accountSheetTitleLogin)),
         reason: 'login sheet');
     await signInWithEmailCode(tester, email);
-    await pumpUntil(tester, () => account.isVip && account.coins == coinsBefore,
+    await pumpUntil(
+        tester,
+        () =>
+            account.userId == userId &&
+            account.isVip &&
+            account.coins == coinsBefore,
         reason: 'wallet restored after login');
 
-    // delete the account: back to a new guest with the welcome bonus
+    // «Удалить аккаунт» sends a deletion request: an operator carries it out
+    // within 30 days and payment records stay. Until then it can be canceled.
     await tapText(tester, l10n.menuDeleteAccount);
-    await tapText(tester, l10n.deleteForever);
-    await pumpUntil(tester, () => account.isAnonymous && !account.isVip,
-        reason: 'account deleted');
+    await pumpUntil(tester, () => visible(find.text(l10n.deleteAccountTitle)),
+        reason: 'delete dialog');
+    expect(find.textContaining(email), findsWidgets);
+    await tester
+        .tap(find.widgetWithText(TextButton, l10n.menuDeleteAccount).last);
+    await pumpUntil(
+        tester, () => visible(find.byKey(const Key('deletion-pending'))),
+        reason: 'deletion pending notice');
+    expect(
+        await adminSelect('account_deletion_requests?user_id=eq.$userId'
+            '&status=eq.pending&select=id'),
+        hasLength(1));
+    expect(account.userId, userId, reason: 'still signed in');
+    await tester.tap(find.byKey(const Key('deletion-cancel')));
+    await pumpUntil(
+        tester, () => !visible(find.byKey(const Key('deletion-pending'))),
+        reason: 'deletion canceled');
+    expect(
+        await adminSelect('account_deletion_requests?user_id=eq.$userId'
+            '&status=eq.pending&select=id'),
+        isEmpty);
+    await signOut(tester);
 
-    // App Store review: "Войти" → "Войти с паролем" with the demo account
-    await tapText(tester, l10n.signIn);
+    // App Store review: «Войти» → «Войти с паролем» with the demo account
+    await tester.tap(find.byKey(const Key('guest-sign-in')));
     await pumpUntil(tester, () => visible(find.text(l10n.accountUsePassword)),
         reason: 'password option');
     await tapText(tester, l10n.accountUsePassword);

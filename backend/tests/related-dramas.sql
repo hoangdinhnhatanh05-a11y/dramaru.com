@@ -23,7 +23,9 @@ grant select on related_test_ids to anon, authenticated;
 
 create temporary table related_test_user(id uuid default gen_random_uuid());
 insert into related_test_user default values;
-insert into auth.users(id) select id from related_test_user;
+-- a registered account (verified email): history is account data only
+insert into auth.users(id,email,email_confirmed_at,is_anonymous)
+  select id, id||'@example.invalid', now(), false from related_test_user;
 select set_config('request.jwt.claim.sub',(select id::text from related_test_user),true);
 select public.save_progress((select id from related_test_ids where name='best'),1,100);
 

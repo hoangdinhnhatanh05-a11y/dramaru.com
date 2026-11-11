@@ -1,9 +1,8 @@
 // Consent to the processing of personal data (152-FZ) on a fresh install:
 // the consent screen comes before any account (a guest account is personal
-// data too), the consents reach the server log (record_consent), the
-// newsletter switch in the profile records a withdrawal at once, and
-// withdrawing the consent to personal data processing deletes the account
-// and shows the consent screen again; a new version of the consent text asks
+// data too), the consents reach the server log (record_consent), signing in
+// records the consent for that account, the newsletter switch of an account
+// records a withdrawal at once; a new version of the consent text asks
 // again (same account), a lost session gets a new guest with its consent
 // recorded:
 //   flutter test integration_test/consent_test.dart -d <simulator> \
@@ -11,12 +10,12 @@
 //     --dart-define=TEST_SERVICE_ROLE_KEY="$(cd ../backend && npx supabase status -o env \
 //       | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
 import 'dart:io';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:phim_ngan_ai/main.dart' as app;
-import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
 
@@ -27,7 +26,7 @@ final _version = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('consent before the guest account, newsletters, withdrawal',
+  testWidgets('consent before the guest account, sign-in, newsletters',
       (tester) async {
     final source = Platform.isIOS ? 'ios' : 'android';
     // the app name, also on the consent screen
@@ -67,73 +66,78 @@ void main() {
       expect(row['document_version'], matches(_version));
     }
 
-    // profile: the newsletter switch is on; turning it off records a
-    // withdrawal right away
-    await tapTab(tester, l10n.tabProfile);
+    // A guest has no newsletter switch: the profile only asks to sign in.
+    // There is no in-app withdrawal of the consent to personal data
+    // processing either (deletion request in the profile, or support).
+    await openProfileAsGuest(tester);
     final marketingSwitch = find.byKey(const Key('marketing-switch'));
     SwitchListTile tile() => tester.widget<SwitchListTile>(marketingSwitch);
     await pumpUntil(
+        tester, () => visible(find.byKey(const Key('guest-sign-in'))),
+        reason: 'guest sign-in prompt');
+    expect(marketingSwitch, findsNothing);
+    expect(find.text(l10n.menuWithdrawConsent), findsNothing);
+    expectRussianOnly('guest profile');
+
+    Future<List<Map<String, dynamic>>> rowsWhen(String owner,
+        bool Function(List<Map<String, dynamic>> rows) ok, String reason) async {
+      for (var i = 0; i < 40; i++) {
+        final rows = await consentRowsOf(owner);
+        if (ok(rows)) return rows;
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      fail('timed out waiting for $reason');
+    }
+
+    // signing in to an account made on the website: the consent given on
+    // this device is recorded for that account too
+    final email = 'consent${DateTime.now().millisecondsSinceEpoch}@example.com';
+    final memberId = await createEmailAccount(email);
+    addTearDown(() => deleteUser(memberId));
+    await tester.tap(find.byKey(const Key('guest-sign-in')));
+    await pumpUntil(
+        tester, () => visible(find.text(l10n.accountSheetTitleLogin)),
+        reason: 'login sheet');
+    await signInWithEmailCode(tester, email);
+    await pumpUntil(tester, () => account.userId == memberId,
+        reason: 'signed in to the website account');
+    rows = await rowsWhen(
+        memberId,
+        (rows) => rows.any((r) =>
+            r['consent_type'] == 'pd_processing' && r['granted'] == true),
+        'pd_processing consent of the account');
+    expect(rows.where((r) => r['consent_type'] == 'marketing'), isEmpty,
+        reason: 'the guest newsletter choice is not carried over: $rows');
+
+    // the newsletter switch: off for this account; on, then off again
+    // records a withdrawal right away
+    await pumpUntil(
         tester, () => visible(marketingSwitch) && tile().onChanged != null,
         reason: 'newsletter switch loaded');
-    expect(tile().value, isTrue);
+    expect(tile().value, isFalse);
     expect(find.text(l10n.menuMarketing), findsOneWidget);
     expectRussianOnly('profile');
-    await tester.ensureVisible(marketingSwitch);
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(marketingSwitch);
-    await pumpUntil(tester, () => !tile().value && tile().onChanged != null,
-        reason: 'newsletter switch off and saved');
-    rows = await consentRowsOf(userId);
-    final marketing =
-        rows.firstWhere((r) => r['consent_type'] == 'marketing');
-    expect(marketing['granted'], isFalse,
-        reason: 'latest marketing record is a withdrawal: $rows');
-    expect(marketing['source'], source);
-
-    // withdrawing the consent to personal data processing: explained,
-    // confirmed, recorded, then the account is deleted and the consent
-    // screen is back
-    final withdrawnAfter = DateTime.now().toUtc().subtract(
-        const Duration(seconds: 5));
-    await tapText(tester, l10n.menuWithdrawConsent);
-    await pumpUntil(
-        tester, () => visible(find.text(l10n.withdrawConsentTitle)),
-        reason: 'withdraw dialog');
-    expect(
-        find.text(l10n.withdrawConsentBody(readerMode
-            ? l10n.deleteAccountDataReader
-            : l10n.deleteAccountData)),
-        findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, l10n.withdrawConsentAction));
-    await pumpUntil(tester, () => visible(consentPage),
-        reason: 'consent screen after the withdrawal');
-    expect(account.userId, isNull);
-    expect(Supabase.instance.client.auth.currentSession, isNull);
-    expect(await userExists(userId), isFalse, reason: 'account deleted');
-    // the withdrawal stays in the log (user_id is cleared with the account)
-    final withdrawals = await consentRows(
-        'user_id=is.null&consent_type=eq.pd_processing&granted=eq.false'
-        '&created_at=gte.${withdrawnAfter.toIso8601String()}');
-    expect(withdrawals.where((r) => r['source'] == source), isNotEmpty,
-        reason: 'withdrawal recorded');
-
-    // agreeing again (personal data only) makes a new guest without the
-    // newsletter consent
-    await acceptConsent(tester);
-    await waitForHome(tester);
-    final newUserId = account.userId!;
-    expect(newUserId, isNot(userId));
-    rows = await consentRowsOf(newUserId);
-    expect(
-        rows.where((r) =>
-            r['consent_type'] == 'pd_processing' && r['granted'] == true),
-        hasLength(1));
-    expect(rows.where((r) => r['consent_type'] == 'marketing'), isEmpty);
-    await tapTab(tester, l10n.tabProfile);
-    await pumpUntil(
-        tester, () => visible(marketingSwitch) && tile().onChanged != null,
-        reason: 'newsletter switch of the new guest');
-    expect(tile().value, isFalse);
+    for (final granted in [true, false]) {
+      await tester.ensureVisible(marketingSwitch);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(marketingSwitch);
+      await pumpUntil(
+          tester, () => tile().value == granted && tile().onChanged != null,
+          reason: 'newsletter switch ${granted ? 'on' : 'off'} and saved');
+      rows = await rowsWhen(
+          memberId,
+          (rows) =>
+              rows.firstWhereOrNull(
+                  (r) => r['consent_type'] == 'marketing')?['granted'] ==
+              granted,
+          'latest marketing record granted=$granted');
+      expect(
+          rows.firstWhere((r) => r['consent_type'] == 'marketing')['source'],
+          source);
+    }
+    final newUserId = memberId;
+    // the first guest of this device is no longer used
+    await deleteUser(userId);
 
     // the website publishes a new version of the consent text: the next
     // launch asks again and keeps the account
@@ -181,7 +185,7 @@ void main() {
         hasLength(1),
         reason: 'consent of the new guest: $rows');
     await waitForHome(tester);
-    // the guest whose session was lost
-    await deleteUser(newUserId);
+    // the guest that has the session now
+    await deleteUser(guestId);
   });
 }

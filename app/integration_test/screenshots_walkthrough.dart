@@ -1,12 +1,16 @@
 // Walks through the main screens and prints "SHOT:<name>" while pausing, so a
 // script can take simulator screenshots (store listing, docs). Not a check.
-// Starts like a fresh install (consent screen first).
+// Starts like a fresh install (consent screen first), then signs in with an
+// email account made through the local service-role key (Mailpit code), as
+// favorites, «Мой список», the wallet and the store need a saved account.
 //   App Store (iOS reader app, VIP only):
 //     flutter test integration_test/screenshots_walkthrough.dart -d <simulator> \
-//       --dart-define-from-file=env/local.json --dart-define=IOS_READER_MODE=true
+//       --dart-define-from-file=env/local.json --dart-define=IOS_READER_MODE=true \
+//       --dart-define=TEST_SERVICE_ROLE_KEY="$(cd ../backend && npx supabase status -o env \
+//         | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
 //     -> 00-consent 01-home 02-feed 03-player 04-vip-notice 05-my-list
 //        06-profile 07-search
-//   Android screens (coins, check-in, store): the same without the define
+//   Android screens (coins, check-in, store): the same without IOS_READER_MODE
 //     -> android-00-consent android-01-home ... android-10-search
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -67,6 +71,19 @@ Future<void> swipeToEpisode4(WidgetTester tester) async {
   }
 }
 
+// «Войти» in the profile with a new email account; returns its id.
+Future<String> signInFromProfile(WidgetTester tester) async {
+  final email = 'shots${DateTime.now().millisecondsSinceEpoch}@example.com';
+  final userId = await createEmailAccount(email);
+  addTearDown(() => deleteUser(userId));
+  await openProfileAsGuest(tester);
+  await tester.tap(find.byKey(const Key('guest-sign-in')));
+  await signInWithEmailCode(tester, email);
+  await pumpUntil(tester, () => account.userId == userId,
+      reason: 'signed in for the screenshots');
+  return userId;
+}
+
 // First launch: the consent screen, then home.
 Future<void> consentScreen(WidgetTester tester, String name) async {
   await pumpUntil(tester, () => visible(consentPage), reason: 'consent screen');
@@ -75,10 +92,10 @@ Future<void> consentScreen(WidgetTester tester, String name) async {
 }
 
 // The App Store screens: no coins or store; a locked episode shows the VIP
-// notice. The viewer is a guest, as an App Store reviewer would be.
+// notice. The account has no VIP yet.
 Future<void> readerWalkthrough(WidgetTester tester) async {
   await consentScreen(tester, '00-consent');
-  await openProfileAsGuest(tester);
+  await signInFromProfile(tester);
   await tapTab(tester, l10n.tabHome);
   await tester.pump(const Duration(seconds: 3));
   await shot(tester, '01-home');
@@ -130,6 +147,10 @@ Future<void> androidWalkthrough(WidgetTester tester) async {
   await pumpUntil(tester, () => visible(consentPage), reason: 'consent screen');
   await shot(tester, 'android-00-consent');
   await acceptConsent(tester);
+  await waitForHome(tester);
+  // the daily check-in pops up for a saved account
+  await signInFromProfile(tester);
+  await tapTab(tester, l10n.tabHome);
   await pumpUntil(
       tester,
       () =>
@@ -158,16 +179,15 @@ Future<void> androidWalkthrough(WidgetTester tester) async {
   await openFirstResult(tester);
   await shot(tester, 'android-04-player');
   await swipeToEpisode4(tester);
-  final unlock = find.byKey(const Key('unlock-single'));
-  await pumpUntil(tester, () => visible(unlock), reason: 'unlock dialog');
-  await shot(tester, 'android-05-unlock');
-  await tester.tap(find.byKey(const Key('unlock-several')));
+  // the price and balance on the locked episode itself; nothing is spent
+  final unlock = find.byKey(const Key('coin-unlock-open'));
   await pumpUntil(
-      tester, () => visible(find.text(l10n.unlockSeveralTitle)),
-      reason: 'series pay sheet');
-  await shot(tester, 'android-06-unlock-all');
-  await tester.tapAt(const Offset(20, 80));
-  await tester.pump(const Duration(seconds: 1));
+      tester,
+      () =>
+          visible(unlock) &&
+          tester.widget<FilledButton>(unlock).onPressed != null,
+      reason: 'unlock notice with the price');
+  await shot(tester, 'android-05-unlock');
   await tester.tap(find.byKey(const Key('player-back')));
   await tester.pump(const Duration(seconds: 1));
   await tester.tap(find.byType(BackButton).first);
@@ -204,7 +224,6 @@ void main() {
     if (reader) {
       expect(readerMode, isTrue);
       await readerWalkthrough(tester);
-      expect(account.isAnonymous, isTrue);
     } else {
       await androidWalkthrough(tester);
     }
