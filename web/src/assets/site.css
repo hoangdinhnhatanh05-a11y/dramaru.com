@@ -563,7 +563,7 @@ a.plan:hover { border-color: rgba(255, 221, 153, 0.5); color: #fff; }
 
 /* ---------------------------------------------------------------- админ-панель */
 .admin-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.admin-tabs { display: flex; gap: 8px; margin: 4px 0 20px; }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 20px; }
 .admin-tabs .admin-tab[aria-selected="true"] { background: var(--accent); color: #fff; }
 .admin-toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
 .admin-back { margin: 6px 0 2px; padding-left: 0; }
@@ -597,6 +597,17 @@ a.plan:hover { border-color: rgba(255, 221, 153, 0.5); color: #fff; }
 .report-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .report-heading h3 { margin: 0; overflow-wrap: anywhere; }
 .report-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-builds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 24px; }
+.admin-build-form h4 { margin: 0 0 10px; color: #fff; }
+.admin-build-form input { margin-top: 6px; }
+.admin-build-form .btn { margin-bottom: 14px; }
+.deletion-card .deletion-facts { margin: 6px 0 12px; }
+.deletion-card .deletion-confirm { display: grid; gap: 10px; margin-top: 10px; }
+.deletion-card .deletion-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.danger-bg { background: var(--danger); color: #fff; }
+.btn.danger-bg:disabled { opacity: 0.45; }
+.admin-badge.warn { background: rgba(255, 91, 107, 0.15); color: #ffd0d5; }
+.deletion-email { overflow-wrap: anywhere; }
 .report-controls { display: grid; grid-template-columns: minmax(150px, 1fr) 3fr; gap: 16px; margin: 16px 0; }
 .report-controls label { display: grid; gap: 8px; align-content: start; }
 @media (max-width: 640px) { .report-controls { grid-template-columns: 1fr; } }

@@ -9,6 +9,9 @@ Trang này dành cho chủ app: mở `https://<tên miền>/admin/` (máy mình:
   `.mp4`/`.m3u8` công khai thay cho file. Tập đã có thì tải lại = ghi đè.
 - **Настройки видео**: điền `cdn_base_url`, khóa bí mật CDN và thời hạn link (bước 4 của docs/video-pipeline.md)
   mà không cần vào Supabase Studio. Khóa chỉ báo «задан/не задан», giá trị không bao giờ hiện ra.
+- **Приложение**: nhắc cập nhật, bắt buộc cập nhật và chế độ bảo trì cho app iOS/Android
+  (chi tiết: [docs/app-config.md](app-config.md)).
+- **Удаление аккаунтов**: yêu cầu xóa tài khoản gửi từ app; xóa hoặc hủy yêu cầu (mục cuối file này).
 
 Phim đăng (`Опубликован`) hiện ngay trong app và trên web; khán giả nhận link CDN đã ký như mô tả trong
 docs/video-pipeline.md — server chỉ ký link cho tập đã mở khóa.
@@ -96,6 +99,9 @@ cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
   lên bucket thật). Ảnh bìa/poster trả thêm `publicUrl` công khai.
 - Trang: `web/src/pages/admin.html` + `web/src/assets/js/admin.js` (tiến độ qua XHR, ảnh bìa vẽ từ
   `<video>` lên canvas), không dùng innerHTML, dữ liệu chỉ qua `textContent` như các trang khác.
+  Tab «Приложение» và «Удаление аккаунтов»: `admin-app-config.js`, `admin-deletions.js`, RPC trong
+  migration `20261111000300_admin_app_ops.sql`. Kiểm tra: `backend/tests/admin-app-ops.sql` và
+  `web/tests/admin.test.mjs`.
 
 ## Báo lỗi tập phim
 
@@ -115,3 +121,22 @@ Các loại lỗi: video không chạy, âm thanh, phụ đề, sai tập, vấn
 
 Migration: `20261026000200_episode_reports.sql`. Kiểm tra trên Supabase local bằng
 `cd backend && npm run test:episode-reports`; bài kiểm tra tự dọn dữ liệu thử do nó tạo.
+
+## Yêu cầu xóa tài khoản
+
+Tab **«Удаление аккаунтов»** liệt kê yêu cầu gửi từ «Профиль» → «Удалить аккаунт» trong app
+(migration `20261111000100_account_deletion_requests.sql`). Người dùng được hứa xóa **trong 30 ngày**
+và được hủy yêu cầu trong app cho tới lúc xóa.
+
+- Lọc **Ждут удаления / Удалены / Отменены / Все**; yêu cầu đang chờ xếp theo hạn gần nhất trước,
+  còn ≤ 3 ngày hoặc quá hạn thì hiện màu đỏ.
+- **Удалить аккаунт навсегда**: phải gõ lại email của tài khoản; server cũng kiểm tra email
+  (`admin_process_account_deletion`), nên bấm nhầm dòng không xóa được. Việc xóa không hoàn tác được:
+  xóa tài khoản, xu, ВИП, lịch sử, yêu thích, đăng ký thông báo; đơn thanh toán và nhật ký đồng ý
+  giữ lại không gắn với tài khoản; lưu số xu, hạn ВИП và tổng tiền đã trả để xử lý khiếu nại.
+- Nên xóa gần tới hạn: trong lúc chờ, chủ tài khoản còn hủy được (ví dụ khi yêu cầu do người khác
+  gửi từ máy bị mất). Không để quá hạn.
+- Tài khoản demo cho App Review và tài khoản admin không xóa được (`DEMO_ACCOUNT`, `ADMIN_ACCOUNT`):
+  với demo, bấm **Отменить запрос**. Hủy cũng dùng khi chủ tài khoản rút yêu cầu qua email.
+- Server ghi admin nào đã xóa/hủy (`processed_by`, `canceled_by`). Quy trình đầy đủ và cách xử lý
+  bằng SQL khi không vào được trang: [docs/legal/privacy-operations.md](legal/privacy-operations.md).

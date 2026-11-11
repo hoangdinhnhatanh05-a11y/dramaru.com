@@ -1,4 +1,5 @@
-// Админ-панель /admin/: сериалы, серии и настройки видео. Данные идут через RPC admin_*
+// Админ-панель /admin/: сериалы, серии, настройки видео, обновление приложений и техработы,
+// запросы на удаление аккаунтов. Данные идут через RPC admin_*
 // (проверяют is_admin() на сервере), файлы загружаются в Object Storage по подписанной
 // ссылке от функции admin-upload — ключи S3 остаются на сервере.
 //
@@ -9,6 +10,8 @@
 import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETWORK_TEXT, initHeader } from './core.js';
 
 import { initReports, loadReports } from './admin-reports.js';
+import { initAppConfig, loadAppConfig } from './admin-app-config.js';
+import { initDeletions, loadDeletions } from './admin-deletions.js';
 
 const MAX_BYTES = 5 * 1024 ** 3;
 
@@ -66,11 +69,14 @@ function denied(text) {
 
 function wire() {
   initReports();
+  initAppConfig();
+  initDeletions();
+  const loaders = { reports: loadReports, app: loadAppConfig, deletions: loadDeletions };
   const tabs = document.querySelectorAll('.admin-tab');
   tabs.forEach((tab) => tab.addEventListener('click', () => {
     tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
-    for (const view of ['dramas', 'reports', 'settings']) $(`#view-${view}`).hidden = view !== tab.dataset.view;
-    if (tab.dataset.view === 'reports') loadReports();
+    for (const t of tabs) $(`#view-${t.dataset.view}`).hidden = t !== tab;
+    loaders[tab.dataset.view]?.();
   }));
 
   $('#drama-new').addEventListener('click', () => openDramaDialog(null));

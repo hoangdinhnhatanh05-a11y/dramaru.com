@@ -20,6 +20,8 @@
         <button type="button" class="btn btn-secondary admin-tab" data-view="dramas" aria-selected="true">Сериалы</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="reports" aria-selected="false">Сообщения о проблемах</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="settings" aria-selected="false">Настройки видео</button>
+        <button type="button" class="btn btn-secondary admin-tab" data-view="app" aria-selected="false">Приложение</button>
+        <button type="button" class="btn btn-secondary admin-tab" data-view="deletions" aria-selected="false">Удаление аккаунтов</button>
       </nav>
 
       <!-- ================================ сериалы -->
@@ -123,6 +125,79 @@
           <div class="alert success" id="cdn-saved" hidden>Сохранено.</div>
           <button type="submit" class="btn btn-primary">Сохранить настройки</button>
         </form>
+      </div>
+
+      <!-- ================================ приложение: обновление и техработы -->
+      <div id="view-app" role="tabpanel" hidden>
+        <div class="alert error" id="app-error" role="alert" hidden></div>
+        <div class="alert success" id="app-saved" role="status" hidden>Сохранено. Приложения увидят изменения при следующем открытии.</div>
+
+        <section class="card admin-form" aria-labelledby="app-builds-title">
+          <h3 class="card-title" id="app-builds-title">Обновление приложения</h3>
+          <p class="small muted">Номер сборки — число после «+» в версии: 1.0.3+10 → 10. Сборки ниже «новой» видят предложение обновиться, ниже «обязательной» — экран «Обновите приложение» без возможности продолжить. Сборки 1.0.2 (8) и старше эту настройку не читают.</p>
+          <p class="alert info">Повышайте обязательную сборку, только когда новая версия уже доступна для скачивания в магазине. Иначе зрители не смогут пользоваться приложением.</p>
+          <div class="admin-builds">
+            <form class="admin-build-form" data-platform="ios">
+              <h4>iPhone (App Store)</h4>
+              <label>Новая сборка
+                <input type="number" name="latest" min="0" max="1000000" step="1" required>
+              </label>
+              <label>Обязательная сборка
+                <input type="number" name="min" min="0" max="1000000" step="1" required>
+              </label>
+              <button type="submit" class="btn btn-primary">Сохранить для iPhone</button>
+            </form>
+            <form class="admin-build-form" data-platform="android">
+              <h4>Android (Google Play)</h4>
+              <label>Новая сборка
+                <input type="number" name="latest" min="0" max="1000000" step="1" required>
+              </label>
+              <label>Обязательная сборка
+                <input type="number" name="min" min="0" max="1000000" step="1" required>
+              </label>
+              <button type="submit" class="btn btn-primary">Сохранить для Android</button>
+            </form>
+          </div>
+          <p class="small muted" id="app-store-urls"></p>
+        </section>
+
+        <form class="card admin-form" id="maintenance-form">
+          <h3 class="card-title">Технические работы</h3>
+          <p class="small muted">Пока включено, приложения на iPhone и Android показывают экран «Идут технические работы» вместо всех разделов. Сайт работает как обычно.</p>
+          <p class="alert info">Не включайте, пока Apple или Google проверяют новую сборку: проверяющий увидит только этот экран и отклонит её.</p>
+          <label class="check">
+            <input type="checkbox" id="maintenance-enabled">
+            <span>Технические работы идут</span>
+          </label>
+          <label>Сообщение для зрителей (по-русски, до 500 символов; пусто — стандартный текст)
+            <textarea id="maintenance-message" rows="2" maxlength="500" placeholder="Вернёмся к 03:00 МСК"></textarea>
+          </label>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </form>
+      </div>
+
+      <!-- ================================ запросы на удаление аккаунтов -->
+      <div id="view-deletions" role="tabpanel" hidden>
+        <p class="small muted">Запросы из «Профиль» → «Удалить аккаунт» в приложениях. Удалите аккаунт до указанного срока. Пока запрос ждёт, владелец может отменить его сам, поэтому обычно удаляйте ближе к сроку. Платёжные записи остаются без привязки к аккаунту. Демо-аккаунт для проверки App Store удалить нельзя: такой запрос отмените.</p>
+        <div class="admin-toolbar">
+          <label>Статус
+            <select id="deletions-filter">
+              <option value="pending">Ждут удаления</option>
+              <option value="done">Удалены</option>
+              <option value="canceled">Отменены</option>
+              <option value="all">Все</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-secondary" id="deletions-refresh">Обновить</button>
+        </div>
+        <p id="deletions-count" class="muted" role="status"></p>
+        <div id="deletions-error" class="alert error" role="alert" hidden></div>
+        <div id="deletions-saved" class="alert success" role="status" hidden></div>
+        <div id="deletions-list" class="admin-reports-list"></div>
+        <div class="admin-toolbar">
+          <button type="button" class="btn btn-secondary" id="deletions-prev" disabled>Назад</button>
+          <button type="button" class="btn btn-secondary" id="deletions-next" disabled>Далее</button>
+        </div>
       </div>
     </div>
   </div>

@@ -18,7 +18,9 @@ Chủ dự án xác nhận hạ tầng Yandex; không công khai IP, tên tài k
 
 Hồ sơ → «Удалить аккаунт» gọi `request_account_deletion()`: ghi một dòng `pending` vào
 `account_deletion_requests` với hạn `due_at` = 30 ngày. Tài khoản vẫn dùng được, Hồ sơ hiện hạn xóa
-và nút «Отменить удаление». Người vận hành xử lý trước hạn, trong Studio (SQL chạy bằng postgres):
+và nút «Отменить удаление». Người vận hành xử lý trước hạn ở **`/admin/` → «Удаление аккаунтов»**
+(gõ lại email tài khoản để xác nhận; xem [docs/admin-panel.md](../admin-panel.md)), hoặc trong Studio
+(SQL chạy bằng postgres):
 
 ```sql
 -- yêu cầu đang chờ, hạn gần nhất trước
