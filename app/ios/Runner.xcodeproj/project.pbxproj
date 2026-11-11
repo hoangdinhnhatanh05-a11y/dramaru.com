@@ -208,6 +208,7 @@
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				FEB41BC3C2F74F4C5FE81560 /* [CP] Embed Pods Frameworks */,
+				4D52A0042F1B000000000001 /* Strip Local Network Keys */,
 			);
 			buildRules = (
 			);
@@ -377,6 +378,22 @@
 			shellPath = /bin/sh;
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
+		};
+		4D52A0042F1B000000000001 /* Strip Local Network Keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}",
+			);
+			name = "Strip Local Network Keys";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# App Store builds carry no local network permission text and no ATS\n# exception for local networking (IOS-11). Debug and Profile keep both for\n# a backend on the LAN (env/local-device.json).\n[ \"$CONFIGURATION\" = \"Release\" ] || exit 0\nplist=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nbuddy=/usr/libexec/PlistBuddy\n\"$buddy\" -c \"Delete :NSLocalNetworkUsageDescription\" \"$plist\" 2>/dev/null || true\n\"$buddy\" -c \"Delete :NSAppTransportSecurity:NSAllowsLocalNetworking\" \"$plist\" 2>/dev/null || true\nif [ \"$(\"$buddy\" -c \"Print :NSAppTransportSecurity\" \"$plist\" 2>/dev/null | tr -d ' \\n')\" = \"Dict{}\" ]; then\n  \"$buddy\" -c \"Delete :NSAppTransportSecurity\" \"$plist\"\nfi\nif \"$buddy\" -c \"Print :NSLocalNetworkUsageDescription\" \"$plist\" >/dev/null 2>&1 ||\n   \"$buddy\" -c \"Print :NSAppTransportSecurity:NSAllowsLocalNetworking\" \"$plist\" >/dev/null 2>&1; then\n  echo \"error: local network keys are still in the Release Info.plist\" >&2\n  exit 1\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
