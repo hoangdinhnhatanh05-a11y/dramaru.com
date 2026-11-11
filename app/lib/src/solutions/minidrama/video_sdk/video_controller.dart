@@ -80,15 +80,62 @@ class VideoController extends ChangeNotifier {
   // called once when a non-looping video reaches its end
   VoidCallback? onCompleted;
 
+  // Signed CDN links (…?md5=…&expires=<unix seconds>) stop working after
+  // cdn_link_ttl_seconds (6 h), e.g. while the app sat in the background.
+  // An expired link is replaced before a player is made from it, and a
+  // playback error renews the link by itself once (APP-12). At most one
+  // renewal per [_renewInterval], so a broken episode cannot loop: a second
+  // failure shows the error and waits for «Повторить».
+  static const _expiryMargin = Duration(minutes: 5);
+  static const _renewInterval = Duration(minutes: 5);
+  final DateTime Function() _now;
+  DateTime? _renewedAt;
+  // release() and dispose(): a player made after either is not wanted
+  int _releases = 0;
+
   VideoController(
       {required this.videoMeta,
       required this.dramaMeta,
       this.source,
       this.refreshVideo,
       this.canPlay,
-      ScreenProtectionService? protection})
-      : _protection = protection ?? screenProtection {
+      ScreenProtectionService? protection,
+      @visibleForTesting DateTime Function()? now})
+      : _protection = protection ?? screenProtection,
+        _now = now ?? DateTime.now {
     _protection.addListener(_onProtectionChanged);
+  }
+
+  bool get _sourceExpired {
+    final expires = int.tryParse(
+        Uri.tryParse(source ?? '')?.queryParameters['expires'] ?? '');
+    if (expires == null) return false;
+    final at = DateTime.fromMillisecondsSinceEpoch(expires * 1000, isUtc: true);
+    return !_now().isBefore(at.subtract(_expiryMargin));
+  }
+
+  bool get _mayRenew {
+    final last = _renewedAt;
+    return refreshVideo != null &&
+        (last == null || _now().difference(last).abs() >= _renewInterval);
+  }
+
+  // A new signed link for this episode from the server.
+  Future<void> _renewSource() async {
+    _renewedAt = _now();
+    final fresh = await refreshVideo!.call();
+    if (_disposed) return;
+    videoMeta = fresh;
+    source = fresh.vip == true ? null : fresh.playUrl;
+    if (source == null) throw StateError('Episode is no longer available');
+  }
+
+  // After a playback error: renew the link and play again, once.
+  void _renewAfterError() {
+    if (!_wantPlay || !_allowed || _retryFuture != null || !_mayRenew) return;
+    _renewedAt = _now();
+    // not from inside the native player's listener: retry() disposes it
+    Future.microtask(retry);
   }
 
   final ScreenProtectionService _protection;
@@ -147,6 +194,20 @@ class VideoController extends ChangeNotifier {
   }
 
   Future<void> _create() async {
+    final releases = _releases;
+    if (_sourceExpired && _mayRenew) {
+      try {
+        await _renewSource();
+      } catch (e) {
+        // tried with the old link; its error renews again later
+        _logger.w('renew video link failed: $e');
+      }
+      if (_disposed || releases != _releases || source == null) {
+        // released meanwhile: the next init() starts over
+        _initFuture = null;
+        return;
+      }
+    }
     final player = VideoPlayerController.networkUrl(Uri.parse(source!));
     _player = player;
     player.addListener(_onPlayerValue);
@@ -171,6 +232,7 @@ class VideoController extends ChangeNotifier {
         _playStatus = PlaybackState.error;
         _loadStatus = LoadState.error;
         _notify();
+        _renewAfterError();
       }
     }
   }
@@ -183,6 +245,15 @@ class VideoController extends ChangeNotifier {
     if (source == null || !_allowed) {
       return;
     }
+    // back after hours in the background: the link of the existing player
+    // has expired, take a fresh one and go on from the same position
+    if (_player != null &&
+        _retryFuture == null &&
+        _sourceExpired &&
+        _mayRenew) {
+      _renewedAt = _now();
+      return retry();
+    }
     final revision = ++_playRevision;
     _wantPlay = true;
     if (!_didStartToPlay) {
@@ -191,11 +262,12 @@ class VideoController extends ChangeNotifier {
     }
     await init();
     final player = _player;
-    if (revision != _playRevision ||
-        !_wantPlay ||
-        !_allowed ||
-        player == null ||
-        !player.value.isInitialized) {
+    if (revision != _playRevision || !_wantPlay || !_allowed) {
+      return;
+    }
+    if (player == null || !player.value.isInitialized) {
+      // preloaded earlier from a link that failed (or expired) since
+      if (_loadStatus == LoadState.error) _renewAfterError();
       return;
     }
     await player.setVolume(1);
@@ -232,6 +304,7 @@ class VideoController extends ChangeNotifier {
       _logger.e('video error: ${value.errorDescription}');
       _playStatus = PlaybackState.error;
       _loadStatus = LoadState.error;
+      _renewAfterError();
     } else {
       _playStatus = value.isPlaying
           ? PlaybackState.playing
@@ -291,6 +364,7 @@ class VideoController extends ChangeNotifier {
   Future<void> release() async {
     pause();
     _seekRevision++;
+    _releases++;
     final player = _player;
     if (player == null) {
       return;
@@ -326,9 +400,10 @@ class VideoController extends ChangeNotifier {
     try {
       await released;
       if (!_allowed || revision != _playRevision) return;
-      final fresh = await refreshVideo?.call();
-      if (!_allowed || revision != _playRevision) return;
-      if (fresh != null) {
+      if (refreshVideo != null) {
+        final fresh = await refreshVideo!.call();
+        if (!_allowed || revision != _playRevision) return;
+        _renewedAt = _now();
         videoMeta = fresh;
         source = fresh.vip == true ? null : fresh.playUrl;
         if (source == null) throw StateError('Episode is no longer available');
@@ -401,6 +476,7 @@ class VideoController extends ChangeNotifier {
     pause();
     playbackWakelock.setPlaying(this, false);
     _seekRevision++;
+    _releases++;
     _disposed = true;
     _protection.removeListener(_onProtectionChanged);
     final player = _player;

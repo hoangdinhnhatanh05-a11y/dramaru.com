@@ -10,6 +10,8 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.
 import 'screen_protection_test.dart' show RecordingPlayer;
 
 class RecoveryPlayer extends RecordingPlayer {
+  // sources answered with an error, like a signed CDN link that has expired
+  final failing = <String>{};
   final seeks = <Duration>[];
   final sources = <String?>[];
   final volumes = <int, double>{};
@@ -24,9 +26,16 @@ class RecoveryPlayer extends RecordingPlayer {
   }
 
   @override
-  Future<int?> createWithOptions(VideoCreationOptions options) {
-    sources.add(options.dataSource.uri);
-    return super.createWithOptions(options);
+  Future<int?> createWithOptions(VideoCreationOptions options) async {
+    final uri = options.dataSource.uri;
+    sources.add(uri);
+    if (!failing.contains(uri)) return super.createWithOptions(options);
+    final id = events.length + 1;
+    final stream = events[id] = StreamController<VideoEvent>();
+    creates.add(id);
+    scheduleMicrotask(() => stream.addError(
+        PlatformException(code: 'VideoError', message: 'HTTP 403')));
+    return id;
   }
 }
 
@@ -217,5 +226,126 @@ void main() {
     failed = false;
     await c.retry();
     expect(platform.sources.last, endsWith('/new.mp4'));
+  });
+
+  group('signed links that expire (APP-12)', () {
+    var now = DateTime.utc(2026, 11, 11, 12);
+    var renewals = 0;
+    String link(String name, Duration validFor) =>
+        'https://cdn.example.test/$name.mp4?md5=token&expires='
+        '${now.add(validFor).millisecondsSinceEpoch ~/ 1000}';
+    late String fresh;
+
+    setUp(() {
+      now = DateTime.utc(2026, 11, 11, 12);
+      renewals = 0;
+      fresh = link('fresh', const Duration(hours: 6));
+    });
+
+    VideoController episode(String source) {
+      final c = VideoController(
+          videoMeta: VideoMeta(vid: 'episode', width: 360, height: 640),
+          dramaMeta: null,
+          source: source,
+          protection: guard,
+          now: () => now,
+          refreshVideo: () async {
+            renewals++;
+            return VideoMeta(
+                vid: 'episode',
+                width: 360,
+                height: 640,
+                vip: false,
+                playUrl: fresh);
+          });
+      controllers.add(c);
+      return c;
+    }
+
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    test('an expired link is replaced before a player is made from it',
+        () async {
+      final old = link('old', const Duration(hours: -1));
+      final c = episode(old);
+      await c.play();
+      expect(renewals, 1);
+      expect(platform.sources, [fresh]);
+      expect(platform.playing, hasLength(1));
+    });
+
+    test('a valid link is not renewed', () async {
+      final c = episode(link('valid', const Duration(hours: 5)));
+      await c.play();
+      expect(renewals, 0);
+      expect(platform.playing, hasLength(1));
+    });
+
+    test('a playback error renews the link by itself, once', () async {
+      // expires in the future by the device clock, refused by the CDN
+      final refused = link('refused', const Duration(hours: 1));
+      platform.failing.add(refused);
+      final c = episode(refused);
+      await c.play();
+      await settle();
+      expect(renewals, 1);
+      expect(platform.sources, [refused, fresh]);
+      expect(platform.playing, hasLength(1));
+      expect(c.getPlayStatus(), isNot(PlaybackState.error));
+    });
+
+    test('a link that keeps failing is not renewed in a loop', () async {
+      final refused = link('refused', const Duration(hours: 1));
+      platform.failing
+        ..add(refused)
+        ..add(fresh);
+      final c = episode(refused);
+      await c.play();
+      await settle();
+      expect(renewals, 1);
+      expect(platform.sources, [refused, fresh]);
+      expect(c.getPlayStatus(), PlaybackState.error);
+      // «Повторить» still asks for a new link
+      platform.failing.remove(fresh);
+      await c.retry();
+      expect(renewals, 2);
+      expect(platform.playing, hasLength(1));
+    });
+
+    test('a preloaded episode whose link failed renews when it is shown',
+        () async {
+      final refused = link('refused', const Duration(hours: 1));
+      platform.failing.add(refused);
+      final c = episode(refused);
+      // buffered as the next episode, not playing yet: no renewal
+      await c.init();
+      await settle();
+      expect(renewals, 0);
+      await c.play();
+      await settle();
+      expect(renewals, 1);
+      expect(platform.playing, hasLength(1));
+    });
+
+    test('back after hours: the paused player gets a fresh link, same place',
+        () async {
+      final c = episode(link('morning', const Duration(hours: 6)));
+      await c.play();
+      await c.seekToTimeMs(12000);
+      c.pause();
+      // the app sat in the background for seven hours
+      now = now.add(const Duration(hours: 7));
+      fresh = link('evening', const Duration(hours: 6));
+      await c.play();
+      await settle();
+      expect(renewals, 1);
+      expect(platform.sources.last, fresh);
+      expect(platform.seeks.last, const Duration(seconds: 12));
+      expect(platform.playing, hasLength(1));
+    });
   });
 }
