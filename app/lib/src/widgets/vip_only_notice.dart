@@ -73,8 +73,11 @@ class _VipOnlyNoticeState extends State<VipOnlyNotice> {
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white54)),
                   onPressed: () async {
-                    final signedIn =
-                        await showAccountSheet(context, AccountSheetMode.login);
+                    // the player stays and reloads access for the new
+                    // account; true only when the account did not change
+                    final signedIn = await showAccountSheet(
+                        context, AccountSheetMode.login,
+                        keepPage: true);
                     if (signedIn == true) {
                       await widget.onSignedIn?.call();
                     }

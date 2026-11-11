@@ -1,3 +1,4 @@
+import 'package:phim_ngan_ai/src/pages/account_sheet.dart';
 import 'package:phim_ngan_ai/src/pages/genre_preferences_page.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
@@ -38,7 +39,11 @@ class _StartGateState extends State<StartGate> {
   void _onIdentityChanged() {
     if (!mounted) return;
     // Dispose cached libraries and players belonging to the previous viewer.
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    // Signing in from the player keeps the player: it reloads episode access
+    // and its progress owner for the new account itself.
+    final kept = pageKeptOnSignIn;
+    Navigator.of(context)
+        .popUntil((route) => route.isFirst || identical(route, kept));
     setState(() {});
   }
 

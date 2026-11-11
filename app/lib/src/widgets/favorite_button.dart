@@ -31,7 +31,8 @@ class _FavoriteButtonState extends State<FavoriteButton> {
 
   Future<void> _toggle() async {
     if (!account.isRegistered) {
-      await showAccountSheet(context, AccountSheetMode.login);
+      // signing in from the player keeps the player open
+      await showAccountSheet(context, AccountSheetMode.login, keepPage: true);
       return;
     }
     final l10n = context.l10n;

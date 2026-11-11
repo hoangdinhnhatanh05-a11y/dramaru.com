@@ -65,7 +65,8 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   Timer? _progressTimer;
   int? _savedOrder;
   int _savedSeconds = -1;
-  final String? _owner = account.userId;
+  // progress and reminders are saved for this account only
+  String? _owner = account.userId;
   bool _configured = false;
 
   // all seasons of the franchise (season switcher); empty for a drama with
@@ -95,6 +96,51 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       _configured = true;
     });
     initFuture = _init();
+    account.identity.addListener(_onAccountChanged);
+  }
+
+  // Signs in from a locked episode. StartGate keeps this page (see
+  // pageKeptOnSignIn) and _onAccountChanged reloads it for the new account.
+  Future<void> _signIn() =>
+      showAccountSheet(context, AccountSheetMode.login, keepPage: true);
+
+  // The account changed while this page stayed open (signed in from a locked
+  // episode). Nothing of the previous viewer is reused: new players, a new
+  // episode list with the new account's access, progress saved for the new
+  // account only. The viewer stays on the episode on screen.
+  void _onAccountChanged() {
+    if (!mounted || _owner == account.userId) return;
+    // closed by StartGate (the account changed elsewhere): nothing to reload
+    if (ModalRoute.of(context)?.isActive != true) return;
+    if (!_configured) {
+      // nothing is loaded yet; _init runs for the new account
+      _owner = account.userId;
+      return;
+    }
+    final current = playerController.getCurrentVideoController();
+    final order = current?.videoMeta.order ?? defaultOrder;
+    final seconds = current == null || current.isVip
+        ? 0.0
+        : current.position.inSeconds.toDouble();
+    final oldPlayer = playerController;
+    final oldService = dramaService;
+    oldPlayer.pauseAll();
+    setState(() {
+      _owner = account.userId;
+      defaultOrder = order;
+      startTime = seconds;
+      _resume = false;
+      _playbackFinished = false;
+      _savedOrder = null;
+      _savedSeconds = -1;
+      playerController = _newPlayerController();
+      dramaService = DramaService(dramaId: dramaMeta.dramaId!);
+      initFuture = _init();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldPlayer.dispose();
+      oldService.dispose();
+    });
   }
 
   Future<void> _init() async {
@@ -246,8 +292,9 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   }
 
   void _saveProgress() {
+    final owner = _owner;
     if (!account.isRegistered) return;
-    if (!_configured || _owner == null || _owner != account.userId) return;
+    if (!_configured || owner == null || owner != account.userId) return;
     final controller = playerController.getCurrentVideoController();
     if (controller == null ||
         controller.isVip ||
@@ -280,7 +327,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
     _savedOrder = order;
     _savedSeconds = seconds;
     library
-        .saveProgress(dramaMeta.dramaId!, order, seconds, owner: _owner)
+        .saveProgress(dramaMeta.dramaId!, order, seconds, owner: owner)
         .catchError((_) {});
   }
 
@@ -339,6 +386,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   void dispose() {
     // closed by the back gesture while the 18+ question was on screen
     _answerAdult(false);
+    account.identity.removeListener(_onAccountChanged);
     _playback.dispose();
     _progressTimer?.cancel();
     try {
@@ -419,7 +467,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
 
   Future<void> _openVip() async {
     if (!account.isRegistered) {
-      await showAccountSheet(context, AccountSheetMode.login);
+      await _signIn();
       return;
     }
     if (purchasesEnabled) {
@@ -432,7 +480,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
 
   Future<void> doUnlock([int? order]) async {
     if (!account.isRegistered) {
-      await showAccountSheet(context, AccountSheetMode.login);
+      await _signIn();
       return;
     }
     if (readerMode) {
@@ -457,7 +505,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   // Called only by the visible button, with the price the viewer just saw.
   Future<void> _unlockEpisode(int order, UnlockQuote quote) async {
     if (!account.isRegistered) {
-      await showAccountSheet(context, AccountSheetMode.login);
+      await _signIn();
       return;
     }
     if (readerMode || _unlocking) return;
@@ -597,7 +645,8 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
         }
         if (snapshot.connectionState == ConnectionState.done) {
           return VerticalPlayer(
-            key: ValueKey(dramaMeta.dramaId),
+            // a new season or account gets new player state
+            key: ObjectKey(playerController),
             playerController: playerController,
             dramaService: dramaService,
             defaultOrder: defaultOrder,

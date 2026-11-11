@@ -10,20 +10,34 @@ import 'package:phim_ngan_ai/src/theme.dart';
 // A single flow handles both existing and new email accounts.
 enum AccountSheetMode { login }
 
+// The page a sign-in started from, while its sheet is open, when that page
+// stays open after the account changes (the player on a locked episode).
+// StartGate then closes only what lies above it; the page itself reloads
+// what belongs to the new account. Null: StartGate goes back to the tabs.
+Route<dynamic>? get pageKeptOnSignIn => _keptPage;
+Route<dynamic>? _keptPage;
+
 // Email + 6-digit code, or email + password for accounts that have one (the
 // App Store review demo account). Returns true when the viewer is signed in
-// with email. [reason] replaces the subtitle, e.g. why a purchase needs a
-// saved account.
+// with email; null when StartGate already closed the sheet because the
+// account changed. [reason] replaces the subtitle, e.g. why a purchase needs
+// a saved account. [keepPage]: see [pageKeptOnSignIn].
 Future<bool?> showAccountSheet(BuildContext context, AccountSheetMode mode,
-    {String? reason}) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: kSurface,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (context) => _AccountSheet(mode: mode, reason: reason),
-  );
+    {String? reason, bool keepPage = false}) async {
+  final page = keepPage ? ModalRoute.of(context) : null;
+  if (page != null) _keptPage = page;
+  try {
+    return await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kSurface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) => _AccountSheet(mode: mode, reason: reason),
+    );
+  } finally {
+    if (page != null && identical(_keptPage, page)) _keptPage = null;
+  }
 }
 
 class _AccountSheet extends StatefulWidget {
