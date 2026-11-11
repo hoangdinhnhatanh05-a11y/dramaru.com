@@ -30,6 +30,8 @@ Future<bool?> showAccountSheet(BuildContext context, AccountSheetMode mode,
     return await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      // a tall form (small phone, large text) stays below the status bar
+      useSafeArea: true,
       backgroundColor: kSurface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -244,139 +246,144 @@ class _AccountSheetState extends State<_AccountSheet> {
         : (_withPassword
             ? _signInWithPassword
             : (_codeSent ? _verify : _sendCode));
+    // Above the keyboard and scrollable: on a small phone or with large text
+    // the form is taller than the space the keyboard leaves, and the button
+    // must stay reachable (APP-11).
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-          20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_title(l10n),
-              style:
-                  const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          Text(_subtitle(l10n), style: const TextStyle(color: kMuted)),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('account-email'),
-            controller: _email,
-            enabled: !_codeSent,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            autofillHints: const [AutofillHints.email],
-            textInputAction:
-                _withPassword ? TextInputAction.next : TextInputAction.done,
-            onSubmitted: _withPassword ? null : (_) => submit?.call(),
-            decoration: InputDecoration(
-                labelText: l10n.accountEmailLabel,
-                border: const OutlineInputBorder()),
-          ),
-          if (_withPassword) ...[
-            const SizedBox(height: 12),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_title(l10n),
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(_subtitle(l10n), style: const TextStyle(color: kMuted)),
+            const SizedBox(height: 16),
             TextField(
-              key: const Key('account-password'),
-              controller: _password,
-              obscureText: true,
+              key: const Key('account-email'),
+              controller: _email,
+              enabled: !_codeSent,
+              keyboardType: TextInputType.emailAddress,
               autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.password],
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => submit?.call(),
+              autofillHints: const [AutofillHints.email],
+              textInputAction:
+                  _withPassword ? TextInputAction.next : TextInputAction.done,
+              onSubmitted: _withPassword ? null : (_) => submit?.call(),
               decoration: InputDecoration(
-                  labelText: l10n.accountPasswordLabel,
+                  labelText: l10n.accountEmailLabel,
                   border: const OutlineInputBorder()),
             ),
-          ],
-          if (_codeSent) ...[
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('account-code'),
-              controller: _code,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              autofillHints: const [AutofillHints.oneTimeCode],
-              style: const TextStyle(fontSize: 20, letterSpacing: 6),
-              // the 6th digit submits, also when the code is pasted
-              onChanged: (value) {
-                if (value.length == 6 && !_busy) {
-                  _verify();
-                }
-              },
-              decoration: InputDecoration(
-                  labelText: l10n.accountCodeLabel,
-                  helperText: l10n.accountCodeSentTo(_address),
-                  border: const OutlineInputBorder()),
-            ),
-          ],
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: const TextStyle(color: kAccent)),
-            ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 46,
-            child: FilledButton(
-              key: const Key('account-submit'),
-              onPressed: submit,
-              child: _busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(_withPassword
-                      ? l10n.signIn
-                      : (_codeSent
-                          ? l10n.accountConfirm
-                          : l10n.accountSendCode)),
-            ),
-          ),
-          // the service is for viewers aged 16 and over
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: Text(l10n.ageConfirm16,
-                  key: const Key('account-age-confirm'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: kMuted, fontSize: 12)),
-            ),
-          ),
-          if (_codeSent)
+            if (_withPassword) ...[
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('account-password'),
+                controller: _password,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => submit?.call(),
+                decoration: InputDecoration(
+                    labelText: l10n.accountPasswordLabel,
+                    border: const OutlineInputBorder()),
+              ),
+            ],
+            if (_codeSent) ...[
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('account-code'),
+                controller: _code,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                autofillHints: const [AutofillHints.oneTimeCode],
+                style: const TextStyle(fontSize: 20, letterSpacing: 6),
+                // the 6th digit submits, also when the code is pasted
+                onChanged: (value) {
+                  if (value.length == 6 && !_busy) {
+                    _verify();
+                  }
+                },
+                decoration: InputDecoration(
+                    labelText: l10n.accountCodeLabel,
+                    helperText: l10n.accountCodeSentTo(_address),
+                    border: const OutlineInputBorder()),
+              ),
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_error!, style: const TextStyle(color: kAccent)),
+              ),
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  TextButton(
-                    key: const Key('account-resend'),
-                    onPressed: _busy || _resendIn > 0 ? null : _sendCode,
-                    child: Text(_resendIn > 0
-                        ? l10n.accountResendIn(_resendIn)
-                        : l10n.accountResend),
-                  ),
-                  TextButton(
-                    onPressed: _busy ? null : _changeEmail,
-                    child: Text(l10n.accountChangeEmail),
-                  ),
-                ],
+              height: 46,
+              child: FilledButton(
+                key: const Key('account-submit'),
+                onPressed: submit,
+                child: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(_withPassword
+                        ? l10n.signIn
+                        : (_codeSent
+                            ? l10n.accountConfirm
+                            : l10n.accountSendCode)),
               ),
             ),
-          // secondary option for accounts with a password (App Store review)
-          Center(
-            child: TextButton(
-              onPressed: _busy ? null : _togglePassword,
-              style: TextButton.styleFrom(foregroundColor: kMuted),
-              child: Text(_withPassword
-                  ? l10n.accountUseCode
-                  : l10n.accountUsePassword),
+            // the service is for viewers aged 16 and over
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(l10n.ageConfirm16,
+                    key: const Key('account-age-confirm'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: kMuted, fontSize: 12)),
+              ),
             ),
-          ),
-        ],
+            if (_codeSent)
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton(
+                      key: const Key('account-resend'),
+                      onPressed: _busy || _resendIn > 0 ? null : _sendCode,
+                      child: Text(_resendIn > 0
+                          ? l10n.accountResendIn(_resendIn)
+                          : l10n.accountResend),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _changeEmail,
+                      child: Text(l10n.accountChangeEmail),
+                    ),
+                  ],
+                ),
+              ),
+            // secondary option for accounts with a password (App Store review)
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : _togglePassword,
+                style: TextButton.styleFrom(foregroundColor: kMuted),
+                child: Text(_withPassword
+                    ? l10n.accountUseCode
+                    : l10n.accountUsePassword),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
