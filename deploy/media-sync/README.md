@@ -45,12 +45,12 @@ sau, tập đó được xử lý lại và có thêm ngôn ngữ mới. Video k
   | `description_ru` | mô tả |
   | `genres_ru` | thể loại (`dramas.tags`, thành «Жанры» trên web/app) |
   | `cover` | poster: tải về, mã hoá lại thành JPG rộng ≤ 600 px, đưa lên bucket ảnh |
-  | `status` bắt đầu bằng `rejected` | ẩn phim (`is_published = false`); đổi về `ok` thì đăng lại |
-  | còn lại (`source`, `series_url`, `book_id`, `is_ai`, `total_episodes`...) | bảng `drama_source_meta`, chỉ server đọc |
+  | còn lại (`status`, `source`, `series_url`, `book_id`, `is_ai`, `total_episodes`...) | bảng `drama_source_meta`, chỉ server đọc |
 
   Trường rỗng thì giữ giá trị cũ. Sửa tay trong `/admin/` được giữ tới lần metadata đổi sau.
-  Ẩn/đăng tay cũng được giữ khi `status` không đổi. `paid_start` không đổi giá hay số tập
-  miễn phí: những thứ đó chỉnh trong `/admin/`.
+  Metadata không bao giờ ẩn hay đăng phim. `status: rejected_subs` chỉ là kết quả subcheck
+  (phụ đề in sẵn cao hơn `max_height`), mà processor vẫn che phụ đề đó. Ẩn/đăng phim, giá và
+  số tập miễn phí (`paid_start` không được dùng) chỉnh trong `/admin/`.
 - Phim mới được đăng ngay (`MEDIA_SYNC_PUBLISH_NEW=true`), với 5 tập miễn phí và giá mặc định
   của bảng `dramas`.
 

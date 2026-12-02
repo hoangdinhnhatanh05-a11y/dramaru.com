@@ -207,7 +207,7 @@ const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /**
  * metadata.json cấp phim (khối "raw" hoặc chính nó) -> dữ liệu cho media_sync_drama():
- * tên/mô tả/thể loại tiếng Nga, link poster gốc, trạng thái duyệt, phần còn lại để lưu.
+ * tên/mô tả/thể loại tiếng Nga, link poster gốc; status và phần còn lại chỉ để lưu (không ẩn phim).
  */
 export function dramaPayload(json) {
   const r = json?.raw && typeof json.raw === 'object' ? json.raw : (json ?? {});
