@@ -421,6 +421,11 @@ verify_jwt = true
 [functions.admin-upload]
 verify_jwt = true
 
+# hls phát playlist/phụ đề cho trình phát video (không gửi được JWT): link có chữ ký
+# exp/sig do database cấp cho tập đã mở khoá, hàm SQL hls_playlist() tự kiểm tra.
+[functions.hls]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

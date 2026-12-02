@@ -173,6 +173,9 @@
   "fullScreen": "Во весь экран",
   "videoPlaybackFailed": "Не удалось воспроизвести видео",
   "playbackSpeed": "Скорость воспроизведения",
+  "mediaLanguageShort": "Язык",
+  "mediaLanguageTitle": "Язык озвучки",
+  "mediaSubtitles": "Субтитры",
   "playbackSpeedValue": "{speed}×",
   "@playbackSpeedValue": {
     "description": "Playback speed: 0,5×, 1×, 1,5×",

@@ -50,6 +50,100 @@ let retryProgress = false;
 let recoveryPosition = 0;
 const ageOverlay = $('#age-overlay');
 
+// Dubbed episodes: play_url is an HLS master playlist with one audio track per language
+// (audio_tracks); subtitles (WebVTT, subtitles[].url) are separate files. The viewer's language and
+// the subtitles switch are kept in localStorage, like the app keeps them on the phone, and apply to
+// every next episode. Changing the language switches the audio track without reloading the video.
+const langTools = $('#lang-tools');
+const langSelect = $('#audio-lang');
+const subsOn = $('#subs-on');
+const LANG_KEY = 'media_audio_lang';
+const SUBS_KEY = 'media_subtitles_on';
+let subsUrl = null;
+let subsRevision = 0;
+
+function pref(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function savePref(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* private mode: this page only */ }
+}
+
+// the chosen language if the episode has it, else its default track
+function currentTrack(e) {
+  const tracks = e?.audio_tracks ?? [];
+  const want = pref(LANG_KEY);
+  return tracks.find((t) => t.lang === want) ?? tracks.find((t) => t.default) ?? tracks[0] ?? null;
+}
+
+function renderLanguage(e) {
+  const tracks = e?.audio_tracks ?? [];
+  const playable = Boolean(e && !e.vip && e.play_url);
+  langTools.hidden = !playable || (tracks.length < 2 && !(e.subtitles ?? []).length);
+  if (langTools.hidden) return;
+  const cur = currentTrack(e);
+  fill(langSelect, tracks.map((t) => h('option', { value: t.lang, selected: t.lang === cur?.lang }, t.name)));
+  langSelect.disabled = tracks.length < 2;
+  subsOn.checked = pref(SUBS_KEY) === '1';
+}
+
+// hls.js: the audio track of the chosen language (NAME/LANGUAGE of the master playlist)
+function applyAudio() {
+  const track = currentTrack(activeEpisode);
+  if (!track) return;
+  const code = (track.hls_lang ?? track.lang).toLowerCase();
+  const match = (t) => t.name === track.name || (t.lang ?? '').toLowerCase() === code;
+  if (hls) {
+    const index = hls.audioTracks.findIndex(match);
+    if (index >= 0 && hls.audioTrack !== index) hls.audioTrack = index;
+  } else if (video.audioTracks) {
+    // Safari plays HLS natively and lists the tracks on the element
+    const list = [...video.audioTracks];
+    const pick = list.find((t) => t.label === track.name || t.language.toLowerCase() === code);
+    if (pick) for (const t of list) t.enabled = t === pick;
+  }
+}
+
+function clearSubtitles() {
+  subsRevision++;
+  for (const t of video.querySelectorAll('track')) t.remove();
+  if (subsUrl) URL.revokeObjectURL(subsUrl);
+  subsUrl = null;
+}
+
+// The .vtt comes from the API (CORS allowed) and is shown from a blob: URL, so the <video> needs no
+// crossorigin attribute (the CDN of single-file episodes sends no CORS headers).
+async function applySubtitles() {
+  clearSubtitles();
+  const revision = subsRevision;
+  const e = activeEpisode;
+  const lang = currentTrack(e)?.lang;
+  const sub = (e?.subtitles ?? []).find((s) => s.lang === lang && s.url);
+  if (!sub || pref(SUBS_KEY) !== '1') return;
+  try {
+    const res = await fetch(sub.url, { credentials: 'omit' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    if (revision !== subsRevision || e !== activeEpisode || !text.startsWith('WEBVTT')) return;
+    subsUrl = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+    const track = h('track', { kind: 'subtitles', srclang: lang, label: sub.name, src: subsUrl, default: true });
+    video.append(track);
+    track.track.mode = 'showing';
+  } catch {
+    // subtitles are optional: the episode keeps playing without them
+  }
+}
+
+langSelect.addEventListener('change', () => {
+  savePref(LANG_KEY, langSelect.value);
+  applyAudio();
+  applySubtitles();
+});
+subsOn.addEventListener('change', () => {
+  savePref(SUBS_KEY, subsOn.checked ? '1' : '0');
+  applySubtitles();
+});
+
 // 436-FZ: the age mark in a corner of the frame for the first 5 seconds of every episode, at least
 // 5% of the frame (docs/legal/ru/age-rating.md 4.x); sized in CSS
 function flashAgeMark() {
@@ -184,6 +278,7 @@ function stopVideo() {
   restoring = false;
   clearTimeout(ageTimer);
   ageOverlay.hidden = true;
+  clearSubtitles();
   if (hls) {
     hls.destroy();
     hls = null;
@@ -203,6 +298,7 @@ function attach(url) {
     hls.on(window.Hls.Events.ERROR, (_, data) => {
       if (data.fatal) showError();
     });
+    hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, applyAudio);
     hls.loadSource(url);
     hls.attachMedia(video);
   } else {
@@ -257,6 +353,7 @@ function renderInfo(e) {
 function show(e, autoplay, seconds = 0) {
   coinUnlock.update();
   stopVideo();
+  langTools.hidden = true;
   recoveryPosition = seconds;
   finished.hidden = true;
   video.hidden = false;
@@ -296,7 +393,9 @@ function show(e, autoplay, seconds = 0) {
   pendingSeek = seconds;
   lastSaved = 0;
   autoplayWanted = autoplay;
+  renderLanguage(e);
   attach(e.play_url);
+  applySubtitles();
 }
 
 function playWhenReady() {
@@ -304,6 +403,8 @@ function playWhenReady() {
   autoplayWanted = false;
 }
 
+// native HLS (Safari) lists the audio tracks once the metadata is in
+video.addEventListener('loadedmetadata', () => { if (activeEpisode && !hls) applyAudio(); });
 video.addEventListener('loadedmetadata', () => {
   if (!activeEpisode || pendingSeek === null) return;
   const seconds = resumeSeconds(pendingSeek, video.duration);

@@ -1,5 +1,9 @@
 # Đưa phim lên Yandex Cloud: từ file video đến app
 
+> **Phim lồng tiếng nhiều ngôn ngữ** (kho `drive/xiaohongshu/out/` trong bucket video) không
+> làm theo tài liệu này: media-sync trên server tự đưa lên app mỗi 15 phút, phát bằng HLS với một
+> track âm thanh cho mỗi ngôn ngữ cùng phụ đề. Xem [deploy/media-sync/README.md](../deploy/media-sync/README.md).
+
 Tài liệu này dành cho chủ app, làm lần lượt từ trên xuống. Phần 1 đến 4 chỉ làm một lần.
 Phần 5 đến 7 làm mỗi khi có phim mới.
 

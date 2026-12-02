@@ -510,6 +510,35 @@ services:
       WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
       WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-mailto:aadcvietnam@yandex.ru}
 
+  # Đưa phim lồng tiếng từ kho nguồn trong bucket lên app (deploy/media-sync/README.md).
+  # Không chạy thường trực: systemd dramaru-media-sync.timer gọi
+  #   docker compose --profile tools run --rm media-sync
+  media-sync:
+    build: ./media-sync
+    image: dramaru-media-sync:20261202
+    profiles: [tools]
+    logging: *logging
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # file tạm của một tập (~100 MB mỗi tập đang xử lý)
+    tmpfs:
+      - /tmp:rw,nosuid,size=3g
+    depends_on:
+      kong:
+        condition: service_healthy
+    volumes:
+      # khoá S3 (YC_SYNC_*, YC_S3_*, YC_COVERS_*): script chỉ đọc các khoá đó trong file
+      - ./sync.env:/run/secrets/sync.env:ro
+    environment:
+      SYNC_ENV_FILE: /run/secrets/sync.env
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      MEDIA_SYNC_SRC_PREFIX: ${MEDIA_SYNC_SRC_PREFIX:-drive/xiaohongshu/out/}
+      MEDIA_SYNC_SOURCE: ${MEDIA_SYNC_SOURCE:-xiaohongshu}
+      MEDIA_SYNC_DEFAULT_LANG: ${MEDIA_SYNC_DEFAULT_LANG:-ru}
+      MEDIA_SYNC_INCLUDE_ORIGINAL: ${MEDIA_SYNC_INCLUDE_ORIGINAL:-true}
+      MEDIA_SYNC_PUBLISH_NEW: ${MEDIA_SYNC_PUBLISH_NEW:-true}
+
   db:
     container_name: supabase-db
     image: supabase/postgres:17.6.1.136

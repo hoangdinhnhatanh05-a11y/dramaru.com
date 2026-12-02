@@ -269,6 +269,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playbackSpeed => 'Скорость воспроизведения';
 
   @override
+  String get mediaLanguageShort => 'Язык';
+
+  @override
+  String get mediaLanguageTitle => 'Язык озвучки';
+
+  @override
+  String get mediaSubtitles => 'Субтитры';
+
+  @override
   String playbackSpeedValue(double speed) {
     final intl.NumberFormat speedNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

@@ -472,6 +472,24 @@ abstract class AppLocalizations {
   /// **'Скорость воспроизведения'**
   String get playbackSpeed;
 
+  /// No description provided for @mediaLanguageShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык'**
+  String get mediaLanguageShort;
+
+  /// No description provided for @mediaLanguageTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык озвучки'**
+  String get mediaLanguageTitle;
+
+  /// No description provided for @mediaSubtitles.
+  ///
+  /// In ru, this message translates to:
+  /// **'Субтитры'**
+  String get mediaSubtitles;
+
   /// Playback speed: 0,5×, 1×, 1,5×
   ///
   /// In ru, this message translates to:

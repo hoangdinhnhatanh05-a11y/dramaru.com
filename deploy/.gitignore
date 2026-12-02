@@ -3,6 +3,8 @@
 .env.bak-*
 .env.tmp.*
 functions.env
+# khoá S3 (YC_SYNC_*, YC_S3_*) cho media-sync, chép từ máy chủ dự án
+sync.env
 # phòng khi DATA_DIR đặt trong thư mục này
 backups/
 volumes/db/data/

@@ -1,9 +1,12 @@
 import 'package:phim_ngan_ai/src/service/playback_engagement.dart';
 import 'package:phim_ngan_ai/src/service/playback_wakelock.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/media_language_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 import 'package:video_player/video_player.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
@@ -93,6 +96,15 @@ class VideoController extends ChangeNotifier {
   // release() and dispose(): a player made after either is not wanted
   int _releases = 0;
 
+  // Dubbed episodes: play_url is an HLS master playlist with one audio track
+  // per language (videoMeta.audioTracks); subtitles are separate WebVTT files.
+  // The viewer's choice (mediaLanguage) applies to every player at once.
+  int _langRevision = 0;
+  // language of the subtitles loaded into the current player, null = none
+  String? _captionsLang;
+  // WebVTT text by "<vid>:<lang>", so swiping back does not download it again
+  static final Map<String, String> _vttCache = {};
+
   VideoController(
       {required this.videoMeta,
       required this.dramaMeta,
@@ -104,11 +116,13 @@ class VideoController extends ChangeNotifier {
       : _protection = protection ?? screenProtection,
         _now = now ?? DateTime.now {
     _protection.addListener(_onProtectionChanged);
+    mediaLanguage.addListener(_onLanguageChanged);
   }
 
   bool get _sourceExpired {
-    final expires = int.tryParse(
-        Uri.tryParse(source ?? '')?.queryParameters['expires'] ?? '');
+    // CDN links carry expires=, HLS playlists of dubbed episodes exp=
+    final query = Uri.tryParse(source ?? '')?.queryParameters ?? const {};
+    final expires = int.tryParse(query['expires'] ?? query['exp'] ?? '');
     if (expires == null) return false;
     final at = DateTime.fromMillisecondsSinceEpoch(expires * 1000, isUtc: true);
     return !_now().isBefore(at.subtract(_expiryMargin));
@@ -222,6 +236,9 @@ class VideoController extends ChangeNotifier {
       if (_resumeAt > Duration.zero) {
         await player.seekTo(_resumeAt);
       }
+      if (_player != player) return;
+      _captionsLang = null;
+      await _applyLanguage(player);
       if (_player != player) return;
       _didVideoReady = true;
       _loadStatus = LoadState.playable;
@@ -359,6 +376,114 @@ class VideoController extends ChangeNotifier {
 
   void setDramaMeta(DramaMeta? meta) {}
 
+  // ---------------------------------------------------------------- languages
+
+  /// Languages of this episode (empty for episodes with one soundtrack).
+  List<MediaTrack> get audioTracks => videoMeta.audioTracks;
+
+  /// The language being played: the viewer's choice if the episode has it.
+  MediaTrack? get currentTrack => mediaLanguage.pick(audioTracks);
+
+  /// Whether the current language has subtitles (once the episode is unlocked).
+  bool get hasSubtitles {
+    final lang = currentTrack?.lang;
+    return lang != null &&
+        videoMeta.subtitles.any((s) => s.lang == lang && s.url != null);
+  }
+
+  /// Subtitle text to show now ('' when none).
+  String get captionText {
+    final player = _player;
+    if (player == null || _captionsLang == null || !player.value.isInitialized) {
+      return '';
+    }
+    return player.value.caption.text;
+  }
+
+  void _onLanguageChanged() {
+    final player = _player;
+    if (player != null && player.value.isInitialized) {
+      unawaited(_applyLanguage(player));
+    }
+    _notify();
+  }
+
+  // Selects the audio track of the chosen language and loads (or removes) its
+  // subtitles. The audio switch is awaited (fast, local); subtitles download
+  // in the background and appear when ready.
+  Future<void> _applyLanguage(VideoPlayerController player) async {
+    final revision = ++_langRevision;
+    final track = currentTrack;
+    if (track != null && audioTracks.length > 1) {
+      try {
+        if (player.isAudioTrackSupportAvailable()) {
+          final options = await player.getAudioTracks();
+          if (_player != player || revision != _langRevision) return;
+          VideoAudioTrack? match;
+          for (final o in options) {
+            if (o.label == track.name) match ??= o;
+          }
+          final code = track.hlsLang.toLowerCase();
+          for (final o in options) {
+            final language = (o.language ?? '').toLowerCase();
+            if (language == code || language.startsWith('$code-')) match ??= o;
+          }
+          if (match != null && !match.isSelected) {
+            await player.selectAudioTrack(match.id);
+          }
+        }
+      } catch (e) {
+        _logger.w('select audio track failed: $e');
+      }
+    }
+    if (_player != player || revision != _langRevision) return;
+    unawaited(_applySubtitles(player, track, revision));
+  }
+
+  Future<void> _applySubtitles(
+      VideoPlayerController player, MediaTrack? track, int revision) async {
+    MediaTrack? sub;
+    if (mediaLanguage.subtitlesOn && track != null) {
+      for (final s in videoMeta.subtitles) {
+        if (s.lang == track.lang && s.url != null) sub ??= s;
+      }
+    }
+    if (sub?.lang == _captionsLang) return;
+    try {
+      if (sub == null) {
+        _captionsLang = null;
+        await player.setClosedCaptionFile(null);
+      } else {
+        final key = '${videoMeta.vid}:${sub.lang}';
+        final text = _vttCache[key] ?? await _downloadVtt(sub.url!);
+        if (_player != player || revision != _langRevision) return;
+        if (_vttCache.length > 40) _vttCache.remove(_vttCache.keys.first);
+        _vttCache[key] = text;
+        await player
+            .setClosedCaptionFile(Future.value(WebVTTCaptionFile(text)));
+        _captionsLang = sub.lang;
+      }
+    } catch (e) {
+      _logger.w('load subtitles failed: $e');
+    }
+    _notify();
+  }
+
+  static Future<String> _downloadVtt(String url) async {
+    final res = await http
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) {
+      throw StateError('subtitles HTTP ${res.statusCode}');
+    }
+    var text = utf8.decode(res.bodyBytes);
+    if (text.startsWith('﻿')) text = text.substring(1);
+    if (!text.startsWith('WEBVTT')) {
+      throw const FormatException('not a WebVTT file');
+    }
+    return text;
+  }
+
   // Frees the native player but keeps the metadata, so a far-away page in a
   // long feed does not hold memory. The next play() creates it again.
   Future<void> release() async {
@@ -373,6 +498,7 @@ class VideoController extends ChangeNotifier {
     _resumeAt = player.value.isInitialized ? player.value.position : _resumeAt;
     _player = null;
     _initFuture = null;
+    _captionsLang = null;
     _wantPlay = false;
     playbackWakelock.setPlaying(this, false);
     _didStartToPlay = false;
@@ -479,6 +605,7 @@ class VideoController extends ChangeNotifier {
     _releases++;
     _disposed = true;
     _protection.removeListener(_onProtectionChanged);
+    mediaLanguage.removeListener(_onLanguageChanged);
     final player = _player;
     _player = null;
     player?.removeListener(_onPlayerValue);
@@ -502,7 +629,8 @@ class _PlayView extends StatelessWidget {
           return const SizedBox.expand();
         }
         final size = player.value.size;
-        return SizedBox.expand(
+        final caption = controller.captionText;
+        final video = SizedBox.expand(
           child: FittedBox(
             // vertical dramas fill the phone screen like DramaBox; landscape
             // videos keep their full frame
@@ -515,7 +643,53 @@ class _PlayView extends StatelessWidget {
             ),
           ),
         );
+        if (caption.isEmpty) return video;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            video,
+            // above the progress bar and the episode caption of the overlay
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 150,
+              child: IgnorePointer(child: _Subtitle(text: caption)),
+            ),
+          ],
+        );
       },
+    );
+  }
+}
+
+class _Subtitle extends StatelessWidget {
+  const _Subtitle({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0x99000000),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Text(
+            // WebVTT may carry simple tags (<i>…</i>); show the words only
+            text.replaceAll(RegExp(r'<[^>]+>'), ''),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              height: 1.3,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

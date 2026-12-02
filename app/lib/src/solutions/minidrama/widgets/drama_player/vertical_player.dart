@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:phim_ngan_ai/src/widgets/episode_report.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/season_switcher.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/language_setting.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/speed_setting.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_modal.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
@@ -188,6 +189,10 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     if (paddingBottom == 0) {
       paddingBottom = padding.bottom;
     }
+    // dubbed episodes: a «Язык» button between the episode list and the speed
+    final current = widget.playerController.getCurrentVideoController();
+    final hasLanguages = current != null &&
+        (current.audioTracks.length > 1 || current.hasSubtitles);
     return Stack(children: [
       Column(
         children: [
@@ -255,7 +260,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                         showSeriesSelect();
                       },
                       child: Container(
-                        width: 289.w,
+                        width: hasLanguages ? 215.w : 289.w,
                         height: 32.w,
                         padding: const EdgeInsets.symmetric(
                                 vertical: 8, horizontal: 16)
@@ -299,6 +304,27 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                         ),
                       ),
                     ),
+                    if (hasLanguages)
+                      Expanded(
+                        child: GestureDetector(
+                          key: const Key('language-button'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _changeLanguage(context, current!),
+                          child: Center(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.translate,
+                                    color: Colors.white, size: 16),
+                                const SizedBox(width: 4),
+                                Text(context.l10n.mediaLanguageShort,
+                                    style:
+                                        const TextStyle(color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     if (widget.playerController.getCurrentVideoController() !=
                         null)
                       Expanded(
@@ -405,6 +431,21 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       scrollControlDisabledMaxHeightRatio: 0.4,
       builder: (BuildContext context) {
         return SpeedSetting(videoController: videoController);
+      },
+    );
+  }
+
+  Future<void> _changeLanguage(
+      BuildContext context, VideoController videoController) {
+    return showModalBottomSheet<void>(
+      backgroundColor: Colors.black,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+      ),
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext context) {
+        return LanguageSetting(videoController: videoController);
       },
     );
   }

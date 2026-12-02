@@ -134,6 +134,17 @@ nhập và bật thông báo lại khi chuyển từ IP sang tên miền.
 Văn bản pháp lý nguồn được giữ nguyên; chỉ dùng build `--release` khi thông tin
 người bán và văn bản đã hoàn thiện.
 
+### Phim lồng tiếng (media-sync)
+
+Từ 02.12.2026, phim lồng tiếng trong `dramaru-video/drive/xiaohongshu/out/` tự lên app.
+`dramaru-media-sync.timer` chạy 15 phút một lần: `docker compose --profile tools run --rm media-sync`.
+App phát qua HLS: `app_settings.hls_base_url = "https://api.dramaru.com/functions/v1/hls"`.
+Khoá S3 của media-sync nằm ở `deploy/sync.env` (600, chép từ máy chủ dự án).
+Trước khi bật, database được sao lưu ở `/srv/dramaru.com/backups/pre-multilang-20261202.dump`.
+4 phim mẫu («Mẹ vợ và con dâu», «ДЕМО 01–03») đã được gỡ. File của chúng vẫn còn ở
+`videos/me-vo-va-con-dau/` trong bucket.
+Chi tiết: [media-sync/README.md](media-sync/README.md).
+
 ### CDN ảnh bìa
 
 Ảnh bìa dùng `https://images.dramaru.com`, lấy từ bucket công khai

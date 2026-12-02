@@ -293,9 +293,9 @@ function build() {
   }
   const vendor = (file) => readFileSync(path.join(WEB, 'node_modules', file), 'utf8').replace(/\n\/\/# sourceMappingURL=.*$/m, '');
   write('assets/vendor/supabase.js', vendor('@supabase/supabase-js/dist/umd/supabase.js'));
-  // HLS (.m3u8) playback in browsers without native HLS (Chrome, Firefox); the light build has no
-  // subtitles / alternate audio, which the videos do not use
-  write('assets/vendor/hls.js', vendor('hls.js/dist/hls.light.min.js'));
+  // HLS (.m3u8) playback in browsers without native HLS (Chrome, Firefox). The full build: dubbed
+  // episodes have one alternate audio track per language, which the light build cannot play.
+  write('assets/vendor/hls.js', vendor('hls.js/dist/hls.min.js'));
 
   // ---- legal pages: /terms/ ... for the site, /doc/terms/ ... for the iOS app
   const drafts = [];

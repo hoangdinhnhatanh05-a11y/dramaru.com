@@ -1,0 +1,10 @@
+{
+  "name": "dramaru-media-sync",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test sync.test.mjs" },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1148.0",
+    "@supabase/supabase-js": "2.118.0"
+  }
+}

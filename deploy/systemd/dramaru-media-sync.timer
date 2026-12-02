@@ -1,0 +1,11 @@
+[Unit]
+Description=Run DramaRU media-sync every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnActiveSec=2min
+# tính từ lúc lần trước chạy xong, nên hai lần không bao giờ chồng nhau
+OnUnitInactiveSec=15min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=DramaRU media-sync (dubbed episodes from the bucket to the app)
+Requires=docker.service
+After=docker.service dramaru.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stacks/dramaru.com/deploy
+ExecStart=/usr/bin/docker compose --profile tools run --rm media-sync
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# lần đầu có thể phải xử lý hàng trăm tập
+TimeoutStartSec=6h
