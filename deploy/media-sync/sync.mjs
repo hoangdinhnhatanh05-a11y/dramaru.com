@@ -32,7 +32,8 @@ import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } fr
 import { createClient } from '@supabase/supabase-js';
 
 // đổi khi đổi cách đóng gói: mọi tập sẽ được xử lý lại ở lần chạy sau
-export const PIPELINE_VERSION = 'hls-v1';
+// hls-v2: tiếng nền 30% (backgroundVolume) để giọng lồng tiếng rõ hơn, chuẩn hoá -16 LUFS
+export const PIPELINE_VERSION = 'hls-v2';
 
 export const LANG_NAMES = {
   ru: 'Русский', en: 'English', zh: '中文', vi: 'Tiếng Việt', es: 'Español', pt: 'Português',
@@ -84,6 +85,9 @@ export function loadConfig(env = process.env) {
     concurrency: Math.max(1, Math.min(4, Number(e.MEDIA_SYNC_CONCURRENCY ?? 2))),
     publishNew: (e.MEDIA_SYNC_PUBLISH_NEW ?? 'true') !== 'false',
     audioBitrate: e.MEDIA_SYNC_AUDIO_BITRATE || '128k',
+    // âm lượng tiếng nền (nhạc, hiệu ứng) khi trộn với giọng: 0.3 = 30%. Đổi giá trị này thì
+    // nâng PIPELINE_VERSION để các tập đã có được trộn lại.
+    backgroundVolume: Math.max(0, Math.min(1, Number(e.MEDIA_SYNC_BACKGROUND_VOLUME ?? 0.3))),
     hlsTime: Number(e.MEDIA_SYNC_HLS_TIME ?? 6),
   };
   const missing = [];
@@ -345,9 +349,11 @@ async function processEpisode(ctx, ep, langs, fp) {
       const file = `audio-${lang}.mp4`;
       const args = ['-v', 'error', '-y', '-i', local('background.wav'), '-i', local(`${lang}/voice.wav`),
         '-filter_complex',
-        '[0:a]aresample=48000,aformat=channel_layouts=stereo[b];'
+        `[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=${cfg.backgroundVolume}[b];`
         + '[1:a]aresample=48000,aformat=channel_layouts=stereo[v];'
-        + '[b][v]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.97[a]',
+        // tiếng nền nhỏ đi thì cả bản trộn nhỏ theo: chuẩn hoá về -16 LUFS (mức quen thuộc
+        // của video trên điện thoại) để tổng âm lượng như cũ, chỉ giọng rõ hơn nền
+        + '[b][v]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]',
         '-map', '[a]', '-c:a', 'aac', '-b:a', cfg.audioBitrate, '-ac', '2'];
       if (info.duration) args.push('-t', String(info.duration));
       await run('ffmpeg', [...args, ...HLS(cfg, join(dir, file), join(dir, `audio-${lang}.m3u8`))]);

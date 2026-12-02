@@ -27,6 +27,9 @@ sau, tập đó được xử lý lại và có thêm ngôn ngữ mới. Video k
 - Bucket video:
   - `videos/<slug>/<NNN>/<mã>/video.mp4`: video không tiếng, đã đóng gói fMP4, không mã hoá lại hình.
   - `audio-<lang>.mp4` trong cùng thư mục: tiếng nền + giọng của ngôn ngữ, AAC 128 kbps.
+    Tiếng nền giảm còn 30% (`MEDIA_SYNC_BACKGROUND_VOLUME`) để giọng rõ, rồi cả bản trộn được
+    chuẩn hoá về -16 LUFS. Đổi cách trộn thì nâng `PIPELINE_VERSION` trong `sync.mjs`: mọi tập
+    được trộn lại ở lần chạy sau.
   - Mỗi lần xử lý lại dùng một thư mục `<mã>` mới, vì CDN giữ bản cũ tới 30 ngày.
 - Bucket ảnh bìa: `covers/<slug>/ep-NNN-<mã>.jpg`, khung hình ở giây thứ 2. Tập đầu của phim
   cũng là poster của phim.
