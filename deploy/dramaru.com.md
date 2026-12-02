@@ -92,17 +92,27 @@ Từ 02.11.2026 server ký link cho `https://video.dramaru.com` (app_settings `c
 | Tài nguyên Cloud CDN | Tên miền | Ghi chú |
 | --- | --- | --- |
 | `bc8rftww7avp4bh6lqnw` | `video.dramaru.com` | đang dùng; chứng chỉ Certificate Manager `fpqsobsvv0098229sf45` |
-| `bc8rrlygesdlchjkxamh` | `video.dramaru.aadc.ru` | tên miền cũ, giữ để link đã cấp (sống 6 giờ) còn phát |
 
-Hai tài nguyên dùng chung bucket `dramaru-video`, cùng khoá «Доступ по защищённому токену»
-(`cdn_secure_token`), bỏ qua query khi cache, chia đoạn file lớn, cache 30 ngày, Host
-`dramaru-video.storage.yandexcloud.net`. Đổi khoá thì phải đổi ở **cả hai** tài nguyên và ở
-`cdn_secure_token` cùng lúc. Chính sách bucket `AllowCloudCDNOnly` liệt kê dải IP của Cloud CDN:
-cập nhật mỗi tháng theo `docs/video-pipeline.md` mục 3.
+Tài nguyên cũ `bc8rrlygesdlchjkxamh` (`video.dramaru.aadc.ru`) đã xoá ngày 11.11.2026: từ 03.11 nó
+chỉ còn nhận 403/307, website đang chạy cũng chỉ cho phép `video.dramaru.com`. Việc còn lại:
+xoá 2 bản ghi CNAME `video.dramaru` và `_acme-challenge.video.dramaru` của `aadc.ru` trên
+Cloudflare, và chứng chỉ không còn dùng `fpq01igonlpu69tv3it8` trong Certificate Manager.
 
-`VIDEO_ORIGINS` của website (CSP `media-src`/`connect-src`) gồm cả hai tên miền. Khi bỏ hẳn
-`video.dramaru.aadc.ru`: xoá tên miền này khỏi `VIDEO_ORIGINS` của `web/config.*.json`, build và
-chép lại website, rồi mới xoá tài nguyên CDN cũ và bản ghi DNS trên `aadc.ru`.
+Tài nguyên dùng bucket `dramaru-video`, khoá «Доступ по защищённому токену» (`cdn_secure_token`),
+bỏ qua query khi cache, chia đoạn file lớn, cache 30 ngày, Host
+`dramaru-video.storage.yandexcloud.net`. Đổi khoá thì đổi ở tài nguyên và ở `cdn_secure_token`
+cùng lúc. Chính sách bucket `AllowCloudCDNOnly` liệt kê dải IP của Cloud CDN: cập nhật mỗi tháng
+theo `docs/video-pipeline.md` mục 3.
+
+`VIDEO_ORIGINS` của website (CSP `media-src`/`connect-src`) chỉ gồm `https://video.dramaru.com`.
+
+**Tiền CDN.** Mỗi tài nguyên Cloud CDN trả trước gói 150 ₽/tháng (gồm 150 GB và 100 triệu request,
+tính riêng từng tài nguyên). Gói bị trừ đủ ngay ngày tạo, rồi ngày 1 mỗi tháng; xoá không được
+hoàn. Vượt gói: 1,054 ₽/GB. Vì vậy không tạo tài nguyên CDN để thử, và không bật «Выгрузка логов»
+(5 490 ₽/tháng) hay «Экранирование источников» (3 843 ₽/tháng). Xem lượng tải: tab «Мониторинг»
+của tài nguyên CDN, hoặc Billing → «Детализация», hoặc
+`yc billing consumption-core get-sku-usage-report --billing-account-id dn2yqw3unuhnih22d6ir --start-date <ngày>T00:00:00Z --end-date <ngày>T23:59:59Z --aggregation-period day`
+(dòng `cdn.yc.bytes.sent.prepaid` là số GB).
 
 Nginx phục vụ website, API, chuyển hướng www và địa chỉ IP dự phòng.
 Certbot quản lý một chứng chỉ SAN cho cả ba tên miền và chứng chỉ IP ngắn hạn riêng.

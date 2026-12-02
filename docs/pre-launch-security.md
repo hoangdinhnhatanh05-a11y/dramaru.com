@@ -21,8 +21,8 @@ Nên làm lúc vắng người (khuya giờ Moscow), vì trong vài phút đổi
 - [ ] Tạo khoá mới 32 ký tự. Lệnh dưới chép khoá vào clipboard, không in ra màn hình:
   `LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 > ~/.dramaru-cdn-key-new && chmod 600 ~/.dramaru-cdn-key-new && pbcopy < ~/.dramaru-cdn-key-new`
 - [ ] Yandex Cloud → Cloud CDN → **video.dramaru.com** → «Доступ по защищённому токену» → dán khoá → lưu.
-- [ ] Làm y hệt với **video.dramaru.aadc.ru**, hoặc tắt hẳn tài nguyên cũ này nếu chắc không còn gì dùng
-  nó. Không được bỏ qua: nếu tài nguyên cũ còn giữ khoá cũ thì khoá cũ vẫn mở được video.
+- [x] ~~Làm y hệt với **video.dramaru.aadc.ru**~~: tài nguyên cũ này đã xoá ngày 11.11.2026, không còn
+  gì phải đổi ở đó.
 - [ ] Ngay sau đó vào https://dramaru.com/admin/ → «Секретный ключ CDN» → dán → lưu. Ô phải hiện «(ключ задан)».
 - [ ] Chờ khoảng 15 phút, rồi thử 1 tập miễn phí và 1 tập VIP trên web, iOS và Android.
 - [ ] Khi đã chạy tốt: thay `YC_CDN_SECURE_KEY` trong `~/.phim-video.env` bằng khoá mới, hoặc xoá dòng

@@ -15,8 +15,8 @@ chi tiết/tập phim, đăng nhập bằng email, tài khoản, lịch sử tha
 ## Nội dung S3 hiện có
 
 - Video: bucket `dramaru-video`; ảnh bìa: `dramaru-covers`.
-- CDN đang dùng: `https://video.dramaru.com` (từ 02.11.2026); `https://video.dramaru.aadc.ru` là tên
-  miền cũ, giữ trong thời gian chuyển. Chi tiết: `deploy/dramaru.com.md`, mục «CDN video».
+- CDN đang dùng: `https://video.dramaru.com` (từ 02.11.2026). CDN cũ `https://video.dramaru.aadc.ru`
+  đã xoá ngày 11.11.2026. Chi tiết: `deploy/dramaru.com.md`, mục «CDN video».
 - Đã đưa 3 video ở `videos/me-vo-va-con-dau/ep-001.mp4` đến `ep-003.mp4` vào database mới.
 - Tên và mô tả giữ nguyên dữ liệu chủ dự án đã nhập: `Mẹ vợ và con dâu`,
   `đang đánh nhau cực kỳ căng`. Ảnh bìa lấy từ S3.
