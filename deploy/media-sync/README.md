@@ -34,10 +34,23 @@ sau, tập đó được xử lý lại và có thêm ngôn ngữ mới. Video k
   - phim nhận theo `dramas.source_key = 'xiaohongshu/<Tên_Phim>'`;
   - tập nhận theo số thứ tự;
   - playlist, các track và phụ đề WebVTT lưu ở `episode_media`.
-- Tên phim tạm lấy từ tên thư mục (`100_Likes_and_We_re_Over` → «100 Likes and We're Over»).
-  Khi `metadata.json` có `title_ru` (hoặc `series_title_ru`), tên đó ghi đè tên tạm. `genre`
-  được dùng làm thể loại, nhưng chỉ khi phim chưa có thể loại. Tên, mô tả và giá sửa trong
-  `/admin/` thì được giữ nguyên, trừ khi metadata có `title_ru`.
+- Tên phim tạm lấy từ tên thư mục (`100_Likes_and_We_re_Over` → «100 Likes and We're Over»),
+  cho tới khi có metadata cấp phim.
+- **Metadata cấp phim** `<Tên_Phim>/metadata.json` (khối `raw`). Mỗi khi file này đổi (ETag
+  khác), media-sync ghi lại:
+
+  | metadata | ghi vào |
+  | --- | --- |
+  | `title_ru` | tên phim |
+  | `description_ru` | mô tả |
+  | `genres_ru` | thể loại (`dramas.tags`, thành «Жанры» trên web/app) |
+  | `cover` | poster: tải về, mã hoá lại thành JPG rộng ≤ 600 px, đưa lên bucket ảnh |
+  | `status` bắt đầu bằng `rejected` | ẩn phim (`is_published = false`); đổi về `ok` thì đăng lại |
+  | còn lại (`source`, `series_url`, `book_id`, `is_ai`, `total_episodes`...) | bảng `drama_source_meta`, chỉ server đọc |
+
+  Trường rỗng thì giữ giá trị cũ. Sửa tay trong `/admin/` được giữ tới lần metadata đổi sau.
+  Ẩn/đăng tay cũng được giữ khi `status` không đổi. `paid_start` không đổi giá hay số tập
+  miễn phí: những thứ đó chỉnh trong `/admin/`.
 - Phim mới được đăng ngay (`MEDIA_SYNC_PUBLISH_NEW=true`), với 5 tập miễn phí và giá mặc định
   của bảng `dramas`.
 

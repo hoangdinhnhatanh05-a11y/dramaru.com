@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  avcCodec, fingerprint, groupEpisodes, humanizeTitle, inspectEpisode, seriesInfo, slugify, templatePlaylist,
+  avcCodec, dramaPayload, fingerprint, groupEpisodes, humanizeTitle, inspectEpisode, seriesInfo, seriesMetaObjects,
+  slugify, templatePlaylist,
 } from './sync.mjs';
 
 const P = 'drive/xiaohongshu/out/';
@@ -66,4 +67,33 @@ test('avcCodec và seriesInfo', () => {
   assert.deepEqual(seriesInfo({ title_ru: null, genre: null }), { title: null, tags: [] });
   assert.deepEqual(seriesInfo({ title_ru: ' Тайна ', genre: 'драма, месть' }), { title: 'Тайна', tags: ['драма', 'месть'] });
   assert.deepEqual(seriesInfo(null), { title: null, tags: [] });
+});
+
+test('seriesMetaObjects chỉ nhận metadata.json cấp phim', () => {
+  const m = seriesMetaObjects([obj('A/metadata.json'), obj('A/01/metadata.json'), obj('B/notes.json'),
+    { ...obj('C/metadata.json'), Size: 0 }], P);
+  assert.deepEqual([...m.keys()], ['A']);
+});
+
+test('dramaPayload lấy tên, mô tả, thể loại tiếng Nga, poster và trạng thái', () => {
+  const p = dramaPayload({
+    series: 'X',
+    raw: {
+      title: 'Ten Years', title_ru: ' Десять лет ', description_ru: 'Описание', genres: ['Female'],
+      genres_ru: ['Для женщин', ' Дворец ', 'Дворец', ''], cover: 'https://cdn.example.test/p.jpg',
+      status: 'rejected_subs', source: 'stardust', book_id: '1', is_ai: true, total_episodes: 30,
+    },
+  });
+  assert.equal(p.title, 'Десять лет');
+  assert.equal(p.description, 'Описание');
+  assert.deepEqual(p.tags, ['Для женщин', 'Дворец']);
+  assert.equal(p.cover_src, 'https://cdn.example.test/p.jpg');
+  assert.equal(p.status, 'rejected_subs');
+  assert.equal(p.meta.book_id, '1');
+  assert.equal(p.meta.total_episodes, 30);
+  // http:// và trường thiếu: bỏ qua, không làm hỏng dữ liệu cũ
+  const q = dramaPayload({ raw: { cover: 'http://x.test/p.jpg', title_ru: '' } });
+  assert.equal(q.cover_src, null);
+  assert.equal(q.title, null);
+  assert.deepEqual(q.tags, []);
 });

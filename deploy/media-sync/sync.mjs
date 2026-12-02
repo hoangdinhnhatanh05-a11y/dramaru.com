@@ -24,7 +24,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, readFileSync, existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -192,7 +192,45 @@ export function avcCodec(profile, level) {
   return `avc1.${p}${l.toString(16).padStart(2, '0')}`;
 }
 
-/** Lấy tên/thể loại của phim từ metadata.json nếu pipeline có ghi (hiện còn null). */
+/** Map tên phim -> object "<SRC_PREFIX><Tên_Phim>/metadata.json" (metadata cấp phim). */
+export function seriesMetaObjects(objects, srcPrefix) {
+  const out = new Map();
+  for (const o of objects) {
+    if (!o.Key.startsWith(srcPrefix)) continue;
+    const parts = o.Key.slice(srcPrefix.length).split('/');
+    if (parts.length === 2 && parts[0] && parts[1] === 'metadata.json' && (o.Size ?? 1) > 0) out.set(parts[0], o);
+  }
+  return out;
+}
+
+const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/**
+ * metadata.json cấp phim (khối "raw" hoặc chính nó) -> dữ liệu cho media_sync_drama():
+ * tên/mô tả/thể loại tiếng Nga, link poster gốc, trạng thái duyệt, phần còn lại để lưu.
+ */
+export function dramaPayload(json) {
+  const r = json?.raw && typeof json.raw === 'object' ? json.raw : (json ?? {});
+  const tags = (Array.isArray(r.genres_ru) ? r.genres_ru : [])
+    .map((t) => text(String(t))).filter(Boolean)
+    .filter((t, i, all) => all.indexOf(t) === i).slice(0, 12);
+  const cover = text(r.cover);
+  return {
+    title: text(r.title_ru),
+    description: text(r.description_ru),
+    tags,
+    cover_src: cover && /^https:\/\//i.test(cover) ? cover : null,
+    status: text(r.status),
+    meta: {
+      source: r.source ?? null, series_url: r.series_url ?? null, book_id: r.book_id ?? null,
+      title: r.title ?? null, genres: Array.isArray(r.genres) ? r.genres : [], is_ai: r.is_ai ?? null,
+      lang: r.lang ?? null, total_episodes: r.total_episodes ?? null, paid_start: r.paid_start ?? null,
+      video_kind: r.video_kind ?? null, free_available: r.free_available ?? null,
+    },
+  };
+}
+
+/** Lấy tên/thể loại của phim từ metadata.json của tập nếu pipeline có ghi. */
 export function seriesInfo(meta) {
   const title = [meta?.series_title_ru, meta?.title_ru].find((v) => typeof v === 'string' && v.trim());
   const g = meta?.genre;
@@ -391,6 +429,82 @@ async function processEpisode(ctx, ep, langs, fp) {
   }
 }
 
+// ---------------------------------------------------------------- metadata cấp phim
+
+const POSTER_MAX_BYTES = 10 * 1024 * 1024;
+
+// Poster gốc -> JPG rộng tối đa 600 px trên bucket ảnh (không trỏ thẳng sang site nguồn:
+// link có thể chết, và CSP của web chỉ cho ảnh từ tên miền ảnh của mình).
+async function rehostPoster(ctx, series, src) {
+  const { cfg, covers } = ctx;
+  const res = await fetch(src, { redirect: 'follow', signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`poster HTTP ${res.status}`);
+  if (!/^image\//i.test(res.headers.get('content-type') ?? '')) throw new Error('poster không phải ảnh');
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > POSTER_MAX_BYTES) throw new Error(`poster ${bytes.length} byte`);
+  const tmp = await mkdtemp(join(tmpdir(), 'media-sync-poster-'));
+  try {
+    await writeFile(join(tmp, 'in'), bytes);
+    // mã hoá lại: chỉ giữ ảnh, bỏ mọi thứ khác trong file gốc
+    await run('ffmpeg', ['-v', 'error', '-y', '-i', join(tmp, 'in'), '-frames:v', '1',
+      '-vf', "scale='min(600,iw)':-2", '-q:v', '3', '-update', '1', join(tmp, 'poster.jpg')]);
+    const version = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+    const key = `covers/${slugify(series)}/poster-${version}.jpg`;
+    await upload(covers, cfg.coversBucket, key, join(tmp, 'poster.jpg'), 'image/jpeg');
+    const u = new URL(`${cfg.coversBaseUrl || `${cfg.endpoint}/${cfg.coversBucket}`}/${key}`);
+    u.searchParams.set('v', version);
+    return u.toString();
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+}
+
+/** Áp metadata.json cấp phim đã đổi (ETag khác lần trước) cho các phim đã có. */
+async function syncDramas(ctx, metaObjs, args) {
+  const { cfg, src, covers, db, log } = ctx;
+  if (!metaObjs.size) return 0;
+  const { data: state, error } = await db.rpc('media_sync_drama_state', { p_source_prefix: `${cfg.sourceName}/` });
+  if (error) throw new Error(`media_sync_drama_state: ${error.message}`);
+  const known = new Map((state ?? []).map((r) => [r.source_key, r]));
+  let failed = 0;
+  for (const [series, obj] of [...metaObjs].sort(([a], [b]) => a.localeCompare(b))) {
+    if (args.only && series !== args.only) continue;
+    const sourceKey = `${cfg.sourceName}/${series}`;
+    const prev = known.get(sourceKey);
+    if (!prev) continue; // phim chưa có tập nào lên app: áp ở lần chạy sau
+    if (!args.force && prev.etag === obj.ETag) continue;
+    if (args.dryRun) {
+      log(`  sẽ cập nhật metadata phim ${series}`);
+      continue;
+    }
+    try {
+      const r = await src.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: obj.Key }));
+      const p = dramaPayload(JSON.parse(await r.Body.transformToString('utf8')));
+      let posterUrl = null;
+      if (p.cover_src && covers && (p.cover_src !== prev.cover_src || !prev.has_poster || args.force)) {
+        try {
+          posterUrl = await rehostPoster(ctx, series, p.cover_src);
+        } catch (err) {
+          log(`! ${series}: không lấy được poster (${err.message}), giữ ảnh bìa cũ`);
+        }
+      }
+      const { error: e2 } = await db.rpc('media_sync_drama', {
+        p: {
+          source_key: sourceKey, etag: obj.ETag, title: p.title, description: p.description, tags: p.tags,
+          // poster lỗi thì không ghi cover_src, lần metadata đổi sau thử lại
+          poster_url: posterUrl, cover_src: posterUrl ? p.cover_src : null, status: p.status, meta: p.meta,
+        },
+      });
+      if (e2) throw new Error(`media_sync_drama: ${e2.message}`);
+      log(`✓ metadata ${series} -> «${p.title ?? '(giữ tên)'}»${p.status && p.status !== 'ok' ? ` [${p.status}]` : ''}`);
+    } catch (err) {
+      failed++;
+      log(`✗ metadata ${series}: ${err.message}`);
+    }
+  }
+  return failed;
+}
+
 // ---------------------------------------------------------------- chương trình
 
 async function main(argv) {
@@ -454,12 +568,14 @@ async function main(argv) {
   log(`nguồn ${cfg.bucket}/${cfg.srcPrefix}: ${eps.size} tập; đã đồng bộ ${upToDate}; cần xử lý ${todo.length}`
     + `${batch.length < todo.length ? ` (lần này ${batch.length})` : ''}; chưa sẵn sàng ${waiting.length}`);
   for (const w of waiting.slice(0, 20)) log(`  … ${w}`);
+  const ctx = { cfg, src, covers, db, log };
+  const metaObjs = seriesMetaObjects(objects, cfg.srcPrefix);
   if (args.dryRun) {
     for (const t of batch) log(`  sẽ xử lý ${t.e.series}/${t.e.ep} [${t.langs.join(', ')}]`);
+    await syncDramas(ctx, metaObjs, args);
     return 0;
   }
 
-  const ctx = { cfg, src, covers, db, log };
   let failed = 0;
   const queue = [...batch];
   await Promise.all(Array.from({ length: cfg.concurrency }, async () => {
@@ -473,7 +589,9 @@ async function main(argv) {
     }
   }));
   log(`xong: ${batch.length - failed} tập, lỗi ${failed}`);
-  return failed ? 1 : 0;
+  // sau các tập: phim mới vừa được tạo cũng nhận metadata ngay trong lần chạy này
+  const metaFailed = await syncDramas(ctx, metaObjs, args);
+  return failed || metaFailed ? 1 : 0;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
