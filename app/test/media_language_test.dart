@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/media_language_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/video_meta.dart';
