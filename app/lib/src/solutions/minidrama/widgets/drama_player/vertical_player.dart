@@ -190,9 +190,9 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       paddingBottom = padding.bottom;
     }
     // dubbed episodes: a «Язык» button between the episode list and the speed
+    // (subtitles have their own CC button on the video)
     final current = widget.playerController.getCurrentVideoController();
-    final hasLanguages = current != null &&
-        (current.audioTracks.length > 1 || current.hasSubtitles);
+    final hasLanguages = current != null && current.audioTracks.length > 1;
     return Stack(children: [
       Column(
         children: [

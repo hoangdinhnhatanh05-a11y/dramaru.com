@@ -56,7 +56,7 @@ const ageOverlay = $('#age-overlay');
 // every next episode. Changing the language switches the audio track without reloading the video.
 const langTools = $('#lang-tools');
 const langSelect = $('#audio-lang');
-const subsOn = $('#subs-on');
+const ccButton = $('#cc-toggle');
 const LANG_KEY = 'media_audio_lang';
 const SUBS_KEY = 'media_subtitles_on';
 let subsUrl = null;
@@ -76,15 +76,28 @@ function currentTrack(e) {
   return tracks.find((t) => t.lang === want) ?? tracks.find((t) => t.default) ?? tracks[0] ?? null;
 }
 
+// subtitles of the language being heard, if the episode has them
+function currentSubtitles(e) {
+  const lang = currentTrack(e)?.lang;
+  return (e?.subtitles ?? []).find((s) => s.lang === lang && s.url) ?? null;
+}
+
+function renderCc() {
+  const on = pref(SUBS_KEY) === '1';
+  ccButton.hidden = !currentSubtitles(activeEpisode);
+  ccButton.setAttribute('aria-pressed', String(on));
+  const label = on ? 'Выключить субтитры (c)' : 'Включить субтитры (c)';
+  ccButton.title = label;
+  ccButton.setAttribute('aria-label', label);
+}
+
 function renderLanguage(e) {
   const tracks = e?.audio_tracks ?? [];
   const playable = Boolean(e && !e.vip && e.play_url);
-  langTools.hidden = !playable || (tracks.length < 2 && !(e.subtitles ?? []).length);
+  langTools.hidden = !playable || tracks.length < 2;
   if (langTools.hidden) return;
   const cur = currentTrack(e);
   fill(langSelect, tracks.map((t) => h('option', { value: t.lang, selected: t.lang === cur?.lang }, t.name)));
-  langSelect.disabled = tracks.length < 2;
-  subsOn.checked = pref(SUBS_KEY) === '1';
 }
 
 // hls.js: the audio track of the chosen language (NAME/LANGUAGE of the master playlist)
@@ -117,8 +130,9 @@ async function applySubtitles() {
   clearSubtitles();
   const revision = subsRevision;
   const e = activeEpisode;
+  renderCc();
   const lang = currentTrack(e)?.lang;
-  const sub = (e?.subtitles ?? []).find((s) => s.lang === lang && s.url);
+  const sub = currentSubtitles(e);
   if (!sub || pref(SUBS_KEY) !== '1') return;
   try {
     const res = await fetch(sub.url, { credentials: 'omit' });
@@ -139,9 +153,19 @@ langSelect.addEventListener('change', () => {
   applyAudio();
   applySubtitles();
 });
-subsOn.addEventListener('change', () => {
-  savePref(SUBS_KEY, subsOn.checked ? '1' : '0');
+// CC: on = subtitles show by themselves on this and every next episode that has them
+function toggleCc() {
+  savePref(SUBS_KEY, pref(SUBS_KEY) === '1' ? '0' : '1');
   applySubtitles();
+}
+ccButton.addEventListener('click', toggleCc);
+// "c" like YouTube, unless the viewer is typing somewhere
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'c' && event.key !== 'C' && event.key !== 'с' && event.key !== 'С') return;
+  if (event.ctrlKey || event.metaKey || event.altKey || ccButton.hidden) return;
+  if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]')) return;
+  event.preventDefault();
+  toggleCc();
 });
 
 // 436-FZ: the age mark in a corner of the frame for the first 5 seconds of every episode, at least
@@ -354,6 +378,7 @@ function show(e, autoplay, seconds = 0) {
   coinUnlock.update();
   stopVideo();
   langTools.hidden = true;
+  ccButton.hidden = true;
   recoveryPosition = seconds;
   finished.hidden = true;
   video.hidden = false;

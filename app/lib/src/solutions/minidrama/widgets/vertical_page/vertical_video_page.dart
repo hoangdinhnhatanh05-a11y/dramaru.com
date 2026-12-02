@@ -8,6 +8,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:lottie/lottie.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/vertical_page/drama_leading.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/vertical_page/recommend_bar.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/language_setting.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/video_control.dart';
 import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
 import 'package:phim_ngan_ai/src/widgets/paused_drama_info.dart';
@@ -184,12 +185,18 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
                 right: 0,
                 bottom: 54.w,
                 child: SizedBox(
-                    height: 200.w,
+                    height: videoController.hasSubtitles ? 270.w : 200.w,
                     width: 56.w,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        // CC like YouTube: on = subtitles show by themselves
+                        // on this and every next episode that has them
+                        if (videoController.hasSubtitles)
+                          SubtitlesButton(size: 44.w, fontSize: 12.w),
+                        if (videoController.hasSubtitles)
+                          SizedBox(height: 14.w),
                         if (videoMeta.uid != null && widget.showLeadingAvatar)
                           DecoratedBox(
                               decoration: BoxDecoration(

@@ -1,7 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:phim_ngan_ai/src/config.dart';
+import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/media_language_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/video_meta.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/language_setting.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -53,5 +57,27 @@ void main() {
     await again.load();
     expect(again.audioLang, 'en');
     expect(again.subtitlesOn, isTrue);
+  });
+
+  testWidgets('CC button toggles subtitles for every episode', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await mediaLanguage.load();
+    await mediaLanguage.setSubtitlesOn(false);
+    await tester.pumpWidget(MaterialApp(
+      locale: appLocale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const Scaffold(body: SubtitlesButton(size: 44, fontSize: 12)),
+    ));
+    expect(find.byIcon(Icons.closed_caption_off_outlined), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('subtitles-button')));
+    await tester.pump();
+    expect(mediaLanguage.subtitlesOn, isTrue);
+    expect(find.byIcon(Icons.closed_caption), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('subtitles-button')));
+    await tester.pump();
+    expect(mediaLanguage.subtitlesOn, isFalse);
   });
 }
