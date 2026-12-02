@@ -30,7 +30,7 @@ class LanguageSetting extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       height: 20 / 14,
-                      color: Colors.white.withOpacity(0.9),
+                      color: Colors.white.withValues(alpha: 0.9),
                     ),
                   ),
                 ),
@@ -45,7 +45,7 @@ class LanguageSetting extends StatelessWidget {
                         onTap: () => mediaLanguage.setAudioLang(t.lang),
                         child: Container(
                           color: t.lang == current?.lang
-                              ? Colors.white.withOpacity(0.12)
+                              ? Colors.white.withValues(alpha: 0.12)
                               : Colors.transparent,
                           height: 48,
                           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -66,7 +66,7 @@ class LanguageSetting extends StatelessWidget {
                   ],
                 ),
               ),
-              Divider(height: 1, color: Colors.white.withOpacity(0.12)),
+              Divider(height: 1, color: Colors.white.withValues(alpha: 0.12)),
               SwitchListTile(
                 key: const Key('subtitles-switch'),
                 value: mediaLanguage.subtitlesOn,
@@ -78,8 +78,8 @@ class LanguageSetting extends StatelessWidget {
                         fontSize: 15,
                         color: videoController.hasSubtitles
                             ? Colors.white
-                            : Colors.white.withOpacity(0.5))),
-                activeColor: Colors.white,
+                            : Colors.white.withValues(alpha: 0.5))),
+                activeThumbColor: Colors.white,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               ),
             ],

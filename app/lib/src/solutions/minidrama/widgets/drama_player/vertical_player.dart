@@ -309,7 +309,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                         child: GestureDetector(
                           key: const Key('language-button'),
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => _changeLanguage(context, current!),
+                          onTap: () => _changeLanguage(context, current),
                           child: Center(
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
