@@ -28,5 +28,7 @@ add_fn_var TKASSA_DEV_AUTOCONFIRM true
 add_fn_var TKASSA_API_URL https://rest-api-test.tinkoff.ru
 add_fn_var TKASSA_TERMINAL_KEY LocalTestDEMO
 add_fn_var TKASSA_PASSWORD local-test-password
+# tạo đơn mới mặc định tạm dừng; "demo" chỉ nhận terminal DEMO / bộ giá trị chạy thử ở trên
+add_fn_var TKASSA_CHECKOUT_ENABLED demo
 
 echo "Xong. Chạy (lại): npm run functions"

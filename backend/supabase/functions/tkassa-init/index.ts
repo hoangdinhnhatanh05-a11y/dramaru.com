@@ -13,6 +13,8 @@
 // Trên iOS app ở chế độ "reader": không có nút mua, không gọi function này.
 //
 // Biến môi trường: xem supabase/functions/env.tkassa.example
+//   TKASSA_CHECKOUT_ENABLED=true -> bán thật (chỉ terminal рабочий); =demo -> chỉ terminal DEMO;
+//   để trống hoặc giá trị khác -> tạm dừng, không tạo đơn mới (CHECKOUT_PAUSED).
 //   TKASSA_DEV_AUTOCONFIRM=true -> CHỈ dùng khi chạy thử trên máy: không gọi T-Bank, đơn được
 //   xác nhận đã trả ngay qua đúng confirm_payment_order(). Chỉ chấp nhận bộ thông tin
 //   LocalTestDEMO/local-test-password trên rest-api-test; DEMO thật vẫn phải gọi ngân hàng.
@@ -21,6 +23,8 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.4
 import {
   applyPaymentStatus,
   buildReceipt,
+  checkoutBlockReason,
+  checkoutMode,
   isUuid,
   isTkassaPaymentUrl,
   paymentPayloadForStorage,
@@ -88,8 +92,16 @@ async function orderState(asUser: SupabaseClient, orderId: string) {
   };
 }
 
+// Người mua chỉ thấy CHECKOUT_PAUSED; lý do cấu hình (vd. terminal DEMO khi bán thật) chỉ ghi vào log.
+function assertCheckoutOpen(cfg: TkassaConfig) {
+  const reason = checkoutBlockReason(checkoutMode(), cfg);
+  if (!reason) return;
+  if (reason !== 'CHECKOUT_PAUSED') console.error('tkassa-init: checkout blocked:', reason);
+  throw new HttpError(503, 'CHECKOUT_PAUSED');
+}
+
 async function createPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: string, productId: string) {
-  if (Deno.env.get('TKASSA_CHECKOUT_ENABLED') === 'false') throw new HttpError(503, 'CHECKOUT_PAUSED');
+  assertCheckoutOpen(cfg);
   validateTkassaConfig(cfg);
 
   const { data, error } = await asUser.rpc('create_payment_order', { p_product_id: productId });
@@ -223,7 +235,7 @@ Deno.serve(async (req) => {
     const cfg = tkassaConfig();
 
     if (body.action === 'configuration') {
-      if (Deno.env.get('TKASSA_CHECKOUT_ENABLED') === 'false') throw new HttpError(503, 'CHECKOUT_PAUSED');
+      assertCheckoutOpen(cfg);
       validateTkassaConfig(cfg);
       return json({
         mode: cfg.devAutoconfirm ? 'local' : tkassaEnvironment(cfg) === 'Test' ? 'demo' : 'live',

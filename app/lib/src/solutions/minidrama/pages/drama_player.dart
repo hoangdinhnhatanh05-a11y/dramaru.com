@@ -537,10 +537,13 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       await _topUp(null);
       return;
     }
-    final lockVidList = result == UnlockType.unlockAll
+    final all = result == UnlockType.unlockAll;
+    final lockVidList = all
         ? dramaService.getAllUnlockVid()
         : dramaService.getNext10UnlockVid();
-    await _unlock(lockVidList);
+    // the server refuses (PRICE_CHANGED) to charge more than the modal showed
+    await _unlock(lockVidList,
+        expectedMaxCost: all ? quote.allPrice : quote.partialPrice);
   }
 
   // Spends coins on the server, then swaps the unlocked episodes into the

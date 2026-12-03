@@ -294,7 +294,7 @@ Trong `deploy/.env` (generate-keys.sh đã điền `SMTP_ADMIN_EMAIL=noreply@<t�
 | `SMTP_USER`, `SMTP_PASS` | `GOTRUE_SMTP_USER`, `GOTRUE_SMTP_PASS` | идентификатор / секретный ключ của API-ключ ở bước 3 |
 | `SMTP_ADMIN_EMAIL` | `GOTRUE_SMTP_ADMIN_EMAIL` | địa chỉ người gửi, thuộc tên miền đã xác minh, ví dụ `noreply@example.ru` |
 | `SMTP_SENDER_NAME` | `GOTRUE_SMTP_SENDER_NAME` | tên hiển thị, ví dụ `DramaRU` |
-| `MAILER_OTP_EXP` | `GOTRUE_MAILER_OTP_EXP` | `3600` (mẫu thư ghi "Код действует 1 час") |
+| `MAILER_OTP_EXP` | `GOTRUE_MAILER_OTP_EXP` | `600` (mẫu thư ghi "Код действует 10 минут") |
 | `SMTP_MAX_FREQUENCY` | `GOTRUE_SMTP_MAX_FREQUENCY` | `60s` giữa hai thư cho cùng một người |
 | `RATE_LIMIT_EMAIL_SENT` | `GOTRUE_RATE_LIMIT_EMAIL_SENT` | `300` thư / giờ cho cả hệ thống (mặc định của Auth chỉ 30) |
 | `ENABLE_ANONYMOUS_USERS` | `GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED` | `true` |

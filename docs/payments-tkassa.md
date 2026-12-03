@@ -108,6 +108,18 @@ Sau khi được duyệt, trong **Интернет-эквайринг → Маг
 | Тестовый (đuôi `DEMO`) | thử với thẻ thử, không mất tiền thật | `TKASSA_TERMINAL_KEY`, `TKASSA_PASSWORD`, `TKASSA_API_URL=https://rest-api-test.tinkoff.ru` |
 | Рабочий | nhận tiền thật | `TKASSA_TERMINAL_KEY`, `TKASSA_PASSWORD`, `TKASSA_API_URL=https://securepay.tinkoff.ru` |
 
+`TKASSA_CHECKOUT_ENABLED` quyết định có tạo đơn mới không, **mặc định là tạm dừng**:
+
+| Giá trị | Ý nghĩa |
+|---|---|
+| để trống, `false`, giá trị khác | tạm dừng: `tkassa-init` trả `503 CHECKOUT_PAUSED`; đơn cũ vẫn được kiểm tra và cộng khi T-Bank báo |
+| `demo` | thử: chỉ nhận terminal `DEMO` hoặc bộ giá trị chạy thử trên máy. VIP/xu vẫn được cộng thật trong DB đó |
+| `true` | bán thật: chỉ nhận terminal рабочий (không đuôi `DEMO`, API `securepay.tinkoff.ru`) |
+
+Cấu hình lệch (ví dụ `true` + terminal `DEMO`) thì người mua thấy «tạm dừng», log của `tkassa-init` ghi
+lý do, và `deploy/scripts/deploy-functions.sh` từ chối deploy. Lý do (PAY-3): bán thật bằng terminal
+`DEMO` thì ai có thẻ thử công khai cũng nhận VIP/xu thật.
+
 Bấm **Настроить** ở từng terminal và kiểm tra:
 
 - **Тип оплаты: одностадийная** (trừ tiền ngay). Function cũng gửi `PayType=O`, và chỉ cộng xu khi
@@ -165,7 +177,8 @@ Thẻ thử (hạn bất kỳ, ví dụ `12/30`, CVV `123`), theo <https://devel
 | `2201 3820 0000 0831` | lỗi: không đủ tiền |
 | `2201 3820 0000 0021` | lỗi khi trừ tiền |
 
-Cách kiểm tra một vòng đầy đủ trên máy chủ thử: đặt biến cho terminal `DEMO`, mua một gói trong app
+Cách kiểm tra một vòng đầy đủ trên máy chủ thử: đặt biến cho terminal `DEMO` và
+`TKASSA_CHECKOUT_ENABLED=demo`, mua một gói trong app
 Android, trả bằng thẻ `2200 7702 3909 7761`, rồi xem bảng `payment_orders` trong Studio: đơn phải
 chuyển `pending` → `paid` và số xu của người dùng tăng đúng một lần.
 
@@ -329,6 +342,7 @@ vẫn phải gọi ngân hàng và nhận trạng thái thanh toán từ đó.
 ## Trước khi mở bán, kiểm tra
 
 - [ ] Terminal рабочий: одностадийная, уведомления HTTP(S) trỏ đúng `tkassa-notify`.
+- [ ] `TKASSA_CHECKOUT_ENABLED=true` cùng terminal рабочий (với terminal `DEMO` thì deploy bị từ chối).
 - [ ] Онлайн-касса đã nối, `TKASSA_FFD_VERSION`, `TKASSA_TAXATION`, `TKASSA_TAX` đúng theo kế toán.
 - [ ] `TKASSA_CA_CERTS` đã đặt, và `TKASSA_DEV_AUTOCONFIRM` **không** có trên máy chủ.
 - [ ] `curl` giả thông báo ở mục 6 trả `403 INVALID_TOKEN`.

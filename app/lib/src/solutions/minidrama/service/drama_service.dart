@@ -21,6 +21,17 @@ class UnlockQuote {
         discount = (json['discount'] as num?)?.toDouble() ?? 1,
         coins = json['coins'] as int? ?? 0,
         isVip = json['is_vip'] as bool? ?? false;
+
+  // the partial option unlocks the next episodes, like getNext10UnlockVid()
+  static const int partialNumber = 10;
+
+  int get partialCount =>
+      lockedCount < partialNumber ? lockedCount : partialNumber;
+
+  // mirrors _bulk_price() in the backend; the price shown for the partial
+  // option and sent as the most the server may charge for it
+  int get partialPrice =>
+      partialCount == lockedCount ? allPrice : partialCount * episodePrice;
 }
 
 class DramaService {

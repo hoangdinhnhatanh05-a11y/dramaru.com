@@ -73,6 +73,8 @@ const merged = { ...local };
 for (const [key, value] of Object.entries(demo)) {
   if (key.startsWith('TKASSA_') || key === 'IAP_ALLOW_UNVERIFIED') merged[key] = value;
 }
+// the DEMO terminal only sells in demo mode; never "true" (live) here
+merged.TKASSA_CHECKOUT_ENABLED = 'demo';
 const active = path.join(configDir, '.env.active-demo');
 writeFileSync(active, Object.entries(merged).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('\n') + '\n', { mode: 0o600 });
 chmodSync(active, 0o600);

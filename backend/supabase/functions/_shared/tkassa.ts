@@ -59,6 +59,29 @@ export function tkassaEnvironment(cfg: TkassaConfig): string {
   return cfg.terminalKey.endsWith('DEMO') || cfg.apiUrl === TKASSA_TEST_URL ? 'Test' : 'Production';
 }
 
+// TKASSA_CHECKOUT_ENABLED quyết định có tạo đơn mới hay không; mặc định là tạm dừng:
+//   true  -> bán thật: chỉ chấp nhận terminal рабочий (không đuôi DEMO, không rest-api-test)
+//   demo  -> thử với terminal DEMO / bộ giá trị chạy thử trên máy; không nhận terminal thật
+//   khác (để trống, false, gõ sai) -> tạm dừng, tkassa-init trả CHECKOUT_PAUSED
+export type CheckoutMode = 'live' | 'demo' | 'paused';
+
+export function checkoutMode(
+  env: (name: string) => string | undefined = (name) => Deno.env.get(name),
+): CheckoutMode {
+  const value = (env('TKASSA_CHECKOUT_ENABLED') ?? '').trim().toLowerCase();
+  return value === 'true' ? 'live' : value === 'demo' ? 'demo' : 'paused';
+}
+
+// Lý do không được tạo đơn với cấu hình này, hoặc null nếu được. Bán thật bằng terminal DEMO
+// (thẻ thử công khai) sẽ cộng VIP/xu thật, nên chế độ live chỉ nhận terminal Production (PAY-3).
+export function checkoutBlockReason(mode: CheckoutMode, cfg: TkassaConfig): string | null {
+  if (mode === 'paused') return 'CHECKOUT_PAUSED';
+  const environment = tkassaEnvironment(cfg);
+  if (mode === 'live' && environment !== 'Production') return 'LIVE_CHECKOUT_REQUIRES_PRODUCTION_TERMINAL';
+  if (mode === 'demo' && environment !== 'Test') return 'DEMO_CHECKOUT_REQUIRES_DEMO_TERMINAL';
+  return null;
+}
+
 export function validateTkassaConfig(cfg: TkassaConfig): void {
   if (![TKASSA_PRODUCTION_URL, TKASSA_TEST_URL].includes(cfg.apiUrl)) {
     throw new Error('TKASSA_API_URL_INVALID');

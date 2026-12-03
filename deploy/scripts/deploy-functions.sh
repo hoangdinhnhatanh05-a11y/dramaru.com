@@ -68,6 +68,15 @@ if [[ -n "$dev_flags" ]]; then
   warn "Cờ dev đang bật (--force)"
 fi
 
+# PAY-3: bán thật bằng terminal DEMO thì ai có thẻ thử công khai cũng nhận VIP/xu thật.
+# tkassa-init cũng từ chối cấu hình này; chặn sớm ở đây để thấy lỗi ngay khi deploy.
+fn_value() { sed -n -E "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*[\"']?([^\"'#[:space:]]*).*/\1/p" "$fn_env" | tail -n 1; }
+if [[ "$(fn_value TKASSA_CHECKOUT_ENABLED)" == true ]]; then
+  if [[ "$(fn_value TKASSA_TERMINAL_KEY)" == *DEMO || "$(fn_value TKASSA_API_URL)" == https://rest-api-test.tinkoff.ru* ]]; then
+    die "TKASSA_CHECKOUT_ENABLED=true (bán thật) nhưng terminal là DEMO / API thử. Dùng terminal рабочий, hoặc đặt TKASSA_CHECKOUT_ENABLED=demo để thử."
+  fi
+fi
+
 # ---------------------------------------------------------------- danh sách hàm
 
 functions=""

@@ -27,21 +27,14 @@ class SeriesPayModal extends StatefulWidget {
 
 //  剧集付费modal: prices come from the server quote, the server charges them
 class _SeriesPayModalState extends State<SeriesPayModal> {
-  // the partial option unlocks the next episodes, like getNext10UnlockVid()
-  static const int partialNumber = 10;
-
   late int selectIndex = 0;
   UnlockType unlockType = UnlockType.unlockAll;
 
   int get lockedCount => widget.quote.lockedCount;
 
-  int get partialCount =>
-      lockedCount < partialNumber ? lockedCount : partialNumber;
+  int get partialCount => widget.quote.partialCount;
 
-  // mirrors _bulk_price() in the backend
-  int get partialPrice => partialCount == lockedCount
-      ? widget.quote.allPrice
-      : partialCount * widget.quote.episodePrice;
+  int get partialPrice => widget.quote.partialPrice;
 
   int get allPrice => widget.quote.allPrice;
 

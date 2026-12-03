@@ -305,7 +305,7 @@ services:
       # đổi email của tài khoản đã có email: cần mã ở cả email cũ và email mới
       GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
       GOTRUE_MAILER_OTP_LENGTH: 6
-      GOTRUE_MAILER_OTP_EXP: ${MAILER_OTP_EXP:-3600}
+      GOTRUE_MAILER_OTP_EXP: ${MAILER_OTP_EXP:-600}
       # mã từ ứng dụng xác thực (TOTP): /admin/ bắt buộc từ migration 20261112000100_admin_mfa.sql;
       # người xem không dùng. Không có SMS hay WebAuthn.
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"

@@ -73,8 +73,11 @@ Phần dọn máy đã làm ngày 06/11/2026: xoá `cdn_secure_token` khỏi DB 
 
 - [ ] Thay terminal DEMO bằng terminal thật trong `deploy/functions.env` trên server, rồi đặt
   `TKASSA_CHECKOUT_ENABLED=true`. Các bước chi tiết ở `docs/payments-tkassa.md`.
-- [ ] Thêm chặn trong code: server từ chối terminal DEMO khi `TKASSA_CHECKOUT_ENABLED=true` (PAY-3).
-  Khi đó cấu hình nhầm sẽ không cấp được VIP/xu thật bằng thẻ test.
+- [x] Thêm chặn trong code: server từ chối terminal DEMO khi `TKASSA_CHECKOUT_ENABLED=true` (PAY-3).
+  Khi đó cấu hình nhầm sẽ không cấp được VIP/xu thật bằng thẻ test. Đã làm 03/12/2026: `tkassa-init`
+  trả `CHECKOUT_PAUSED` và `deploy-functions.sh` từ chối deploy. Cùng lúc, cờ này nay **mặc định tạm
+  dừng**: chỉ `true` (bán thật) hoặc `demo` (terminal DEMO) mới tạo đơn. Máy dev chạy lại
+  `npm run setup:local` để thêm `TKASSA_CHECKOUT_ENABLED=demo` vào `.env.local`.
 - [ ] Thanh toán thật một gói rẻ nhất. Kiểm tra xu/VIP được cộng đúng một lần và email biên nhận tới nơi.
 - [ ] Ghi rõ quy trình hoàn tiền: hoàn tiền **không** tự thu hồi xu, VIP hay tập đã mở khoá, nên người
   vận hành phải xử lý tay (DEF-5).
@@ -87,7 +90,10 @@ terminal thật trước khi thông báo mở bán.
 Hiện tại mã có 6 số, sống 1 giờ, và chỉ bị giới hạn số lần nhập theo từng IP. Ngoài ra, ai cũng làm cạn
 được hạn mức email chung (300 thư mỗi giờ).
 
-- [ ] `MAILER_OTP_EXP=600`, tức 10 phút, và sửa chữ «1 час» trong `backend/supabase/templates/otp.html`.
+- [x] Code: `MAILER_OTP_EXP=600` (10 phút) trong mẫu `.env`, `docker-compose.yml`, `config.toml`; mẫu thư
+  ghi «Код действует 10 минут» (03/12/2026).
+- [ ] Trên server: sửa `MAILER_OTP_EXP=600` trong `deploy/.env` (file này ghi đè giá trị mặc định), rồi
+  `docker compose up -d auth mail-templates`. Gửi thử một mã.
 - [ ] Hạ `RATE_LIMIT_OTP` xuống thấp hơn nhiều so với `RATE_LIMIT_EMAIL_SENT`, ví dụ 5 lần mỗi 5 phút cho
   mỗi IP. Hạ `RATE_LIMIT_VERIFY` vừa phải.
 - [ ] Thêm `limit_req` trong nginx cho `/auth/v1/otp`, `/auth/v1/signup`, `/auth/v1/recover`.
@@ -185,8 +191,9 @@ mới. Phải quyết định quy tắc trước khi code, và thử bằng tài
   ⚠ Không chặn hẳn khách vì app đang cho khách báo lỗi. Không bao giờ bỏ qua việc **rút** đồng ý.
 - [ ] **APP-1, app bản sau:** thêm `detectSessionInUri: false` vào `FlutterAuthClientOptions`
   (`app/lib/main.dart:41`).
-- [ ] **GAP2-7, app bản sau:** «mở khoá tất cả / 10 tập tiếp» trên Android gọi
-  `unlock_episodes_checked` với giá tối đa đã hiển thị.
+- [x] **GAP2-7, app bản sau:** «mở khoá tất cả / 10 tập tiếp» trên Android gọi
+  `unlock_episodes_checked` với giá tối đa đã hiển thị (code 03/12/2026, có hiệu lực từ bản app kế tiếp;
+  server cần migration `20261101000400_web_coin_unlock.sql`).
   ⚠ Không xoá hay đổi `unlock_episodes`, vì app cũ vẫn gọi hàm này.
 - [ ] **GAP2-4, GAP2-5, admin:**
   - với phim đã có người mua, dùng «ẩn phim» thay vì xoá;

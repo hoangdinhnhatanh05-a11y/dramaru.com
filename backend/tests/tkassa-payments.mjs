@@ -16,6 +16,8 @@ assert.equal(url, 'http://127.0.0.1:54321');
 const localEnv = readFileSync(root + 'supabase/functions/.env.local', 'utf8');
 assert.match(localEnv, /^TKASSA_TERMINAL_KEY=["']?LocalTestDEMO["']?$/m);
 assert.match(localEnv, /^TKASSA_PASSWORD=["']?local-test-password["']?$/m);
+assert.match(localEnv, /^TKASSA_CHECKOUT_ENABLED=["']?demo["']?$/m,
+  'chạy lại npm run setup:local rồi npm run functions (bán hàng mặc định tạm dừng)');
 const key = env('PUBLISHABLE_KEY') || env('ANON_KEY');
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const service = createClient(url, env('SERVICE_ROLE_KEY'), options);

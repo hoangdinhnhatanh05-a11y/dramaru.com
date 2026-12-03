@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  applyPaymentStatus, buildReceipt, isTkassaPaymentUrl, parseLossless,
+  applyPaymentStatus, buildReceipt, checkoutBlockReason, checkoutMode, isTkassaPaymentUrl, parseLossless,
   paymentPayloadForStorage, tkassaConfig, tkassaEnvironment, tkassaRequest,
   tkassaToken, validateTkassaConfig, verifyTkassaToken,
 } from '../supabase/functions/_shared/tkassa.ts';
@@ -39,6 +39,35 @@ Deno.test('bank identifiers retain every digit when reading JSON', () => {
 Deno.test('DEMO terminal on the main gateway is still Test', () => {
   assert.equal(tkassaEnvironment(config()), 'Test');
   assert.equal(tkassaEnvironment(config({ TKASSA_TERMINAL_KEY: 'real-terminal' })), 'Production');
+});
+
+Deno.test('checkout is paused unless explicitly enabled', () => {
+  const mode = (value?: string) => checkoutMode((key) =>
+    key === 'TKASSA_CHECKOUT_ENABLED' ? value : undefined);
+  assert.equal(mode(undefined), 'paused');
+  assert.equal(mode(''), 'paused');
+  assert.equal(mode('false'), 'paused');
+  assert.equal(mode('yes'), 'paused');
+  assert.equal(mode(' TRUE '), 'live');
+  assert.equal(mode('demo'), 'demo');
+  assert.equal(checkoutBlockReason('paused', config({ TKASSA_TERMINAL_KEY: 'real-terminal' })), 'CHECKOUT_PAUSED');
+});
+
+Deno.test('live checkout refuses DEMO terminals and the test gateway (PAY-3)', () => {
+  const live = config({ TKASSA_TERMINAL_KEY: 'real-terminal' });
+  assert.equal(checkoutBlockReason('live', live), null);
+  assert.equal(checkoutBlockReason('live', config()), 'LIVE_CHECKOUT_REQUIRES_PRODUCTION_TERMINAL');
+  assert.equal(checkoutBlockReason('live', config({ TKASSA_TERMINAL_KEY: 'real-terminal',
+    TKASSA_API_URL: 'https://rest-api-test.tinkoff.ru' })), 'LIVE_CHECKOUT_REQUIRES_PRODUCTION_TERMINAL');
+  assert.equal(checkoutBlockReason('live', config({ TKASSA_API_URL: 'https://rest-api-test.tinkoff.ru',
+    TKASSA_TERMINAL_KEY: 'LocalTestDEMO', TKASSA_PASSWORD: 'local-test-password',
+    TKASSA_DEV_AUTOCONFIRM: 'true' })), 'LIVE_CHECKOUT_REQUIRES_PRODUCTION_TERMINAL');
+});
+
+Deno.test('demo checkout accepts only DEMO terminals', () => {
+  assert.equal(checkoutBlockReason('demo', config()), null);
+  assert.equal(checkoutBlockReason('demo', config({ TKASSA_TERMINAL_KEY: 'real-terminal' })),
+    'DEMO_CHECKOUT_REQUIRES_DEMO_TERMINAL');
 });
 
 Deno.test('poll-only operation is limited to DEMO terminals', () => {
