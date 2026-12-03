@@ -281,6 +281,13 @@ p.fineprint { padding-left: 0; }
 }
 .chip:hover { color: #fff; background: #30303b; }
 .chip.is-active { background: #fff; color: #111; font-weight: 700; }
+.chips-toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 14px;
+  background: none; border: 1px solid var(--line); color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.chips-toggle:hover { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.chips-toggle::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.chips-toggle.is-less::after { transform: translateY(2px) rotate(-135deg); }
 .hero-tags .chip { background: rgba(255, 255, 255, 0.14); font-size: 13px; padding: 4px 10px; }
 .sort-tabs { display: flex; gap: 6px; margin: 4px 0 16px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .sort-tabs a { color: var(--muted); text-decoration: none; padding: 10px 12px; font-weight: 650; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; }

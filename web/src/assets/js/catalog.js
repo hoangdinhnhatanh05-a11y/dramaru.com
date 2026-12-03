@@ -1,4 +1,4 @@
-// Catalog: genre chips, sort tabs (recommended / new / popular), a grid with "show more".
+// Catalog: genre chips (folded to two rows on wider screens), sort tabs (recommended / new / popular), a grid with "show more".
 
 import { $, cfg, h, initHeader } from './core.js';
 import {
@@ -33,11 +33,59 @@ async function renderChips() {
   });
   const bar = $('#chips');
   bar.replaceChildren(all, ...chips);
-  // on phones the chips are one sideways-scrolling line; keep the chosen genre in view
-  const active = bar.querySelector('.is-active');
-  const overflow = active.getBoundingClientRect().right - bar.getBoundingClientRect().right;
-  if (overflow > 0) bar.scrollLeft += overflow + 16;
+  if (phone.matches) {
+    // on phones the chips are one sideways-scrolling line; keep the chosen genre in view
+    const active = bar.querySelector('.is-active');
+    const overflow = active.getBoundingClientRect().right - bar.getBoundingClientRect().right;
+    if (overflow > 0) bar.scrollLeft += overflow + 16;
+  }
+  foldChips(bar);
 }
+
+// Wider screens: the chips wrap, so show the first CHIP_ROWS rows and open CHIP_STEP more per click.
+const CHIP_ROWS = 2;
+const CHIP_STEP = 5;
+const phone = matchMedia('(max-width: 759px)');
+let chipRows = CHIP_ROWS;
+
+function foldChips(bar) {
+  const chips = [...bar.querySelectorAll('.chip')];
+  for (const c of chips) c.hidden = false;
+  bar.querySelector('.chips-toggle')?.remove();
+  if (phone.matches || !chips.length) return;
+
+  const rowOf = (el) => el.offsetTop;
+  const tops = [...new Set(chips.map(rowOf))].sort((a, b) => a - b);
+  if (tops.length <= CHIP_ROWS) return;
+  // the chosen genre is never folded away
+  const activeRow = tops.indexOf(rowOf(bar.querySelector('.is-active') ?? chips[0]));
+  while (activeRow >= chipRows) chipRows += CHIP_STEP;
+
+  const done = tops.length <= chipRows;
+  const toggle = h('button', { type: 'button', class: `chips-toggle${done ? ' is-less' : ''}`, 'aria-expanded': String(chipRows > CHIP_ROWS) },
+    done ? 'Свернуть' : 'Ещё жанры');
+  toggle.addEventListener('click', () => {
+    chipRows = done ? CHIP_ROWS : chipRows + CHIP_STEP;
+    foldChips(bar);
+    bar.querySelector('.chips-toggle')?.focus();
+  });
+  if (!done) for (const c of chips) if (rowOf(c) >= tops[chipRows]) c.hidden = true;
+  bar.append(toggle);
+  // the button sits at the end of the last open row: fold chips until it fits there
+  const lastTop = tops[Math.min(chipRows, tops.length) - 1];
+  const shown = chips.filter((c) => !c.hidden);
+  while (!done && rowOf(toggle) > lastTop && shown.length > 1) {
+    const c = shown.pop();
+    if (c.classList.contains('is-active')) break;
+    c.hidden = true;
+  }
+}
+
+let foldTimer;
+addEventListener('resize', () => {
+  clearTimeout(foldTimer);
+  foldTimer = setTimeout(() => foldChips($('#chips')), 150);
+});
 
 async function loadMore() {
   more.disabled = true;
