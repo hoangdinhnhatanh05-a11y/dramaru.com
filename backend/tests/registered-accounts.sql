@@ -37,7 +37,10 @@ begin
   perform pg_temp.expect_account_required(format('select public.save_progress_at(%L,1,12,now())',drama));
   perform pg_temp.expect_account_required(format('select public.save_progress(%L,1,12)',drama));
   perform pg_temp.expect_account_required(format('select public.record_feed_view(%L,12)',drama));
-  perform pg_temp.expect_account_required(format('select public.record_play(%L)',episode));
+  -- lượt xem của khách vào bộ đếm chung, không thành lịch sử xem
+  perform public.record_play(episode);
+  perform pg_temp.assert_true(not exists(select 1 from public.episode_views where user_id=guest),'guest play keeps no history');
+  perform pg_temp.assert_true(exists(select 1 from public.guest_plays where user_id=guest and episode_id=episode),'guest play counted');
   perform pg_temp.expect_account_required('select public.set_genre_prefs(array[''fixture''])');
   perform pg_temp.expect_account_required(format('update public.profiles set coins=10 where id=%L',guest));
   perform pg_temp.expect_account_required(format('update public.profiles set vip_until=now()+interval ''1 day'' where id=%L',guest));

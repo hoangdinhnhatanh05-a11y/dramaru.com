@@ -121,6 +121,41 @@ riêng, không dùng kết quả chậm của tài khoản cũ. Khi offline vẫ
 Công tắc app dùng hàng đợi consent có sẵn, thông báo khi offline; server chuyển chung sau khi
 nhận được withdrawal. Khi mạng không dùng được không thể tải danh sách thứ tự mới.
 
+## Danh sách chung
+
+Migration: `20261203000100_ranking_foundation.sql`, `20261203000200_ranking_lists.sql`.
+Ý tưởng lấy từ mã nguồn mở, cài bằng SQL: «hot» có giảm dần theo thời gian của Reddit/Hacker News,
+cận dưới Wilson (`reddit _sorts.pyx`), TF-IDF cho thẻ, đếm người xem duy nhất theo ngày.
+
+| Danh sách | Thứ tự | RPC |
+|---|---|---|
+| Популярные / Популярное (web), `trending` | `trend = Σ weighted_viewers_ngày · 0.5^(tuổi_ngày/3)`, 28 ngày | `get_drama_channel.trending`, `get_drama_catalog('trending')` |
+| Топ / Топ-10, `top` | Wilson 80% của tỷ lệ người xem tiếp ≥3 tập (hoặc hết phim) trong 90 ngày; hòa → trend | `get_drama_channel.top`, `get_drama_catalog('top')` |
+| Новинки, `new` | `published_at` (lần đăng đầu) | `get_drama_channel.new`, `get_drama_catalog('new')` |
+| Выбор редакции (app), `popular` | `sort_order` | `get_drama_catalog('popular')` |
+| Рекомендуем (web) | đăng nhập + bật gợi ý: điểm cá nhân, phần ngẫu nhiên cố định theo user + ngày UTC; còn lại: công thức chung | `get_recommended_catalog` |
+| Chip thể loại | Σ trend của phim mang thẻ, rồi số phim; tối đa 200 | `get_drama_genres` |
+| Phim liên quan | Σ IDF thẻ trùng (`ln(N/df)+0.1`) → trend → play_count → published_at | `get_related_dramas(_for_me)` |
+| Tìm kiếm | khớp tên/thẻ, xếp theo trend | `search_dramas` |
+
+- `drama_daily_plays.viewers`: người xem khác nhau của phim trong ngày UTC; `weighted_viewers`: như vậy
+  nhưng khách (chưa xác nhận email) × `guest_weight`. `plays` vẫn đếm từng tập. Ngày trước migration lấy
+  `viewers = weighted_viewers = plays`.
+- Khách được đếm nhưng không có lịch sử: `episode_views` vẫn chỉ cho tài khoản (trigger `ACCOUNT_REQUIRED`).
+  Khách chống đếm trùng bằng `guest_plays(user_id, day, episode_id, drama_id)`, xóa dấu ngày cũ ở lần đếm kế
+  tiếp và khi tính lại bảng điểm; cùng giới hạn 300 tập/ngày.
+- «Người xem thật» cho Top: tập 1 ≥ 30 giây hoặc hoàn tất một tập; liếc 10 giây không tính.
+- `drama_rank_stats` giữ trend/top, tính lại khi RPC danh sách được gọi và bản cũ quá 10 phút
+  (`_ensure_drama_rank_stats`, chỉ một request tính nhờ advisory lock). Có thể chạy tay
+  `select public.refresh_drama_rank_stats();`.
+- `dramas.published_at`: trigger ghi khi đăng lần đầu; ẩn rồi đăng lại giữ ngày cũ; phim nhập kèm
+  ngày quá khứ giữ ngày đó. Nhãn «Новинка» và `fresh` trong công thức gợi ý dùng cột này.
+- Hot trong công thức gợi ý (`hot7d`) giờ là `ln(1+Σ weighted_viewers 7 ngày)` thay cho số lượt tập.
+- Tham số trong `app_settings.rank_weights`: `guest_weight` (0..1, mặc định 0.5), `trend_half_life_days` (3),
+  `top_min_seconds` (30), `top_episodes` (3), `top_window_days` (90).
+- Thẻ từ media-sync đi qua `_normalize_drama_tags` như admin.
+- Văn bản luật mục 1, 2, 3, 4 và «Общие подборки» trong mục 5 mô tả đúng các quy tắc này.
+
 ## Chỉnh trọng số
 
 Chỉ vận hành trên đúng DB đã được cho phép. Ví dụ local:
@@ -169,6 +204,7 @@ npm run start
 npx --no-install supabase migration up --local
 npm run test:reco
 npm run test:related
+npm run test:ranking
 npm run test:notifications
 ```
 

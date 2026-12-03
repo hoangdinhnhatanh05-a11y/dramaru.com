@@ -1,22 +1,25 @@
-// Catalog: genre chips (folded to two rows on wider screens), sort tabs (recommended / new / popular), a grid with "show more".
+// Catalog: genre chips (folded to two rows on wider screens), sort tabs (recommended / new / trending / top), a grid with "show more".
 
 import { $, cfg, h, initHeader } from './core.js';
 import {
-  adultConfirmed, card, catalogUrl, cleanTag, confirmAdult, loadDramas, loadGenres, tagChip,
+  adultConfirmed, card, catalogUrl, cleanTag, confirmAdult, loadDramas, loadGenres, recoNote, tagChip,
 } from './catalog-data.js';
 
 const PAGE = 24;
 const params = new URLSearchParams(location.search);
 const tag = cleanTag(params.get('tag'));
-const sort = ['new', 'top'].includes(params.get('sort')) ? params.get('sort') : '';
+const sort = ['new', 'trending', 'top'].includes(params.get('sort')) ? params.get('sort') : '';
 
 const grid = $('#grid');
 const more = $('#more');
 let offset = 0;
 
-const title = tag || { new: 'Новинки', top: 'Популярные' }[sort] || 'Жанры';
+const title = tag || { new: 'Новинки', trending: 'Популярные', top: 'Топ' }[sort] || 'Жанры';
 $('#catalog-title').textContent = title;
 document.title = `${title} — ${cfg.APP_NAME}`;
+
+// «Рекомендуем» is ranked by recommendation technologies: say so under the tabs
+if (!sort) $('.sort-tabs').after(recoNote());
 
 for (const a of document.querySelectorAll('.sort-tabs a')) {
   a.href = catalogUrl(tag, a.dataset.sort);

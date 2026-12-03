@@ -48,7 +48,7 @@ export function fromRow(r) {
     seasonGroup: r.season_group ?? null,
     season: r.season_number ?? null,
     ageRating: r.age_rating ?? 16,
-    isNew: Date.now() - new Date(r.created_at) < NEW_DAYS * 86400000,
+    isNew: Date.now() - new Date(r.published_at ?? r.created_at) < NEW_DAYS * 86400000,
   };
 }
 
@@ -69,7 +69,7 @@ export function fromMeta(m) {
   };
 }
 
-const COLUMNS = 'id, title, description, cover_url, tags, play_count, free_episodes, created_at, sort_order, orientation, season_group, season_number, age_rating';
+const COLUMNS = 'id, title, description, cover_url, tags, play_count, free_episodes, created_at, published_at, sort_order, orientation, season_group, season_number, age_rating';
 
 // ------------------------------------------------------------------ age marks (436-FZ, docs/legal/ru/age-rating.md)
 
@@ -123,12 +123,15 @@ export async function ageGate(drama) {
   return confirmAdult();
 }
 
+// Home rows (docs/recommendations.md, «Danh sách chung»): trending = recent viewers, top = viewers who
+// keep watching, fresh = publish date, all = the general order for viewers who are not signed in.
 export async function loadChannel() {
-  const { data, error } = await sb.rpc('get_drama_channel');
+  const { data, error } = await sb.rpc('get_drama_channel', { p_include_adult: adultConfirmed() });
   if (error) throw error;
   return {
     banner: visible((data.loop ?? []).map(fromMeta)),
-    top: visible((data.trending ?? []).map(fromMeta)),
+    trending: visible((data.trending ?? []).map(fromMeta)),
+    top: visible((data.top ?? []).map(fromMeta)),
     fresh: visible((data.new ?? []).map(fromMeta)),
     all: visible((data.recommend ?? []).map(fromMeta)),
   };
@@ -137,17 +140,19 @@ export async function loadChannel() {
 // a genre from the address bar goes into a PostgREST array filter: keep it a plain word list
 export const cleanTag = (tag) => String(tag ?? '').replace(/[{}",\\()]/g, '').trim().slice(0, 60);
 
+// Catalog tabs. «Рекомендуем» is personal for a signed-in viewer (get_recommended_catalog), the
+// others share their order with the app: new = publish date, trending = recent viewers, top = viewers
+// who keep watching.
 export async function loadDramas({ tag = '', sort = '', offset = 0, limit = 24 } = {}) {
-  let q = sb.from('dramas').select(COLUMNS);
-  if (!adultConfirmed()) q = q.lt('age_rating', 18);
-  const t = cleanTag(tag);
-  if (t) q = q.contains('tags', [t]);
-  if (sort === 'new') q = q.order('created_at', { ascending: false });
-  else if (sort === 'top') q = q.order('play_count', { ascending: false });
-  else q = q.order('sort_order').order('created_at', { ascending: false });
-  const { data, error } = await q.order('id').range(offset, offset + limit - 1);
+  const t = cleanTag(tag) || null;
+  const p_include_adult = adultConfirmed();
+  const { data, error } = sort
+    ? await sb.rpc('get_drama_catalog', {
+      p_sort: ['new', 'top'].includes(sort) ? sort : 'trending', p_tag: t, p_offset: offset, p_page_size: limit, p_include_adult,
+    })
+    : await sb.rpc('get_recommended_catalog', { p_tag: t, p_offset: offset, p_page_size: limit, p_include_adult });
   if (error) throw error;
-  return data.map(fromRow);
+  return (data ?? []).map(fromMeta);
 }
 
 // all seasons of a franchise (each season is its own series), in order
@@ -186,22 +191,19 @@ export async function loadProgress(id) {
   return data;
 }
 
-// genres ordered by how many series have them
+// genre chips: tags of the series people watch now first (get_drama_genres)
 export async function loadGenres() {
-  let q = sb.from('dramas').select('tags').limit(1000);
-  if (!adultConfirmed()) q = q.lt('age_rating', 18);
-  const { data, error } = await q;
+  const { data, error } = await sb.rpc('get_drama_genres', { p_limit: 200, p_include_adult: adultConfirmed() });
   if (error) throw error;
-  return countTags(data.map((r) => ({ tags: r.tags ?? [] })));
-}
-
-export function countTags(dramas) {
-  const counts = new Map();
-  for (const d of dramas) for (const t of d.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru')).map(([t]) => t);
+  return data ?? [];
 }
 
 // ------------------------------------------------------------------ pieces
+
+// 149-ФЗ art. 10.2-2: where a list is ranked by recommendation technologies, say so and link the rules
+export function recoNote() {
+  return h('a', { class: 'reco-note', href: '/recommendations/' }, 'В Сервисе применяются рекомендательные технологии');
+}
 
 export function poster(d, attrs = {}) {
   return isMediaUrl(d.cover)

@@ -54,9 +54,10 @@ const ageOverlay = $('#age-overlay');
 // (audio_tracks); subtitles (WebVTT, subtitles[].url) are separate files. The viewer's language and
 // the subtitles switch are kept in localStorage, like the app keeps them on the phone, and apply to
 // every next episode. Changing the language switches the audio track without reloading the video.
+// Subtitles are switched in the browser's own controls (Chrome: the ⋮ menu, Firefox/Safari: their
+// subtitles button), which appear once the episode's <track> is attached; key "c" like YouTube.
 const langTools = $('#lang-tools');
 const langSelect = $('#audio-lang');
-const ccButton = $('#cc-toggle');
 const LANG_KEY = 'media_audio_lang';
 const SUBS_KEY = 'media_subtitles_on';
 let subsUrl = null;
@@ -80,15 +81,6 @@ function currentTrack(e) {
 function currentSubtitles(e) {
   const lang = currentTrack(e)?.lang;
   return (e?.subtitles ?? []).find((s) => s.lang === lang && s.url) ?? null;
-}
-
-function renderCc() {
-  const on = pref(SUBS_KEY) === '1';
-  ccButton.hidden = !currentSubtitles(activeEpisode);
-  ccButton.setAttribute('aria-pressed', String(on));
-  const label = on ? 'Выключить субтитры (c)' : 'Включить субтитры (c)';
-  ccButton.title = label;
-  ccButton.setAttribute('aria-label', label);
 }
 
 function renderLanguage(e) {
@@ -124,25 +116,34 @@ function clearSubtitles() {
   subsUrl = null;
 }
 
+// the episode's subtitles track, once attached
+function subtitlesTrack() {
+  return video.querySelector('track')?.track ?? null;
+}
+
+function showSubtitles() {
+  const track = subtitlesTrack();
+  if (track) track.mode = pref(SUBS_KEY) === '1' ? 'showing' : 'hidden';
+}
+
 // The .vtt comes from the API (CORS allowed) and is shown from a blob: URL, so the <video> needs no
-// crossorigin attribute (the CDN of single-file episodes sends no CORS headers).
+// crossorigin attribute (the CDN of single-file episodes sends no CORS headers). It is attached even
+// when subtitles are off, so the browser's controls offer to turn them on.
 async function applySubtitles() {
   clearSubtitles();
   const revision = subsRevision;
   const e = activeEpisode;
-  renderCc();
   const lang = currentTrack(e)?.lang;
   const sub = currentSubtitles(e);
-  if (!sub || pref(SUBS_KEY) !== '1') return;
+  if (!sub) return;
   try {
     const res = await fetch(sub.url, { credentials: 'omit' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     if (revision !== subsRevision || e !== activeEpisode || !text.startsWith('WEBVTT')) return;
     subsUrl = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
-    const track = h('track', { kind: 'subtitles', srclang: lang, label: sub.name, src: subsUrl, default: true });
-    video.append(track);
-    track.track.mode = 'showing';
+    video.append(h('track', { kind: 'subtitles', srclang: lang, label: sub.name, src: subsUrl }));
+    showSubtitles();
   } catch {
     // subtitles are optional: the episode keeps playing without them
   }
@@ -153,16 +154,22 @@ langSelect.addEventListener('change', () => {
   applyAudio();
   applySubtitles();
 });
-// CC: on = subtitles show by themselves on this and every next episode that has them
+// on = subtitles show by themselves on this and every next episode that has them; turning them on
+// or off in the browser's controls is remembered the same way
+video.textTracks?.addEventListener('change', () => {
+  const track = subtitlesTrack();
+  if (!track) return;
+  const on = track.mode === 'showing';
+  if (on !== (pref(SUBS_KEY) === '1')) savePref(SUBS_KEY, on ? '1' : '0');
+});
 function toggleCc() {
   savePref(SUBS_KEY, pref(SUBS_KEY) === '1' ? '0' : '1');
-  applySubtitles();
+  showSubtitles();
 }
-ccButton.addEventListener('click', toggleCc);
 // "c" like YouTube, unless the viewer is typing somewhere
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'c' && event.key !== 'C' && event.key !== 'с' && event.key !== 'С') return;
-  if (event.ctrlKey || event.metaKey || event.altKey || ccButton.hidden) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || !subtitlesTrack()) return;
   if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]')) return;
   event.preventDefault();
   toggleCc();
@@ -378,7 +385,6 @@ function show(e, autoplay, seconds = 0) {
   coinUnlock.update();
   stopVideo();
   langTools.hidden = true;
-  ccButton.hidden = true;
   recoveryPosition = seconds;
   finished.hidden = true;
   video.hidden = false;

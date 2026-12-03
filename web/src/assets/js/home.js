@@ -3,7 +3,7 @@
 
 import { $, h, initHeader, sessionUser } from './core.js';
 import {
-  card, catalogUrl, dramaUrl, loadChannel, loadContinue, loadMyList, poster, row, watchUrl,
+  card, catalogUrl, dramaUrl, loadChannel, loadContinue, loadDramas, loadMyList, poster, recoNote, row, watchUrl,
 } from './catalog-data.js';
 
 const PHONE_GRID = 9;
@@ -71,7 +71,7 @@ function popularGrid(dramas) {
   return h('section', { class: 'row phone-only', id: 'popular' }, h('div', { class: 'wrap' },
     h('div', { class: 'row-head' },
       h('h2', {}, 'Популярное'),
-      h('a', { class: 'row-more', href: catalogUrl('', 'top') }, 'Все ›')),
+      h('a', { class: 'row-more', href: catalogUrl('', 'trending') }, 'Все ›')),
     h('div', { class: 'grid3' }, dramas.map((d) => card(d)))));
 }
 
@@ -87,8 +87,10 @@ async function render() {
     $('#hero').hidden = true;
     return;
   }
-  const { banner, top, fresh, all } = channel;
-  carousel(banner.length ? banner : top.slice(0, 5));
+  const { banner, trending, top, fresh, all } = channel;
+  carousel(banner.length ? banner : trending.slice(0, 5));
+
+  let recommended = all;
 
   const rows = [];
   // signed in: the viewer's own rows first (shared with the app)
@@ -101,9 +103,11 @@ async function render() {
       rows.push(r);
     }
     if (mine.length) rows.push(row('Мой список', mine, { more: '/my/' }));
+    // personal order for a signed-in viewer (rules: /recommendations); the general one if that fails
+    recommended = await loadDramas({ limit: 12 }).catch(() => all);
   }
-  const topIds = new Set(top.map((d) => d.id));
-  const popular = [...top, ...all.filter((d) => !topIds.has(d.id))].slice(0, PHONE_GRID);
+  const trendingIds = new Set(trending.map((d) => d.id));
+  const popular = [...trending, ...all.filter((d) => !trendingIds.has(d.id))].slice(0, PHONE_GRID);
   if (popular.length) rows.push(popularGrid(popular));
   if (all.length < 4 && all.length) {
     const r = row('Смотреть сейчас', all, { more: catalogUrl() });
@@ -116,7 +120,11 @@ async function render() {
     r.classList.add('desktop-only');
     rows.push(r);
   }
-  if (all.length >= 4) rows.push(row('Рекомендуем', all.slice(0, 12), { more: catalogUrl() }));
+  if (all.length >= 4 && recommended.length) {
+    const r = row('Рекомендуем', recommended.slice(0, 12), { more: catalogUrl() });
+    r.querySelector('.row-head')?.after(recoNote());
+    rows.push(r);
+  }
   $('#rows').replaceChildren(...(rows.length ? rows : [h('section', { class: 'wrap catalog-empty' },
     h('h2', {}, 'Сериалы не найдены'),
     h('a', { class: 'btn btn-secondary', href: '/support/' }, 'Связаться с нами'))]));

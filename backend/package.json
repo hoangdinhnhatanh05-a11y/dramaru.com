@@ -17,6 +17,7 @@
     "test:android": "node tests/android-parity.mjs",
     "test:reco": "node tests/recommendations.mjs",
     "test:related": "node tests/related-dramas.mjs",
+    "test:ranking": "node tests/catalog-ranking.mjs",
     "functions:demo": "node scripts/serve-tkassa-demo.mjs",
     "web:demo": "node scripts/serve-tkassa-demo.mjs --yandex-otp",
     "test:payments": "deno test --node-modules-dir=none tests/tkassa.test.ts && node tests/tkassa-payments.mjs",
