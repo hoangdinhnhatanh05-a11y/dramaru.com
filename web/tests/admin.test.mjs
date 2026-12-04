@@ -332,3 +332,54 @@ test('2FA: Auth without TOTP enabled says what to switch on', async () => {
   await p.submit(p.$('#mfa-form'));
   assert.match(p.$('#mfa-error').textContent, /GOTRUE_MFA_TOTP_VERIFY_ENABLED/);
 });
+
+// ---------------------------------------------------------------- push campaigns
+
+test('push: loads stats, warns and masks preview for 18+ drama, blocks ios-only 18+', async () => {
+  const catalog = [
+    { id: 'd-16', title: 'Секрет миллиардера', is_published: true, age_rating: 16 },
+    { id: 'd-18', title: 'Взрослая тайна', is_published: true, age_rating: 18 },
+  ];
+  let campaigns = [];
+  const p = await admin('admin-push', {
+    admin_push_stats: () => ({ ios: 12, ios_reco: 10, android: 8, android_reco: 7, web: 3, web_reco: 2 }),
+    admin_list_push_campaigns: () => campaigns,
+    admin_create_push_campaign: ({ p_title, p_body, p_drama_id, p_audience }) => {
+      const c = { id: 'c-1', title: p_title, body: p_body, drama_id: p_drama_id, audience: p_audience, status: 'queued', target_count: 19, sent_count: 0, pending_count: 19, failed_count: 0, created_at: new Date().toISOString() };
+      campaigns = [c];
+      return { id: 'c-1', status: 'queued', target_count: 19, mobile_targets: 17, web_targets: 2, is_adult: false };
+    },
+    admin_cancel_push_campaign: () => { campaigns[0].status = 'canceled'; return { id: 'c-1', status: 'canceled', canceled_jobs: 19 }; },
+  });
+  p.exports.initPush(() => catalog);
+  await p.exports.loadPush();
+  assert.match(p.$('#push-stats').textContent, /12/);
+  assert.match(p.$('#push-stats').textContent, /8/);
+
+  // Selecting 18+ drama shows warning and masks lock-screen preview.
+  for (const opt of p.$('#push-drama').querySelectorAll('option')) opt.toggleAttribute('selected', opt.value === 'd-18');
+  p.$('#push-drama').dispatchEvent(new p.window.Event('change'));
+  assert.equal(p.$('#push-adult-warn').hidden, false);
+  assert.ok(!p.$('#push-preview-title').textContent.includes('Взрослая тайна'));
+
+  // iOS-only for 18+ drama is refused client-side before sending.
+  for (const opt of p.$('#push-audience').querySelectorAll('option')) opt.toggleAttribute('selected', opt.value === 'ios');
+  await p.submit(p.$('#push-campaign-form'));
+  assert.equal(p.calls.some((c) => c.name === 'admin_create_push_campaign'), false);
+  assert.match(p.$('#push-admin-error').textContent, /18\+/);
+
+  // Switch to 16+ drama and all devices, submit and then cancel.
+  for (const opt of p.$('#push-drama').querySelectorAll('option')) opt.toggleAttribute('selected', opt.value === 'd-16');
+  for (const opt of p.$('#push-audience').querySelectorAll('option')) opt.toggleAttribute('selected', opt.value === 'all');
+  p.$('#push-drama').dispatchEvent(new p.window.Event('change'));
+  assert.equal(p.$('#push-adult-warn').hidden, true);
+  assert.match(p.$('#push-preview-title').textContent, /Секрет миллиардера/);
+  await p.submit(p.$('#push-campaign-form'));
+  assert.equal(p.calls.some((c) => c.name === 'admin_create_push_campaign'), true);
+  assert.match(p.$('#push-admin-saved').textContent, /19 устройств/);
+
+  const cancelBtn = [...p.$('#push-campaigns-body').querySelectorAll('button')].find((b) => /Отменить/.test(b.textContent));
+  assert.ok(cancelBtn);
+  await p.click(cancelBtn);
+  assert.equal(p.calls.some((c) => c.name === 'admin_cancel_push_campaign'), true);
+});

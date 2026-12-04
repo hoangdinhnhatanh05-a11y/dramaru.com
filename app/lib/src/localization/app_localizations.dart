@@ -1735,8 +1735,14 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsIntro.
   ///
   /// In ru, this message translates to:
-  /// **'Подарки и любимые истории — в удобное для вас время. Выберите, о чём напоминать.'**
+  /// **'Новые сериалы, продолжение просмотра и подарки — всё в одном месте. Вы можете отключить любой тип в любой момент.'**
   String get notificationsIntro;
+
+  /// No description provided for @notificationsEnableAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить все уведомления'**
+  String get notificationsEnableAll;
 
   /// No description provided for @notificationsRewards.
   ///
@@ -1749,6 +1755,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Напомним забрать бонус. Если вы уже получили его в приложении, в этот день напоминания не будет.'**
   String get notificationsRewardsHint;
+
+  /// No description provided for @notificationsRewardsGuestHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Войдите в аккаунт, чтобы получать ежедневные бонусы и напоминания о них.'**
+  String get notificationsRewardsGuestHint;
 
   /// No description provided for @notificationsRewardTime.
   ///
@@ -1771,13 +1783,25 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsContinueHint.
   ///
   /// In ru, this message translates to:
-  /// **'Одно напоминание через сутки после просмотра незаконченного сериала. Ночью не беспокоим: с 21:00 до 10:00.'**
+  /// **'Напомним через 1, 3 и 7 дней о незаконченном сериале (с названием и серией, кроме 18+). Ночью не беспокоим: с 21:00 до 10:00.'**
   String get notificationsContinueHint;
+
+  /// No description provided for @notificationsRecommendations.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новинки и рекомендации'**
+  String get notificationsRecommendations;
+
+  /// No description provided for @notificationsRecommendationsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подборки новых и популярных сериалов каждые пару дней и важные премьеры DramaRU.'**
+  String get notificationsRecommendationsHint;
 
   /// No description provided for @notificationsPermissionHint.
   ///
   /// In ru, this message translates to:
-  /// **'Разрешите уведомления при включении напоминания. Если доступ уже запрещён, измените его в настройках телефона.'**
+  /// **'Разрешите уведомления, чтобы не пропускать новые серии и подарки. Если доступ уже запрещён, откройте настройки телефона.'**
   String get notificationsPermissionHint;
 
   /// No description provided for @notificationsSystemSettings.
@@ -1789,7 +1813,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsPrivacy.
   ///
   /// In ru, this message translates to:
-  /// **'Напоминания работают на этом устройстве. Оба типа можно отключить в любое время. Они не включают рекламную рассылку.'**
+  /// **'Напоминания планируются на устройстве и могут приходить как push-уведомления через службы Apple/Google. Названия сериалов 18+ на экране блокировки скрыты. Любой тип можно отключить в любое время.'**
   String get notificationsPrivacy;
 
   /// No description provided for @notificationsPreview.
@@ -1801,7 +1825,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsPreviewSent.
   ///
   /// In ru, this message translates to:
-  /// **'Сверните приложение: тестовое уведомление придёт примерно через 10 секунд.'**
+  /// **'Тестовое уведомление придёт примерно через 10 секунд (можно свернуть приложение).'**
   String get notificationsPreviewSent;
 
   /// No description provided for @notificationsError.
@@ -1821,6 +1845,30 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось открыть сериал. Проверьте интернет или найдите его на главной странице.'**
   String get notificationsOpenFailed;
+
+  /// No description provided for @notificationsPromptTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить уведомления?'**
+  String get notificationsPromptTitle;
+
+  /// No description provided for @notificationsPromptBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Будем напоминать, где вы остановились, советовать новые интересные сериалы и сообщать о ежедневных подарках. Ночью с 21:00 до 10:00 не беспокоим.'**
+  String get notificationsPromptBody;
+
+  /// No description provided for @notificationsPromptAllow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить'**
+  String get notificationsPromptAllow;
+
+  /// No description provided for @notificationsPromptLater.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не сейчас'**
+  String get notificationsPromptLater;
 
   /// No description provided for @notificationRewardTitle.
   ///
@@ -1845,6 +1893,48 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Вернитесь к сериалу — мы сохранили место, где вы остановились.'**
   String get notificationContinueBody;
+
+  /// No description provided for @notificationContinueNamedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить: «{title}» ▶'**
+  String notificationContinueNamedTitle(String title);
+
+  /// No description provided for @notificationContinueNamedBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мы сохранили место в {episode}-й серии — возвращайтесь к просмотру.'**
+  String notificationContinueNamedBody(int episode);
+
+  /// No description provided for @notificationContinueFollowupBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы остановились на {episode}-й серии. Узнайте, что будет дальше!'**
+  String notificationContinueFollowupBody(int episode);
+
+  /// No description provided for @notificationRecoTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подборка для вас ✨'**
+  String get notificationRecoTitle;
+
+  /// No description provided for @notificationRecoBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте DramaRU — подобрали для вас новый сериал.'**
+  String get notificationRecoBody;
+
+  /// No description provided for @notificationRecoNamedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Советуем: «{title}» ✨'**
+  String notificationRecoNamedTitle(String title);
+
+  /// No description provided for @notificationRecoNamedBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.'**
+  String get notificationRecoNamedBody;
 
   /// No description provided for @notificationPreviewTitle.
   ///

@@ -482,7 +482,7 @@ services:
 
   push-worker:
     build: ./push
-    image: dramaru-web-push:20261101
+    image: dramaru-web-push:20261204
     restart: unless-stopped
     logging: *logging
     read_only: true
@@ -509,6 +509,16 @@ services:
       WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
       WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
       WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-mailto:aadcvietnam@yandex.ru}
+      MOBILE_PUSH_ENABLED: ${MOBILE_PUSH_ENABLED:-false}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-com.dramaru.app}
+      APNS_PRIVATE_KEY: ${APNS_PRIVATE_KEY:-}
+      APNS_PRIVATE_KEY_FILE: ${APNS_PRIVATE_KEY_FILE:-}
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_CLIENT_EMAIL: ${FCM_CLIENT_EMAIL:-}
+      FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
+      FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}
 
   # Đưa phim lồng tiếng từ kho nguồn trong bucket lên app (deploy/media-sync/README.md).
   # Không chạy thường trực: systemd dramaru-media-sync.timer gọi

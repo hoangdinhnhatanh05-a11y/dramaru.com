@@ -1147,7 +1147,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notificationsIntro =>
-      'Подарки и любимые истории — в удобное для вас время. Выберите, о чём напоминать.';
+      'Новые сериалы, продолжение просмотра и подарки — всё в одном месте. Вы можете отключить любой тип в любой момент.';
+
+  @override
+  String get notificationsEnableAll => 'Включить все уведомления';
 
   @override
   String get notificationsRewards => 'Ежедневные подарки';
@@ -1155,6 +1158,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get notificationsRewardsHint =>
       'Напомним забрать бонус. Если вы уже получили его в приложении, в этот день напоминания не будет.';
+
+  @override
+  String get notificationsRewardsGuestHint =>
+      'Войдите в аккаунт, чтобы получать ежедневные бонусы и напоминания о них.';
 
   @override
   String get notificationsRewardTime => 'Время напоминания';
@@ -1167,25 +1174,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notificationsContinueHint =>
-      'Одно напоминание через сутки после просмотра незаконченного сериала. Ночью не беспокоим: с 21:00 до 10:00.';
+      'Напомним через 1, 3 и 7 дней о незаконченном сериале (с названием и серией, кроме 18+). Ночью не беспокоим: с 21:00 до 10:00.';
+
+  @override
+  String get notificationsRecommendations => 'Новинки и рекомендации';
+
+  @override
+  String get notificationsRecommendationsHint =>
+      'Подборки новых и популярных сериалов каждые пару дней и важные премьеры DramaRU.';
 
   @override
   String get notificationsPermissionHint =>
-      'Разрешите уведомления при включении напоминания. Если доступ уже запрещён, измените его в настройках телефона.';
+      'Разрешите уведомления, чтобы не пропускать новые серии и подарки. Если доступ уже запрещён, откройте настройки телефона.';
 
   @override
   String get notificationsSystemSettings => 'Настройки телефона';
 
   @override
   String get notificationsPrivacy =>
-      'Напоминания работают на этом устройстве. Оба типа можно отключить в любое время. Они не включают рекламную рассылку.';
+      'Напоминания планируются на устройстве и могут приходить как push-уведомления через службы Apple/Google. Названия сериалов 18+ на экране блокировки скрыты. Любой тип можно отключить в любое время.';
 
   @override
   String get notificationsPreview => 'Проверить уведомления';
 
   @override
   String get notificationsPreviewSent =>
-      'Сверните приложение: тестовое уведомление придёт примерно через 10 секунд.';
+      'Тестовое уведомление придёт примерно через 10 секунд (можно свернуть приложение).';
 
   @override
   String get notificationsError =>
@@ -1197,6 +1211,19 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get notificationsOpenFailed =>
       'Не удалось открыть сериал. Проверьте интернет или найдите его на главной странице.';
+
+  @override
+  String get notificationsPromptTitle => 'Включить уведомления?';
+
+  @override
+  String get notificationsPromptBody =>
+      'Будем напоминать, где вы остановились, советовать новые интересные сериалы и сообщать о ежедневных подарках. Ночью с 21:00 до 10:00 не беспокоим.';
+
+  @override
+  String get notificationsPromptAllow => 'Включить';
+
+  @override
+  String get notificationsPromptLater => 'Не сейчас';
 
   @override
   String get notificationRewardTitle => 'Ваш ежедневный подарок 🎁';
@@ -1211,6 +1238,37 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get notificationContinueBody =>
       'Вернитесь к сериалу — мы сохранили место, где вы остановились.';
+
+  @override
+  String notificationContinueNamedTitle(String title) {
+    return 'Продолжить: «$title» ▶';
+  }
+
+  @override
+  String notificationContinueNamedBody(int episode) {
+    return 'Мы сохранили место в $episode-й серии — возвращайтесь к просмотру.';
+  }
+
+  @override
+  String notificationContinueFollowupBody(int episode) {
+    return 'Вы остановились на $episode-й серии. Узнайте, что будет дальше!';
+  }
+
+  @override
+  String get notificationRecoTitle => 'Подборка для вас ✨';
+
+  @override
+  String get notificationRecoBody =>
+      'Откройте DramaRU — подобрали для вас новый сериал.';
+
+  @override
+  String notificationRecoNamedTitle(String title) {
+    return 'Советуем: «$title» ✨';
+  }
+
+  @override
+  String get notificationRecoNamedBody =>
+      'Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.';
 
   @override
   String get notificationPreviewTitle => 'Уведомления работают 🔔';

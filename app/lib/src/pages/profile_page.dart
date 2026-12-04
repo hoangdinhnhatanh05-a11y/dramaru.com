@@ -429,9 +429,8 @@ class _ProfilePageState extends State<ProfilePage> {
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
-        if (account.isRegistered)
-          item(Icons.notifications_outlined, l10n.notificationsTitle,
-              () => Navigator.pushNamed(context, '/notifications')),
+        item(Icons.notifications_outlined, l10n.notificationsTitle,
+            () => Navigator.pushNamed(context, '/notifications')),
         if (account.isRegistered && coinWalletEnabled)
           item(Icons.receipt_long, l10n.menuCoinHistory,
               () => Navigator.pushNamed(context, '/transactions')),

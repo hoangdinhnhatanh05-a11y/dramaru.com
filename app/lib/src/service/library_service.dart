@@ -29,11 +29,13 @@ class ContinueItem {
   ContinueItem.fromJson(Map<String, dynamic> json)
       : dramaMeta = DramaMeta.fromJson(json['drama_meta']),
         episodeNumber = json['episode_number'] as int? ?? 1,
-        positionSeconds = json['position_seconds'] as int? ?? 0;
+        positionSeconds = json['position_seconds'] as int? ?? 0,
+        updatedAt = DateTime.tryParse(json['updated_at'] as String? ?? '');
 
   final DramaMeta dramaMeta;
   final int episodeNumber;
   final int positionSeconds;
+  final DateTime? updatedAt;
 }
 
 class CoinTransaction {

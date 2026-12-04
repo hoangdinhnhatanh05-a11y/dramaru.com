@@ -20,6 +20,143 @@ import StoreKit
     StoreBillingGate.listen(on: engineBridge.pluginRegistry)
     ReaderAccountLinkBridge.register(with: engineBridge.pluginRegistry)
     AppInfoBridge.register(with: engineBridge.pluginRegistry)
+    PushTokenBridge.shared.register(with: engineBridge.pluginRegistry)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+  ) {
+    let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
+    PushTokenBridge.shared.updateToken(hex)
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+  ) {
+    PushTokenBridge.shared.reportFailure()
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if notification.request.trigger is UNPushNotificationTrigger {
+      if #available(iOS 14.0, *) {
+        completionHandler([.banner, .list, .sound])
+      } else {
+        completionHandler([.alert, .sound])
+      }
+      return
+    }
+    super.userNotificationCenter(center, willPresent: notification, withCompletionHandler: completionHandler)
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if response.notification.request.trigger is UNPushNotificationTrigger {
+      PushTokenBridge.shared.deliverTap(response.notification.request.content.userInfo)
+      completionHandler()
+      return
+    }
+    super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
+  }
+}
+
+// Native APNs token & remote notification tap bridge (zero third-party SDKs).
+final class PushTokenBridge {
+  static let shared = PushTokenBridge()
+  private var channel: FlutterMethodChannel?
+  private var cachedToken: String?
+  private var initialPayload: String?
+  private var dartListening = false
+  private var pendingCallbacks: [FlutterResult] = []
+
+  private var environment: String {
+    #if DEBUG
+    return "sandbox"
+    #else
+    return "production"
+    #endif
+  }
+
+  private var tokenMap: [String: String]? {
+    guard let token = cachedToken else { return nil }
+    return ["token": token, "environment": environment]
+  }
+
+  func register(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "PushTokenBridge") else { return }
+    let channel = FlutterMethodChannel(name: "dramaru/push_token", binaryMessenger: registrar.messenger())
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { result(nil); return }
+      switch call.method {
+      case "register":
+        if let existing = self.tokenMap {
+          DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
+          result(existing)
+          return
+        }
+        self.pendingCallbacks.append(result)
+        DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
+      case "getToken":
+        result(self.tokenMap)
+      case "getInitialPayload":
+        self.dartListening = true
+        let payload = self.initialPayload
+        self.initialPayload = nil
+        result(payload)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func updateToken(_ hex: String) {
+    guard !hex.isEmpty else { return }
+    cachedToken = hex
+    let map = ["token": hex, "environment": environment]
+    let callbacks = pendingCallbacks
+    pendingCallbacks.removeAll()
+    DispatchQueue.main.async {
+      for cb in callbacks { cb(map) }
+      self.channel?.invokeMethod("onToken", arguments: map)
+    }
+  }
+
+  func reportFailure() {
+    let callbacks = pendingCallbacks
+    pendingCallbacks.removeAll()
+    DispatchQueue.main.async {
+      for cb in callbacks { cb(self.tokenMap) }
+    }
+  }
+
+  func deliverTap(_ userInfo: [AnyHashable: Any]) {
+    guard let kind = userInfo["kind"] as? String,
+          let user = userInfo["user"] as? String,
+          !kind.isEmpty, !user.isEmpty else { return }
+    var dict: [String: Any] = ["v": 1, "kind": kind, "user": user]
+    if let drama = userInfo["drama"] as? String, !drama.isEmpty {
+      dict["drama"] = drama
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: dict),
+          let json = String(data: data, encoding: .utf8) else { return }
+    DispatchQueue.main.async {
+      if self.dartListening, let channel = self.channel {
+        channel.invokeMethod("onTap", arguments: json)
+      } else {
+        self.initialPayload = json
+      }
+    }
   }
 }
 

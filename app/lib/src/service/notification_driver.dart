@@ -30,19 +30,21 @@ class LocalNotificationDriver implements NotificationDriver {
   Future<String?> initialize(void Function(String?) onTap) async {
     tzdata.initializeTimeZones();
     await _plugin.initialize(
-        settings: const InitializationSettings(
-            android: AndroidInitializationSettings('ic_notification'),
-            iOS: DarwinInitializationSettings(
-                requestAlertPermission: false,
-                requestBadgePermission: false,
-                requestSoundPermission: false,
-                defaultPresentAlert: false,
-                defaultPresentSound: false,
-                defaultPresentBadge: false,
-                defaultPresentBanner: false,
-                defaultPresentList: false)),
-        onDidReceiveNotificationResponse: (response) =>
-            onTap(response.payload));
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_notification'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+          defaultPresentAlert: true,
+          defaultPresentSound: true,
+          defaultPresentBadge: false,
+          defaultPresentBanner: true,
+          defaultPresentList: true,
+        ),
+      ),
+      onDidReceiveNotificationResponse: (response) => onTap(response.payload),
+    );
     final launch = await _plugin.getNotificationAppLaunchDetails();
     return launch?.didNotificationLaunchApp == true
         ? launch?.notificationResponse?.payload
@@ -50,8 +52,14 @@ class LocalNotificationDriver implements NotificationDriver {
   }
 
   @override
-  Future<tz.Location> location() async =>
-      tz.getLocation((await FlutterTimezone.getLocalTimezone()).identifier);
+  Future<tz.Location> location() async {
+    try {
+      return tz
+          .getLocation((await FlutterTimezone.getLocalTimezone()).identifier);
+    } catch (_) {
+      return tz.getLocation('Europe/Moscow');
+    }
+  }
 
   @override
   Future<bool> permitted() async => Platform.isIOS
@@ -71,40 +79,83 @@ class LocalNotificationDriver implements NotificationDriver {
   @override
   Future<void> cancel(int id) => _plugin.cancel(id: id);
 
+  (String, String) _copy(PlannedReminder reminder) {
+    final kind = reminder.target.kind;
+    final safeTitle = reminder.isAdult ? null : reminder.displayTitle;
+    final hasTitle = safeTitle != null && safeTitle.isNotEmpty;
+    return switch (kind) {
+      ReminderKind.reward => (
+          _text.notificationRewardTitle,
+          _text.notificationRewardBody,
+        ),
+      ReminderKind.continueWatching => hasTitle
+          ? (
+              _text.notificationContinueNamedTitle(safeTitle),
+              (reminder.stageDays ?? 1) >= 3
+                  ? _text
+                      .notificationContinueFollowupBody(reminder.episode ?? 1)
+                  : _text.notificationContinueNamedBody(reminder.episode ?? 1),
+            )
+          : (
+              _text.notificationContinueTitle,
+              _text.notificationContinueBody,
+            ),
+      ReminderKind.recommendation || ReminderKind.campaign => hasTitle
+          ? (
+              _text.notificationRecoNamedTitle(safeTitle),
+              _text.notificationRecoNamedBody,
+            )
+          : (
+              _text.notificationRecoTitle,
+              _text.notificationRecoBody,
+            ),
+      ReminderKind.preview => (
+          _text.notificationPreviewTitle,
+          _text.notificationPreviewBody,
+        ),
+    };
+  }
+
+  (String, String) _channel(ReminderKind kind) => switch (kind) {
+        ReminderKind.reward => ('daily_rewards', _text.notificationsRewards),
+        ReminderKind.recommendation ||
+        ReminderKind.campaign =>
+          ('recommendations', _text.notificationsRecommendations),
+        ReminderKind.continueWatching ||
+        ReminderKind.preview =>
+          ('watch_reminders', _text.notificationsContinue),
+      };
+
   @override
   Future<void> schedule(PlannedReminder reminder) {
-    final kind = reminder.target.kind;
-    final reward = kind == ReminderKind.reward;
+    final (title, body) = _copy(reminder);
+    final (channelId, channelName) = _channel(reminder.target.kind);
     return _plugin.zonedSchedule(
-        id: reminder.id,
-        scheduledDate: reminder.when,
-        title: switch (kind) {
-          ReminderKind.reward => _text.notificationRewardTitle,
-          ReminderKind.continueWatching => _text.notificationContinueTitle,
-          ReminderKind.preview => _text.notificationPreviewTitle,
-        },
-        body: switch (kind) {
-          ReminderKind.reward => _text.notificationRewardBody,
-          ReminderKind.continueWatching => _text.notificationContinueBody,
-          ReminderKind.preview => _text.notificationPreviewBody,
-        },
-        payload: reminder.target.encode(),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        notificationDetails: NotificationDetails(
-            android: AndroidNotificationDetails(
-                reward ? 'daily_rewards' : 'watch_reminders',
-                reward
-                    ? _text.notificationsRewards
-                    : _text.notificationsContinue,
-                importance: Importance.defaultImportance,
-                priority: Priority.defaultPriority,
-                icon: 'ic_notification',
-                visibility: NotificationVisibility.private),
-            iOS: const DarwinNotificationDetails(
-                presentAlert: false,
-                presentBanner: false,
-                presentList: false,
-                presentSound: false,
-                presentBadge: false)));
+      id: reminder.id,
+      scheduledDate: reminder.when,
+      title: title,
+      body: body,
+      payload: reminder.target.encode(),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          icon: 'ic_notification',
+          visibility: NotificationVisibility.private,
+        ),
+        // presentSound: true ensures UNNotificationContent.sound is set to
+        // defaultSound so background notifications chime/vibrate on iOS.
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentList: true,
+          presentSound: true,
+          presentBadge: false,
+        ),
+      ),
+    );
   }
 }

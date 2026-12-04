@@ -22,7 +22,7 @@ async function browserPush({permission='granted',permissionPending=false}={}) {
   await entry.link(()=>{});await entry.evaluate();
   const client={rpc:async(name,args)=>{
     state.calls.push([name,args]);
-    if(name==='save_web_push_subscription')return{data:{rewards_enabled:args.p_rewards,continue_enabled:args.p_continue,reward_time:args.p_reward_time}};
+    if(name==='save_web_push_subscription')return{data:{rewards_enabled:args.p_rewards,continue_enabled:args.p_continue,recommendations_enabled:args.p_recommendations,reward_time:args.p_reward_time}};
     return{data:state.preferences};
   }};
   await entry.namespace.initBrowserPush({user:{id:'00000000-0000-0000-0000-000000000001'},config:{WEB_PUSH_ENABLED:true,WEB_PUSH_PUBLIC_KEY:'A'.repeat(87)},client,isCurrent:()=>state.current});
@@ -41,7 +41,9 @@ test('an unanswered permission request restores controls without subscribing',as
 test('enable, disable and re-enable restore the active account identity',async()=>{
   const p=await browserPush();await p.$('push-enable').onclick();
   assert.equal(p.$('push-preferences').hidden,false);
-  assert.equal(p.state.calls[0][1].p_rewards,false);
+  assert.equal(p.state.calls[0][1].p_rewards,true);
+  assert.equal(p.state.calls[0][1].p_continue,true);
+  assert.equal(p.state.calls[0][1].p_recommendations,true);
   await p.$('push-disable').onclick();assert.equal(p.state.unsubscribed,1);
   assert.equal(p.state.identities.at(-1),null);
   await p.$('push-enable').onclick();assert.equal(p.state.identities.at(-1),'00000000-0000-0000-0000-000000000001');

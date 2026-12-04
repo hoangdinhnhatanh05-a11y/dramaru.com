@@ -7,6 +7,8 @@ import 'package:phim_ngan_ai/src/service/consent_service.dart';
 import 'package:phim_ngan_ai/src/service/feed_signal_service.dart';
 import 'package:phim_ngan_ai/src/service/feed_progress_policy.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
+import 'package:phim_ngan_ai/src/service/reminder_plan.dart';
+import 'package:phim_ngan_ai/src/service/reminder_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
 import 'dart:async';
@@ -115,7 +117,6 @@ class _FeedViewState extends State<FeedView> {
   }
 
   void _saveFeedProgress({bool force = false}) {
-    if (!account.isRegistered) return;
     final current = _tracked;
     final owner = _trackedOwner;
     if (current == null ||
@@ -127,14 +128,33 @@ class _FeedViewState extends State<FeedView> {
     final target = _progressPolicy.next(
         played: current.playedTime - _progressStartedAt, force: force);
     final seconds = current.position.inSeconds;
+    final meta = current.dramaMeta;
+    final dramaId = meta?.dramaId;
+    if (dramaId == null || dramaId.isEmpty) return;
     if (target == FeedProgressTarget.episodeView) {
+      if (!account.isRegistered) return;
       unawaited(Request.rpc('record_feed_view', {
-        'p_drama_id': current.dramaMeta!.dramaId!,
+        'p_drama_id': dramaId,
         'p_position_seconds': seconds,
       }).catchError((_) => null));
     } else if (target == FeedProgressTarget.continueWatching) {
+      final total = meta?.dramaLength ?? 0;
+      final duration = current.duration.inSeconds;
+      final finished = total == 1 && duration > 0 && seconds >= duration - 3;
+      unawaited(reminders.recordWatch(
+          owner,
+          finished
+              ? null
+              : WatchReminder(
+                  dramaId: dramaId,
+                  episode: 1,
+                  seconds: seconds,
+                  watchedAt: DateTime.now(),
+                  title: meta?.dramaTitle,
+                  isAdult: meta?.isAdult ?? false)));
+      if (!account.isRegistered) return;
       unawaited(library
-          .saveProgress(current.dramaMeta!.dramaId!, 1, seconds, owner: owner)
+          .saveProgress(dramaId, 1, seconds, owner: owner)
           .catchError((_) {}));
     }
   }

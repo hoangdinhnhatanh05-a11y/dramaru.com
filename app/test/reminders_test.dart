@@ -10,6 +10,7 @@ import 'package:phim_ngan_ai/src/pages/notifications_page.dart';
 import 'package:phim_ngan_ai/src/service/notification_driver.dart';
 import 'package:phim_ngan_ai/src/service/reminder_plan.dart';
 import 'package:phim_ngan_ai/src/service/reminder_service.dart';
+import 'package:phim_ngan_ai/src/widgets/notification_prompt.dart';
 
 class FakeNotifications implements NotificationDriver {
   bool allowed = true;
@@ -64,13 +65,63 @@ void main() {
     service.dispose();
   });
 
-  test('first launch neither asks permission nor opts into reminders',
+  test('enableAll requests OS permission once and turns on every category',
       () async {
+    driver.allowed = false;
+    driver.grant = true;
     await service.updateReward('alice', now);
-    await service.refresh();
-    expect(driver.prompts, 0);
-    expect(driver.pending, isEmpty);
-    expect(service.preferences.rewards, isFalse);
+    await service.recordWatch(
+        'alice',
+        WatchReminder(
+            dramaId: 'movie',
+            episode: 2,
+            seconds: 30,
+            watchedAt: now,
+            title: 'Секрет миллиардера'));
+    await service.updateRecommendations('alice', const [
+      RecommendationReminder(dramaId: 'reco-1', title: 'Новая любовь'),
+      RecommendationReminder(dramaId: 'reco-2', title: 'Тайный брак'),
+    ]);
+    final ok = await service.enableAll();
+    expect(ok, isTrue);
+    expect(driver.prompts, 1);
+    expect(service.prompted, isTrue);
+    expect(service.preferences.rewards, isTrue);
+    expect(service.preferences.continueWatching, isTrue);
+    expect(service.preferences.recommendations, isTrue);
+    expect(service.preferences.configured, isTrue);
+    expect(
+      driver.pending.values
+          .where((r) => r.target.kind == ReminderKind.reward)
+          .length,
+      14,
+    );
+    expect(
+      driver.pending.values
+          .where((r) => r.target.kind == ReminderKind.continueWatching)
+          .length,
+      continueReminderStages.length,
+    );
+    expect(
+      driver.pending.values
+          .where((r) => r.target.kind == ReminderKind.recommendation)
+          .length,
+      recommendationMaxCount,
+    );
+    expect(driver.pending.length, lessThanOrEqualTo(25));
+  });
+
+  test('autoEnableIfPermitted enables unconfigured user but respects opt-off',
+      () async {
+    await service.autoEnableIfPermitted();
+    expect(service.preferences.rewards, isTrue);
+    expect(service.preferences.continueWatching, isTrue);
+    expect(service.preferences.recommendations, isTrue);
+
+    await service.setPreferences(const ReminderPreferences());
+    await service.autoEnableIfPermitted();
+    expect(service.preferences.anyEnabled, isFalse);
+    expect(service.preferences.configured, isTrue);
   });
 
   test('permission denial does not save an enabled preference', () async {
@@ -108,7 +159,7 @@ void main() {
     expect(driver.pending, isEmpty);
   });
 
-  test('progress updates replace one reminder; completion cancels it',
+  test('progress updates replace 1d/3d/7d sequence; completion cancels all',
       () async {
     await service
         .setPreferences(const ReminderPreferences(continueWatching: true));
@@ -116,24 +167,124 @@ void main() {
       await service.recordWatch(
           'alice',
           WatchReminder(
-              dramaId: 'movie', episode: 2, seconds: second, watchedAt: now));
+              dramaId: 'movie',
+              episode: 2,
+              seconds: second,
+              watchedAt: now,
+              title: 'Моя история'));
     }
-    expect(driver.pending.length, 1);
+    expect(driver.pending.length, 3);
     expect(driver.pending[continueReminderId]!.target.dramaId, 'movie');
+    expect(driver.pending[continueReminderId]!.displayTitle, 'Моя история');
+    expect(driver.pending[continueReminderId]!.episode, 2);
     await service.recordWatch('alice', null);
     expect(driver.pending, isEmpty);
   });
 
-  test('account switch clears pending requests, preferences and history',
+  test('18+ drama titles are stripped from storage and planned reminders',
       () async {
-    await service.updateReward('alice', now);
-    await service.setPreferences(const ReminderPreferences(rewards: true));
+    final watch = WatchReminder(
+      dramaId: 'adult-1',
+      episode: 4,
+      seconds: 25,
+      watchedAt: now,
+      title: 'Секретный 18+ сериал',
+      isAdult: true,
+    );
+    expect(watch.toJson().containsKey('title'), isFalse);
+    final plan = planReminders(
+      now: now,
+      location: tz.getLocation('Europe/Moscow'),
+      userId: 'alice',
+      preferences: ReminderPreferences.allEnabled(),
+      rewardsAvailable: false,
+      watch: watch,
+      recommendations: const [
+        RecommendationReminder(
+            dramaId: 'adult-2', title: 'Другой 18+', isAdult: true),
+        RecommendationReminder(
+            dramaId: 'norm-1', title: 'Обычный хит', isAdult: false),
+      ],
+    );
+    for (final item in plan.where((r) => r.isAdult)) {
+      expect(item.displayTitle, isNull);
+    }
+    expect(
+      plan
+          .firstWhere((r) => r.target.dramaId == 'norm-1')
+          .displayTitle,
+      'Обычный хит',
+    );
+  });
+
+  test('seedWatchIfEmpty fills from server without overwriting newer local watch',
+      () async {
+    await service
+        .setPreferences(const ReminderPreferences(continueWatching: true));
+    await service.seedWatchIfEmpty(
+        'alice',
+        WatchReminder(
+            dramaId: 'from-web',
+            episode: 5,
+            seconds: 12,
+            watchedAt: now.subtract(const Duration(hours: 2)),
+            title: 'С сайта'));
+    expect(service.watch?.dramaId, 'from-web');
+    await service.recordWatch(
+        'alice',
+        WatchReminder(
+            dramaId: 'local-new',
+            episode: 1,
+            seconds: 30,
+            watchedAt: now,
+            title: 'На телефоне'));
+    await service.seedWatchIfEmpty(
+        'alice',
+        WatchReminder(
+            dramaId: 'older-web',
+            episode: 3,
+            seconds: 10,
+            watchedAt: now.subtract(const Duration(hours: 1))));
+    expect(service.watch?.dramaId, 'local-new');
+  });
+
+  test('guest upgrade keeps preferences; registered account switch clears all',
+      () async {
+    await service.bindUser('guest-1', registered: false);
+    await service.enableAll();
+    await service.recordWatch(
+        'guest-1',
+        WatchReminder(
+            dramaId: 'free-ep',
+            episode: 1,
+            seconds: 20,
+            watchedAt: now,
+            title: 'Первая серия'));
+    // Guests never get daily reward reminders.
+    await service.updateReward('guest-1', now);
+    expect(
+        driver.pending.values.any((r) => r.target.kind == ReminderKind.reward),
+        isFalse);
+    expect(
+        driver.pending.values
+            .any((r) => r.target.kind == ReminderKind.continueWatching),
+        isTrue);
+
+    // Guest signs in as alice -> keeps enabled switches and watch reminder.
+    await service.bindUser('alice', registered: true);
+    expect(service.preferences.continueWatching, isTrue);
+    expect(service.preferences.recommendations, isTrue);
+    expect(service.preferences.rewards, isTrue);
+    expect(service.watch?.dramaId, 'free-ep');
+
+    // Registered alice switches to bob -> wipes everything.
     service.receiveTap(
         const ReminderTarget(ReminderKind.reward, 'alice').encode());
-    await service.bindUser('bob');
-    await service.updateReward('alice', now); // late request for old account
+    await service.bindUser('bob', registered: true);
+    await service.updateReward('alice', now);
     expect(service.pendingTap.value, isNull);
     expect(service.preferences.rewards, isFalse);
+    expect(service.preferences.recommendations, isFalse);
     expect(driver.pending, isEmpty);
     expect(service.watch, isNull);
   });
@@ -175,7 +326,7 @@ void main() {
     restored.dispose();
   });
 
-  test('cold-launch payload is retained; malformed routing data is ignored',
+  test('cold-launch payload is retained; campaign allows optional dramaId',
       () async {
     final payload = const ReminderTarget(ReminderKind.continueWatching, 'alice',
             dramaId: 'movie')
@@ -189,6 +340,13 @@ void main() {
         ReminderTarget.decode(
             '{"v":1,"kind":"continueWatching","user":"alice"}'),
         isNull);
+    expect(
+        ReminderTarget.decode('{"v":1,"kind":"recommendation","user":"alice"}'),
+        isNull);
+    final camp =
+        ReminderTarget.decode('{"v":1,"kind":"campaign","user":"alice"}');
+    expect(camp?.kind, ReminderKind.campaign);
+    expect(camp?.dramaId, isNull);
     cold.dispose();
   });
 
@@ -205,8 +363,7 @@ void main() {
     expect(plan[1].when.difference(plan[0].when).inHours, 25);
   });
 
-  test('viewing reminder avoids night and is never repeated from stale history',
-      () {
+  test('viewing reminders avoid night and drop expired stages', () {
     final location = tz.getLocation('Europe/Moscow');
     final watched = DateTime.utc(2026, 10, 26, 20); // 23:00 Moscow
     List<PlannedReminder> plan(DateTime time) => planReminders(
@@ -217,33 +374,37 @@ void main() {
         rewardsAvailable: false,
         watch: WatchReminder(
             dramaId: 'movie', episode: 1, seconds: 20, watchedAt: watched));
-    final reminder = plan(watched).single;
-    expect(reminder.when.hour, 10);
-    expect(reminder.when.day, 28);
-    expect(plan(watched.add(const Duration(days: 3))), isEmpty);
+    final initial = plan(watched);
+    expect(initial.length, 3);
+    expect(initial.first.when.hour, 10);
+    expect(initial.first.when.day, 28);
+    expect(plan(watched.add(const Duration(days: 4))).length, 1);
+    expect(plan(watched.add(const Duration(days: 9))), isEmpty);
   });
 
-  test('reward and viewing reminders remain at least two hours apart', () {
+  test('all reminder types remain at least two hours apart', () {
     final watched = DateTime.utc(2026, 10, 26, 15); // 18:00 Moscow
     final plan = planReminders(
         now: watched,
         location: tz.getLocation('Europe/Moscow'),
         userId: 'alice',
-        preferences: const ReminderPreferences(
-            rewards: true, continueWatching: true, hour: 19, minute: 30),
+        preferences: ReminderPreferences.allEnabled(hour: 19, minute: 30),
         rewardsAvailable: true,
         nextRewardAt: watched,
         watch: WatchReminder(
-            dramaId: 'movie', episode: 1, seconds: 20, watchedAt: watched));
-    final viewing = plan.firstWhere((r) => r.id == continueReminderId);
-    expect(viewing.when.hour, 10); // moved past the night interval
-    for (final reward in plan.where((r) => r.id != continueReminderId)) {
-      expect(reward.when.difference(viewing.when).abs(),
-          greaterThanOrEqualTo(const Duration(hours: 2)));
+            dramaId: 'movie', episode: 1, seconds: 20, watchedAt: watched),
+        recommendations: const [
+          RecommendationReminder(dramaId: 'reco-1', title: 'Хит дня'),
+        ]);
+    for (var i = 0; i < plan.length; i++) {
+      for (var j = i + 1; j < plan.length; j++) {
+        expect(plan[i].when.difference(plan[j].when).abs(),
+            greaterThanOrEqualTo(const Duration(hours: 2)));
+      }
     }
   });
 
-  testWidgets('settings expose independent controls and hide disabled rewards',
+  testWidgets('settings expose all switches, enable-all CTA, and hide disabled rewards',
       (tester) async {
     final text = lookupAppLocalizations(appLocale);
     final uiService = ReminderService(driver: driver, clock: () => now);
@@ -258,20 +419,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('reward-reminder-switch')), findsNothing);
     expect(find.text(text.notificationsContinue), findsOneWidget);
-    expect(uiService.ready, isTrue);
-    expect(uiService.userId, 'alice');
-    expect(
-        tester
-            .widget<SwitchListTile>(
-                find.byKey(const Key('continue-reminder-switch')))
-            .onChanged,
-        isNotNull);
-    await tester.tap(find.descendant(
-        of: find.byKey(const Key('continue-reminder-switch')),
-        matching: find.byType(Switch)));
+    expect(find.byKey(const Key('reco-reminder-switch')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('notifications-enable-all')));
     await tester.pumpAndSettle();
     expect(uiService.preferences.continueWatching, isTrue);
-    expect(uiService.preferences.rewards, isFalse);
+    expect(uiService.preferences.recommendations, isTrue);
+    expect(find.byKey(const Key('notifications-enable-all')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    uiService.dispose();
+  });
+
+  testWidgets('one-tap prompt dialog enables all notifications when accepted',
+      (tester) async {
+    driver.allowed = false;
+    driver.grant = true;
+    final uiService = ReminderService(driver: driver, clock: () => now);
+    await uiService.initialize();
+    await uiService.bindUser('guest-1', registered: false);
+    late BuildContext captured;
+    await tester.pumpWidget(MaterialApp(
+      locale: appLocale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(builder: (ctx) {
+        captured = ctx;
+        return const Scaffold(body: SizedBox());
+      }),
+    ));
+    unawaited(showNotificationPromptIfNeeded(captured, service: uiService));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('notif-prompt-allow')));
+    await tester.pumpAndSettle();
+    expect(uiService.permitted, isTrue);
+    expect(uiService.preferences.continueWatching, isTrue);
+    expect(uiService.preferences.recommendations, isTrue);
+    expect(uiService.prompted, isTrue);
     await tester.pumpWidget(const SizedBox());
     uiService.dispose();
   });

@@ -38,6 +38,7 @@
         <button type="button" class="btn btn-secondary admin-tab" data-view="reports" aria-selected="false">Сообщения о проблемах</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="settings" aria-selected="false">Настройки видео</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="app" aria-selected="false">Приложение</button>
+        <button type="button" class="btn btn-secondary admin-tab" data-view="push" aria-selected="false">Push-уведомления</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="deletions" aria-selected="false">Удаление аккаунтов</button>
       </nav>
 
@@ -191,6 +192,57 @@
           </label>
           <button type="submit" class="btn btn-primary">Сохранить</button>
         </form>
+      </div>
+
+      <!-- ================================ push-уведомления -->
+      <div id="view-push" role="tabpanel" hidden>
+        <div class="admin-toolbar">
+          <p class="small muted">Отправка push-уведомлений на iPhone (APNs), Android (FCM) и в браузеры (Web Push). Автоматические напоминания (подарок, «продолжить просмотр» через 1/3/7 дней и подборки каждые 2 дня) воркер отправляет сам.</p>
+          <button type="button" class="btn btn-secondary" id="push-refresh">Обновить</button>
+        </div>
+        <div class="alert error" id="push-admin-error" role="alert" hidden></div>
+        <div class="alert success" id="push-admin-saved" role="status" hidden></div>
+
+        <div id="push-stats" class="push-stats"></div>
+
+        <form class="card admin-form" id="push-campaign-form">
+          <h3 class="card-title">Новая рассылка</h3>
+          <div class="admin-grid">
+            <label>Сериал (не обязательно)
+              <select id="push-drama"></select>
+            </label>
+            <label>Аудитория
+              <select id="push-audience">
+                <option value="all">Все устройства (iPhone + Android + Web)</option>
+                <option value="ios">Только iPhone (APNs)</option>
+                <option value="android">Только Android (FCM)</option>
+                <option value="web">Только браузер (Web Push)</option>
+              </select>
+            </label>
+          </div>
+          <label>Заголовок (до 120 символов)
+            <input type="text" id="push-title" maxlength="120" placeholder="Новинка: «Название сериала» ✨" required>
+          </label>
+          <label>Текст уведомления (до 300 символов)
+            <textarea id="push-body" rows="2" maxlength="300" placeholder="Захватывающий мини-сериал уже ждёт вас — начните с 1-й серии!" required></textarea>
+          </label>
+          <p class="alert info" id="push-adult-warn" hidden>Для сериала 18+ устройства iPhone и браузеры будут исключены, а текст на экране блокировки Android автоматически заменится на нейтральный.</p>
+          <div class="push-preview" aria-label="Предпросмотр уведомления">
+            <div class="small muted">Предпросмотр на экране блокировки · DramaRU</div>
+            <strong id="push-preview-title">Заголовок уведомления</strong>
+            <div id="push-preview-body" class="small">Текст уведомления появится здесь.</div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="push-send-btn">Отправить рассылку</button>
+        </form>
+
+        <div class="card admin-table-card">
+          <table class="admin-table">
+            <thead>
+              <tr><th>Сообщение</th><th>Аудитория</th><th>Статус</th><th>Доставлено</th><th></th></tr>
+            </thead>
+            <tbody id="push-campaigns-body"></tbody>
+          </table>
+        </div>
       </div>
 
       <!-- ================================ запросы на удаление аккаунтов -->

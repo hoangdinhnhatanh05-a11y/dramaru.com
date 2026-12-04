@@ -624,6 +624,11 @@ a.plan:hover { border-color: rgba(255, 221, 153, 0.5); color: #fff; }
 .admin-mfa { max-width: 480px; }
 .admin-mfa-qr { display: block; width: 220px; height: 220px; margin: 4px 0 12px; padding: 10px; background: #fff; border-radius: var(--radius-sm); }
 .admin-mfa-secret { overflow-wrap: anywhere; user-select: all; }
+.push-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.push-stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 4px; }
+.push-stat strong { font-size: 24px; color: #fff; }
+.push-preview { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; display: grid; gap: 4px; margin: 4px 0 12px; }
+.push-preview strong { color: #fff; }
 .report-controls { display: grid; grid-template-columns: minmax(150px, 1fr) 3fr; gap: 16px; margin: 16px 0; }
 .report-controls label { display: grid; gap: 8px; align-content: start; }
 @media (max-width: 640px) { .report-controls { grid-template-columns: 1fr; } }

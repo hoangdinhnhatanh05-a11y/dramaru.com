@@ -6,6 +6,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val hasGoogleServices = file("google-services.json").exists()
+if (hasGoogleServices) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.isFile) {
@@ -35,6 +40,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["fcmServiceEnabled"] = hasGoogleServices
     }
 
     signingConfigs {
@@ -52,6 +58,16 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
     }
+
+    sourceSets {
+        getByName("main") {
+            if (hasGoogleServices) {
+                java.srcDir("src/fcm/kotlin")
+            } else {
+                java.srcDir("src/nofcm/kotlin")
+            }
+        }
+    }
 }
 
 kotlin {
@@ -66,4 +82,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    if (hasGoogleServices) {
+        implementation("com.google.firebase:firebase-messaging:24.1.1")
+    }
 }

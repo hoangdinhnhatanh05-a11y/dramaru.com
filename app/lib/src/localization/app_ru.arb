@@ -687,25 +687,68 @@
   },
   "notificationsTitle": "Уведомления",
   "notificationsHeading": "Возвращайтесь за хорошим",
-  "notificationsIntro": "Подарки и любимые истории — в удобное для вас время. Выберите, о чём напоминать.",
+  "notificationsIntro": "Новые сериалы, продолжение просмотра и подарки — всё в одном месте. Вы можете отключить любой тип в любой момент.",
+  "notificationsEnableAll": "Включить все уведомления",
   "notificationsRewards": "Ежедневные подарки",
   "notificationsRewardsHint": "Напомним забрать бонус. Если вы уже получили его в приложении, в этот день напоминания не будет.",
+  "notificationsRewardsGuestHint": "Войдите в аккаунт, чтобы получать ежедневные бонусы и напоминания о них.",
   "notificationsRewardTime": "Время напоминания",
   "notificationsLocalTime": "По времени вашего телефона",
   "notificationsContinue": "Продолжить просмотр",
-  "notificationsContinueHint": "Одно напоминание через сутки после просмотра незаконченного сериала. Ночью не беспокоим: с 21:00 до 10:00.",
-  "notificationsPermissionHint": "Разрешите уведомления при включении напоминания. Если доступ уже запрещён, измените его в настройках телефона.",
+  "notificationsContinueHint": "Напомним через 1, 3 и 7 дней о незаконченном сериале (с названием и серией, кроме 18+). Ночью не беспокоим: с 21:00 до 10:00.",
+  "notificationsRecommendations": "Новинки и рекомендации",
+  "notificationsRecommendationsHint": "Подборки новых и популярных сериалов каждые пару дней и важные премьеры DramaRU.",
+  "notificationsPermissionHint": "Разрешите уведомления, чтобы не пропускать новые серии и подарки. Если доступ уже запрещён, откройте настройки телефона.",
   "notificationsSystemSettings": "Настройки телефона",
-  "notificationsPrivacy": "Напоминания работают на этом устройстве. Оба типа можно отключить в любое время. Они не включают рекламную рассылку.",
+  "notificationsPrivacy": "Напоминания планируются на устройстве и могут приходить как push-уведомления через службы Apple/Google. Названия сериалов 18+ на экране блокировки скрыты. Любой тип можно отключить в любое время.",
   "notificationsPreview": "Проверить уведомления",
-  "notificationsPreviewSent": "Сверните приложение: тестовое уведомление придёт примерно через 10 секунд.",
+  "notificationsPreviewSent": "Тестовое уведомление придёт примерно через 10 секунд (можно свернуть приложение).",
   "notificationsError": "Не удалось настроить напоминания. Попробуйте ещё раз или перезапустите приложение.",
   "notificationsRewardAction": "Напоминать о подарках",
   "notificationsOpenFailed": "Не удалось открыть сериал. Проверьте интернет или найдите его на главной странице.",
+  "notificationsPromptTitle": "Включить уведомления?",
+  "notificationsPromptBody": "Будем напоминать, где вы остановились, советовать новые интересные сериалы и сообщать о ежедневных подарках. Ночью с 21:00 до 10:00 не беспокоим.",
+  "notificationsPromptAllow": "Включить",
+  "notificationsPromptLater": "Не сейчас",
   "notificationRewardTitle": "Ваш ежедневный подарок 🎁",
   "notificationRewardBody": "Загляните в DramaRU и заберите бонус, если ещё не получили его сегодня.",
   "notificationContinueTitle": "Продолжим историю? ▶",
   "notificationContinueBody": "Вернитесь к сериалу — мы сохранили место, где вы остановились.",
+  "notificationContinueNamedTitle": "Продолжить: «{title}» ▶",
+  "@notificationContinueNamedTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationContinueNamedBody": "Мы сохранили место в {episode}-й серии — возвращайтесь к просмотру.",
+  "@notificationContinueNamedBody": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationContinueFollowupBody": "Вы остановились на {episode}-й серии. Узнайте, что будет дальше!",
+  "@notificationContinueFollowupBody": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationRecoTitle": "Подборка для вас ✨",
+  "notificationRecoBody": "Откройте DramaRU — подобрали для вас новый сериал.",
+  "notificationRecoNamedTitle": "Советуем: «{title}» ✨",
+  "@notificationRecoNamedTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationRecoNamedBody": "Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.",
   "notificationPreviewTitle": "Уведомления работают 🔔",
   "notificationPreviewBody": "Здесь будут появляться выбранные вами напоминания DramaRU.",
   "captureBlockedTitle": "Просмотр приостановлен",

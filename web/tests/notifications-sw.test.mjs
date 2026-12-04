@@ -34,3 +34,11 @@ test('push content cannot open an external website or a stale account notificati
   await sw.dispatch('notificationclick',{notification:{data:{userId:'other',path:'/account/'},close(){}}});
   assert.equal(sw.opened.length,0);
 });
+test('campaign push renders custom title and allows home path',async()=>{
+  const sw=serviceWorker(),owner='00000000-0000-0000-0000-000000000001';
+  await sw.identity(owner);
+  await sw.dispatch('push',{data:{json:()=>({userId:owner,kind:'campaign',title:'Новинка ✨',body:'Смотрите сейчас',path:'/'})}});
+  assert.equal(sw.shown.length,1);
+  assert.equal(sw.shown[0].title,'Новинка ✨');
+  assert.equal(sw.shown[0].data.path,'/');
+});

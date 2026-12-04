@@ -62,20 +62,22 @@ export async function initBrowserPush({user,config,client,isCurrent}) {
   }
   function controls(value) {
     busy = value;
-    for (const id of ['push-enable','push-disable','push-save','push-test','push-rewards','push-time','push-continue']) element(id).disabled = value;
+    for (const id of ['push-enable','push-disable','push-save','push-test','push-rewards','push-time','push-continue','push-recommendations']) element(id).disabled = value;
   }
   function apply(prefs) {
     element('push-rewards').checked = Boolean(prefs.rewards_enabled);
     element('push-continue').checked = Boolean(prefs.continue_enabled);
+    element('push-recommendations').checked = prefs.recommendations_enabled !== false;
     element('push-time').value = prefs.reward_time || '20:00';
   }
-  apply({rewards_enabled:false,continue_enabled:false,reward_time:'20:00'});
+  apply({rewards_enabled:true,continue_enabled:true,recommendations_enabled:true,reward_time:'20:00'});
   async function save() {
     if (!subscription) throw new Error('SUBSCRIPTION_NOT_FOUND');
     const data = subscription.toJSON();
     const prefs = await call('save_web_push_subscription', {
       p_endpoint:data.endpoint,p_p256dh:data.keys.p256dh,p_auth:data.keys.auth,
       p_rewards:Boolean(element('push-rewards').checked),p_continue:Boolean(element('push-continue').checked),
+      p_recommendations:Boolean(element('push-recommendations').checked),
       p_reward_time:element('push-time').value,p_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     });
     if (isCurrent()) apply(prefs);
@@ -119,11 +121,12 @@ export async function initBrowserPush({user,config,client,isCurrent}) {
       }
       subscription = await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKeyBytes(config.WEB_PUSH_PUBLIC_KEY)});
       if (!isCurrent()) { await subscription.unsubscribe(); return; }
+      apply({rewards_enabled:true,continue_enabled:true,recommendations_enabled:true,reward_time:element('push-time').value || '20:00'});
       try { await save(); }
       catch (error) { await subscription.unsubscribe(); subscription = null; throw error; }
       if (isCurrent()) {
         registration.active?.postMessage({type:'AUTH_CHANGED',userId:user.id});
-        status(true); message.textContent = 'Выберите, какие напоминания получать, и сохраните настройки.';
+        status(true); message.textContent = 'Все уведомления включены. Ниже можно отключить лишние типы.';
       }
     } catch (error) {
       if (isCurrent()) message.textContent = error.message === 'PERMISSION_TIMEOUT'

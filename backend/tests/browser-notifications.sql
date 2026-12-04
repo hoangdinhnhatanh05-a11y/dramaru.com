@@ -12,7 +12,7 @@ begin
   perform pg_temp.assert_true(not has_table_privilege('authenticated','public.web_push_subscriptions','SELECT'),'subscription credentials private');
   perform pg_temp.assert_true(not has_table_privilege('anon','public.web_push_jobs','SELECT'),'queue private');
   perform pg_temp.assert_true(not has_function_privilege('authenticated','public.claim_web_push_jobs(integer)','EXECUTE'),'clients cannot claim delivery jobs');
-  perform pg_temp.assert_true(not has_function_privilege('anon','public.save_web_push_subscription(text,text,text,boolean,boolean,text,text)','EXECUTE'),'anonymous API cannot subscribe');
+  perform pg_temp.assert_true(not has_function_privilege('anon','public.save_web_push_subscription(text,text,text,boolean,boolean,text,text,boolean)','EXECUTE'),'anonymous API cannot subscribe');
   perform pg_temp.assert_true(has_function_privilege('service_role','public.claim_web_push_jobs(integer)','EXECUTE'),'worker can claim');
   insert into auth.users(id,email,email_confirmed_at,is_anonymous) values(u,u||'@example.invalid',now(),false),(other_user,other_user||'@example.invalid',now(),false);
   perform set_config('request.jwt.claim.sub',u::text,true);
@@ -24,7 +24,7 @@ begin
     perform public.save_web_push_subscription(ep,k,a,false,false,'25:00','UTC');
     raise exception 'accepted invalid time';
   exception when raise_exception then if sqlerrm<>'BAD_REMINDER_TIME' then raise; end if; end;
-  prefs:=public.save_web_push_subscription(ep,k,a,true,true,'20:00','UTC')::jsonb;
+  prefs:=public.save_web_push_subscription(ep,k,a,true,true,'20:00','UTC',false)::jsonb;
   sid:=(prefs->>'id')::uuid;
   perform pg_temp.assert_true(prefs->>'rewards_enabled'='true' and not (prefs ? 'p256dh'),'only preferences returned');
   perform pg_temp.assert_true((prefs->>'next_reward_at')::timestamptz>now(),'next reminder in future');

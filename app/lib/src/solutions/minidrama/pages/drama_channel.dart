@@ -11,6 +11,7 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/common/keep_alive_w
 import 'package:flutter/services.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/checkin.dart';
+import 'package:phim_ngan_ai/src/widgets/notification_prompt.dart';
 import 'package:phim_ngan_ai/src/service/reminder_service.dart';
 import 'package:phim_ngan_ai/src/service/reminder_plan.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
@@ -70,8 +71,13 @@ class _DramaChannelViewState extends State<DramaChannelView>
       }
       if (mounted && reminders.pendingTap.value != null) {
         _onReminderTap();
-      } else if (mounted && dailyRewardsEnabled) {
-        await showCheckinPopupIfNeeded(context);
+      } else {
+        if (mounted && dailyRewardsEnabled) {
+          await showCheckinPopupIfNeeded(context);
+        }
+        if (mounted) {
+          await showNotificationPromptIfNeeded(context);
+        }
       }
     });
   }
@@ -104,7 +110,10 @@ class _DramaChannelViewState extends State<DramaChannelView>
                 child: SingleChildScrollView(
                     child:
                         CheckinCard(onClaimed: () => Navigator.pop(context)))));
-      } else if (target.kind == ReminderKind.continueWatching) {
+      } else if (target.kind == ReminderKind.continueWatching ||
+          target.kind == ReminderKind.recommendation ||
+          (target.kind == ReminderKind.campaign &&
+              (target.dramaId?.isNotEmpty ?? false))) {
         // Deactivate a playing recommendation feed before opening a player.
         updateSelectedIndex(0);
         final json = await Request.rpc(
@@ -118,14 +127,24 @@ class _DramaChannelViewState extends State<DramaChannelView>
         if (json is! Map<String, dynamic>) {
           throw StateError('Unavailable drama');
         }
-        final saved = reminders.watch;
+        final drama = DramaMeta.fromJson(json);
+        if (!adultContentAvailable && drama.isAdult) {
+          throw StateError('Unavailable drama');
+        }
+        final isContinue = target.kind == ReminderKind.continueWatching;
+        final saved = isContinue ? reminders.watch : null;
         Navigator.pushNamed(context, '/drama_player', arguments: {
-          'dramaMeta': DramaMeta.fromJson(json),
-          'resume': true,
-          'order': saved?.dramaId == target.dramaId ? saved?.episode : null,
-          'currentTime':
-              saved?.dramaId == target.dramaId ? saved?.seconds : null,
+          'dramaMeta': drama,
+          'resume': isContinue,
+          'order': saved?.dramaId == target.dramaId
+              ? saved?.episode
+              : (isContinue ? null : 1),
+          'currentTime': saved?.dramaId == target.dramaId
+              ? saved?.seconds
+              : (isContinue ? null : 0),
         });
+      } else if (target.kind == ReminderKind.campaign) {
+        updateSelectedIndex(0);
       }
     } catch (_) {
       if (mounted) {

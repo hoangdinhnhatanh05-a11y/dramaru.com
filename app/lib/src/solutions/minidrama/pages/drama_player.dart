@@ -293,7 +293,6 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
 
   void _saveProgress() {
     final owner = _owner;
-    if (!account.isRegistered) return;
     if (!_configured || owner == null || owner != account.userId) return;
     final controller = playerController.getCurrentVideoController();
     if (controller == null ||
@@ -322,10 +321,13 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
                   dramaId: dramaMeta.dramaId!,
                   episode: order,
                   seconds: seconds,
-                  watchedAt: DateTime.now())));
+                  watchedAt: DateTime.now(),
+                  title: dramaMeta.dramaTitle,
+                  isAdult: dramaMeta.isAdult)));
     }
     _savedOrder = order;
     _savedSeconds = seconds;
+    if (!account.isRegistered) return;
     library
         .saveProgress(dramaMeta.dramaId!, order, seconds, owner: owner)
         .catchError((_) {});

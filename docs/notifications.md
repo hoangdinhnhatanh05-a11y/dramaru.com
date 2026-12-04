@@ -1,64 +1,106 @@
-# Thông báo nhắc quay lại app
+# Thông báo & Push (Mobile App + Web + Admin)
 
-Trong app: **Профиль → Уведомления**; thẻ điểm danh cũng có nút **Напоминать о подарках**.
-Hai loại đều tắt mặc định. Bật công tắc mới hỏi quyền iOS/Android. Người dùng có thể chọn từng
-loại, đổi giờ nhận quà, mở cài đặt hệ thống hoặc gửi thông báo thử sau 10 giây.
+Trong app: **Профиль → Уведомления** (mở cho **cả khách chưa đăng nhập** và tài khoản email);
+thẻ điểm danh cũng có nút **Напоминать о подарках**.
 
-- **Quà hằng ngày:** mặc định 20:00 theo múi giờ điện thoại. Hẹn tối đa 14 ngày phía trước,
-  bổ sung mỗi lần mở app. Nhận quà trên app hủy lời nhắc trước lần mở quà tiếp theo;
-  `get_checkin_status.next_claim_at` lấy mốc từ múi giờ cấu hình trên server.
-- **Xem tiếp:** một lời nhắc sau 24 giờ kể từ tiến độ xem gần nhất trên thiết bị.
-  Khung yên lặng 21:00–10:00; cách lời nhắc quà ít nhất hai giờ. Tiếp tục xem thay thế lời
-  nhắc cũ; phát hiện xem hết tập cuối thì hủy. Lịch sử quá cũ không tự tạo thông báo mỗi ngày.
-  Thông báo không đưa tên phim lên màn hình khóa.
-- Bấm quà mở thẻ điểm danh; bấm xem tiếp tải thông tin phim hiện còn xuất bản rồi mở player
-  với tiến độ tài khoản, dùng tiến độ thiết bị nếu server chưa có. Kiểm tra tuổi/quyền xem
-  vẫn qua player hiện tại. Phim bị gỡ có thông báo lỗi, không mở URL video cũ.
-- Tắt quyền hệ thống hoặc công tắc sẽ hủy lịch tương ứng khi app cập nhật trạng thái.
-  Đổi tài khoản, đăng xuất, xóa tài khoản hoặc rút đồng ý dữ liệu sẽ xóa lịch và lựa chọn
-  của tài khoản cũ trên máy. Payload được đối chiếu với tài khoản hiện tại.
-- `ENABLE_DAILY_REWARDS=false` ẩn công tắc quà và xóa lịch quà; xem tiếp độc lập với
-  mua hàng, ví xu và iOS reader mode. Không thay đổi lựa chọn nhận quảng cáo qua email.
+## 1. Luồng bật & 3 loại thông báo
 
-## Cài đặt và giới hạn
+- Sau màn đồng ý dữ liệu (consent), lần đầu vào app sẽ hiện hộp thoại 1 chạm **«Включить уведомления?»**.
+  Bấm **«Включить»** sẽ xin quyền hệ thống (iOS/Android) và **tự bật toàn bộ 3 loại thông báo**
+  (trên Web Push nút **«Включить уведомления»** cũng bật sẵn cả 3 mục ngay khi đăng ký).
+- Nếu người dùng đã cấp quyền thông báo trong cài đặt điện thoại mà chưa từng tự tắt công tắc nào,
+  app tự bật sẵn các loại thông báo (`autoEnableIfPermitted`). Nếu đã chủ động tắt, lựa chọn được tôn trọng.
+- **Khách chưa đăng nhập:** nhận được nhắc *Xem tiếp* (lưu cục bộ khi xem trên player hoặc Feed)
+  và *Giới thiệu / Phim mới* (cả local lẫn remote push nếu đã cấp quyền). Khi khách đăng nhập/đăng ký
+  bằng email trên cùng thiết bị, lựa chọn thông báo được giữ nguyên. Khi chuyển giữa 2 tài khoản đã đăng ký
+  hoặc đăng xuất, toàn bộ lịch cũ và tùy chọn bị xóa sạch.
 
-Áp dụng migration `20261026000300_notification_reminders.sql` trước khi phát hành app.
-Dependencies: `flutter_local_notifications`, `flutter_timezone`, `timezone`.
-iOS dùng UserNotifications delegate, không cần APNs key hay Background Modes.
-Android có quyền thông báo, receiver hẹn giờ/khởi động lại, desugaring và icon riêng.
-Android dùng lịch không chính xác tuyệt đối, không xin quyền exact alarm; hệ điều hành có
-thể trì hoãn khi tiết kiệm pin. iOS Focus/tóm tắt thông báo cũng có thể đổi giờ hiển thị.
+Ba loại thông báo:
+1. **Xem tiếp (`Продолжить просмотр`):** chuỗi nhắc sau **1 ngày, 3 ngày và 7 ngày** kể từ tiến độ
+   xem dở gần nhất (bắt tiến độ từ cả `DramaPlayerView`, tab `Feed`, và đồng bộ từ server
+   `get_continue_watching`). Hiện **tên phim + số tập** (`Продолжить: «Название» ▶`);
+   riêng **phim 18+ tự động che tên** (dùng câu chung trên màn hình khóa). Khung yên lặng **21:00–10:00**;
+   cách các nhắc nhở khác ít nhất 2 giờ. Xem hết tập cuối sẽ hủy toàn bộ lịch xem tiếp.
+2. **Phim mới & gợi ý (`Новинки и рекомендации`):**
+   - *Local:* hẹn sẵn tối đa 7 thông báo (cách 2 ngày/lần lúc 18:00 trong 14 ngày tới) lấy từ
+     `get_for_you` / `get_drama_catalog` (trừ phim đang xem dở, che tên nếu 18+, iOS luôn lọc bỏ 18+).
+   - *Remote:* worker tự gợi ý phim chưa xem mỗi 2 ngày và gửi các chiến dịch từ `/admin/`.
+3. **Quà hằng ngày (`Ежедневные подарки`, chỉ tài khoản đã đăng nhập):** mặc định 20:00 theo giờ máy,
+   hẹn trước tối đa 14 ngày. Nhận quà trên app hủy ngay lời nhắc hôm nay. Đã bật `ENABLE_DAILY_REWARDS=true`
+   trên cả `app/env/prod.json` (iOS) và `app/env/prod-android.json` (Android).
+   *(Lưu ý: với bản iOS nộp App Store dạng Reader Mode, cân nhắc kiểm tra lại policy Apple nếu bật xu/quà.)*
 
-Đây là **thông báo hẹn trên thiết bị**, chưa phải chiến dịch push từ admin. Không gửi token
-thiết bị tới dịch vụ bên ngoài và không thêm Firebase. Khi app đóng, lịch đã hẹn vẫn do
-hệ điều hành xử lý. Sau 14 ngày không mở app, lời nhắc quà hết lịch. Nhận quà/xem phim trên
-thiết bị khác chỉ đồng bộ khi mở app này, vì vậy lời nhắc quà dùng câu điều kiện.
-Giờ máy cần chính xác; đổi múi giờ được áp dụng lại khi mở app.
+Trên iOS, `DarwinNotificationDetails` bật `presentSound: true`, `presentBanner: true`, `presentList: true`,
+`presentAlert: true` để thông báo luôn có âm thanh mặc định ở nền và hiện banner rõ ràng.
 
-## Kiểm tra
+## 2. Kích hoạt Remote Push từ server (APNs + FCM)
+
+Local notification hoạt động **ngay lập tức** không cần key. Để bật thêm Remote Push gửi từ server
+(kể cả khi người dùng không mở app > 14 ngày) và gửi chiến dịch từ **`/admin/` → Push-уведомления**:
+
+### Bước 1: Chạy migration SQL
+Áp dụng `backend/supabase/migrations/20261204000200_mobile_push_notifications.sql` trên database.
+
+### Bước 2: Cấu hình iOS (Apple APNs)
+1. Trong Apple Developer Portal → **Certificates, Identifiers & Profiles → Identifiers → `com.dramaru.app`**:
+   bật capability **Push Notifications** (`app/ios/Runner/Runner.entitlements` đã có `aps-environment`).
+2. Vào **Keys → +** → tạo khóa có bật **Apple Push Notifications service (APNs)** → tải file `.p8`
+   và ghi lại **Key ID** (`APNS_KEY_ID`) + **Team ID** (`APNS_TEAM_ID`).
+3. Không cần thêm SDK bên thứ ba; `AppDelegate.swift` đăng ký native qua channel `dramaru/push_token`
+   và worker ký JWT ES256 gọi thẳng APNs HTTP/2 (`api.push.apple.com` / `api.sandbox.push.apple.com`).
+
+### Bước 3: Cấu hình Android (Firebase FCM HTTP v1)
+1. Tạo project trên Firebase Console → thêm app Android với package `com.dramaru.app` → tải
+   **`google-services.json`** đặt vào **`app/android/app/google-services.json`** (không commit nếu private).
+   Gradle trong `app/android/app/build.gradle.kts` sẽ **tự động** bật plugin Google Services và source set
+   `src/fcm/kotlin` khi phát hiện file này (không có file vẫn build bình thường bằng `src/nofcm/kotlin`).
+2. Trong Firebase Console → **Project Settings → Service Accounts → Generate new private key** → tải file JSON
+   (lấy `project_id`, `client_email`, `private_key` hoặc mount file read-only vào container `push-worker`).
+
+### Bước 4: Bật trong `deploy/.env` và build lại `push-worker`
+Điền các biến mới (xem `deploy/.env.example`):
+```env
+MOBILE_PUSH_ENABLED=true
+APNS_KEY_ID=...
+APNS_TEAM_ID=...
+APNS_BUNDLE_ID=com.dramaru.app
+APNS_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+# hoặc APNS_PRIVATE_KEY_FILE=/run/secrets/apns.p8
+
+FCM_PROJECT_ID=...
+FCM_CLIENT_EMAIL=...
+FCM_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+# hoặc FCM_SERVICE_ACCOUNT_FILE=/run/secrets/fcm-sa.json
+```
+Sau đó rebuild & restart `push-worker`:
+```bash
+cd deploy
+docker compose up -d --build push-worker
+```
+*(Nếu mới cấu hình 1 trong 2 nền tảng iOS hoặc Android, worker chỉ claim job của nền tảng đã có key.)*
+
+### Bước 5: Lưu ý pháp lý 152-ФЗ (Nga)
+Đã cập nhật `docs/legal/ru/privacy-policy.md` (bản cũ vẫn lưu ở `docs/legal/archive/privacy/051c71fafc17.md`).
+Vì APNs (Apple) và FCM (Google) là hạ tầng nước ngoài, trước khi bật `MOBILE_PUSH_ENABLED=true` cho người dùng
+Nga, cần rebuild website để xuất bản bản Chính sách bảo mật mới và hoàn tất thông báo chuyển dữ liệu xuyên
+biên giới theo điều 12 luật 152-ФЗ với Roskomnadzor (xem `docs/legal/README.md`).
+
+## 3. Gửi thông báo giới thiệu phim từ `/admin/`
+
+Mở `/admin/` (đăng nhập + mã 2FA authenticator) → tab **Push-уведомления**:
+- Xem số lượng thiết bị iPhone / Android / Web đã đăng ký.
+- Chọn phim (tự điền tiêu đề & nội dung tiếng Nga gợi ý), chọn đối tượng (`all`/`ios`/`android`/`web`),
+  xem trước đúng nội dung màn hình khóa và gửi ngay (hoặc hủy khi đang ở trạng thái `в очереди`).
+- Phim **18+** tự động loại bỏ thiết bị iPhone & trình duyệt web, chỉ gửi Android đã bật 18+ với nội dung
+  màn hình khóa trung tính (không lộ tên phim).
+
+## 4. Kiểm tra
 
 ```bash
-cd app
-flutter test test
-dart analyze lib test integration_test
-cd ../backend
-npm run test:notifications
+cd app && flutter gen-l10n && flutter test test && dart analyze lib test
+cd ../deploy/push && npm test
+cd ../../web && npm test
 ```
-
-Backend test chỉ chạy localhost, tạo tài khoản/phim tạm và tự dọn. Kiểm tra mốc quà,
-quyền truy cập và phim bị ẩn/xóa. Flutter test kiểm tra quyền bị từ chối, tắt công tắc khi
-quyền đã bị thu hồi, đổi tài khoản giữa lúc đặt lịch, lưu tùy chọn, DST, giờ yên lặng,
-không lặp lời nhắc xem cũ, payload khởi động và màn hình tùy chọn.
-
-Trên thiết bị: bật một công tắc và cho phép thông báo → **Проверить уведомления** → về
-màn hình Home của điện thoại → đợi khoảng 10 giây → bấm thông báo để về màn hình tùy chọn.
-Thử thêm khi app đã đóng, từ chối quyền và mở lại quyền trong Settings. Trước phát hành
-cần thử trên iPhone/Android thật với bản release và Focus/tiết kiệm pin.
-
-Kết quả kiểm tra local ngày 26/10/2026: 28 Flutter tests qua, API test qua và dọn sạch fixture;
-build iOS simulator và APK debug thành công. Trên iPhone 18 Pro giả lập đã nhận thông báo
-ở nền, mở lại màn hình tùy chọn, mở thẻ quà sau khi đóng app, và mở player từ lời nhắc
-xem tiếp. Phần mã thông báo không có lỗi/cảnh báo analyzer mới; toàn dự án còn cảnh báo
-và API deprecated có sẵn. Kiểm tra tiếp trên máy ảo Android đã qua: đăng thông báo native,
-bật/tắt và hủy lịch, các trang đích quà/xem tiếp. Xem [kiểm tra Android](android.md).
-Chưa kiểm tra thông báo trên thiết bị Android thật.
+SQL tests (chạy trong transaction `ROLLBACK` trên DB đã apply migrations):
+- `backend/tests/browser-notifications.sql`
+- `backend/tests/mobile-push.sql`

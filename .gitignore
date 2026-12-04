@@ -31,6 +31,8 @@ dist/
 *.jks
 *.keystore
 *.mobileprovision
+google-services.json
+*firebase-adminsdk*.json
 
 # Local video sources and outputs
 *.mp4

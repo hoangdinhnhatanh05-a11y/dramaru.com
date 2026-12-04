@@ -12,6 +12,7 @@ import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETW
 import { initReports, loadReports } from './admin-reports.js';
 import { initAppConfig, loadAppConfig } from './admin-app-config.js';
 import { initDeletions, loadDeletions } from './admin-deletions.js';
+import { initPush, loadPush } from './admin-push.js';
 import { adminGate } from './admin-mfa.js';
 
 const MAX_BYTES = 5 * 1024 ** 3;
@@ -77,7 +78,8 @@ function wire() {
   initReports();
   initAppConfig();
   initDeletions();
-  const loaders = { reports: loadReports, app: loadAppConfig, deletions: loadDeletions };
+  initPush(() => dramas);
+  const loaders = { reports: loadReports, app: loadAppConfig, push: loadPush, deletions: loadDeletions };
   const tabs = document.querySelectorAll('.admin-tab');
   tabs.forEach((tab) => tab.addEventListener('click', () => {
     tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
