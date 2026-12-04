@@ -286,5 +286,10 @@ reset role;
 
 explain (analyze, buffers) select public.refresh_drama_cowatch();
 explain (analyze, buffers) select public.refresh_drama_rank_stats();
+
+-- PostgREST nạp pg-safeupdate: tính lại phải chạy được khi DELETE/UPDATE thiếu WHERE bị chặn
+-- (để cuối file: load không gỡ được trong phiên).
+load 'safeupdate';
+select public.refresh_drama_rank_stats(), public.refresh_drama_cowatch();
 rollback;
 \echo PASS: publish date, distinct viewers (guests weighted, no guest history), decayed trending, Wilson top, publish-date new, genre heat, IDF related, recommended paging (anon + personal), media-sync tags, co-watch (consent, min pairs, related, personal), soft diversity, new-title exploration; all fixtures rolled back.
