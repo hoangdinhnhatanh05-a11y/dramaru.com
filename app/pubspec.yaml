@@ -4,7 +4,7 @@ description: "App xem phim ngắn AI (iOS/Android)."
 # Prevent accidental publishing to pub.dev.
 publish_to: "none"
 
-version: 1.0.3+10
+version: 1.1.0+11
 
 environment:
   sdk: ^3.5.4
