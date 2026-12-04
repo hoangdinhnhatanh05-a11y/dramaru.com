@@ -31,7 +31,8 @@ Sao lưu hằng ngày ──► Yandex Object Storage (bucket riêng tư)
 | `scripts/apply-migrations.sh` | Áp `backend/supabase/migrations/*.sql`, chạy lại nhiều lần vẫn an toàn |
 | `scripts/deploy-functions.sh` | Đưa `backend/supabase/functions` lên server |
 | `scripts/backup.sh`, `scripts/restore.sh` | Sao lưu lên Object Storage, kiểm tra và khôi phục |
-| `systemd/` | Lịch sao lưu hằng ngày |
+| `scripts/refresh-reco.sh` | Tính lại điểm danh sách chung (trending/top) và co-watch của gợi ý |
+| `systemd/` | Lịch sao lưu hằng ngày, media-sync, làm mới điểm gợi ý mỗi giờ |
 
 Không có trong bộ này (app không dùng): Realtime, Storage của Supabase (video nằm ở Yandex Object
 Storage + CDN, xem `docs/video-pipeline.md`), imgproxy, pooler Supavisor, Logs/Analytics.
@@ -400,6 +401,21 @@ custom của PostgreSQL, đã nén (zlib, cùng thuật toán gzip), kèm file `
 `failed`) khi chưa cấu hình bucket: bản chỉ nằm trên VM là chưa an toàn.
 
 Trước khi cập nhật lớn: `scripts/backup.sh --local-only --tag truoc-cap-nhat`.
+
+### Làm mới điểm gợi ý
+
+Danh sách «Популярные», «Топ», phim liên quan và «Для вас» đọc hai bảng tính sẵn
+(`drama_rank_stats`, `drama_cowatch`). RPC tự tính lại khi bản cũ quá 10 phút / 6 giờ, nhưng khi đó
+request đầu tiên phải chờ. Bật timer để việc này chạy nền mỗi giờ:
+
+```sh
+sudo cp /opt/stacks/dramaru.com/deploy/systemd/dramaru-reco-refresh.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now dramaru-reco-refresh.timer
+journalctl -u dramaru-reco-refresh.service -n 20       # kết quả lần chạy gần nhất
+```
+
+Chi tiết thuật toán: [docs/recommendations.md](../docs/recommendations.md).
 
 ## 13. Khôi phục và diễn tập
 

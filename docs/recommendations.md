@@ -66,13 +66,15 @@ Cộng điểm vào từng tag của phim; tag được chọn trực tiếp +2 
 Tag so sánh lower(btrim()). Migration/admin lưu tag bỏ khoảng trắng thừa và trùng khác hoa/thường,
 giữ cách viết và thứ tự xuất hiện đầu tiên, nên tags[1] vẫn là tag chính.
 
-Điểm cá nhân = `0.50*affinity + 0.25*hot7d + 0.15*freshness + 0.10*random()`.
+Điểm cá nhân = `0.50*affinity + 0.20*cowatch + 0.25*hot7d + 0.15*freshness + 0.10*random()`.
 
 - affinity: min-max tổng điểm tag trên toàn bộ ứng viên hợp lệ, trước lọc tiến độ/mùa;
   tổng bằng nhau thì dương →1, còn lại →0.
 - hot7d: `ln(1+sum(plays))` trong ngày UTC hiện tại và 6 ngày trước, chia max của ứng viên;
   toàn bộ không có lượt xem →0.
 - freshness: `clamp((60-age_days)/53, 0, 1)`.
+- cowatch: `Σ điểm_phim_j · jaccard(j, ứng viên)` trên các phim có điểm dương, chia max của ứng viên
+  (mục «Co-watch, đa dạng, khám phá»). Người chỉ chọn thể loại, chưa xem gì: 0 cho mọi phim.
 - random: mỗi ứng viên/mỗi request, chỉ khi cá nhân hóa đủ dữ liệu.
 
 Nếu <2 phim có tiến độ/tương tác (open/skip/favorite) và không chọn thể loại: dùng điểm chung
@@ -83,9 +85,10 @@ này và bỏ mọi lọc theo lịch sử/phản ứng, để cùng danh mục 
 
 Mỗi nhóm mùa lấy mùa nhỏ nhất chưa hoàn tất; khi toàn nhóm hoàn tất, chỉ feed fallback mới có
 thể lấy mùa đầu. Khi bật gợi ý, mùa N+1 được +1 khi mùa N đã hoàn tất, kể cả chưa đủ 2 phim tương tác.
-Sắp tham lam, tránh tag chính trùng liền nhau; vị trí chia hết cho 5 ưu tiên phim không có bất kỳ
-tag nào trong top3 yêu thích. Nếu không có ứng viên phù hợp, tránh tag chính trước rồi lấy điểm
-cao nhất còn lại. Danh mục nhỏ/thiếu thể loại không thể bảo đảm tuyệt đối cả hai điều kiện.
+Sắp tham lam theo nhóm ứng viên rồi điểm, đa dạng mềm `điểm × max(0.3, 0.7^k)` (k = số lần tag chính
+trong 5 vị trí trước) thay cho luật cứng «không trùng tag chính liền nhau»; vị trí 3, 8, 13… là suất
+khám phá phim mới; vị trí chia hết cho 5 ưu tiên phim không có bất kỳ tag nào trong top3 yêu thích,
+không có thì lấy điểm hiệu dụng cao nhất còn lại. Chi tiết ở mục «Co-watch, đa dạng, khám phá».
 
 ## RPC và nới điều kiện
 
@@ -99,10 +102,11 @@ cao nhất còn lại. Danh mục nhỏ/thiếu thể loại không thể bảo 
 - `get_for_you(p_limit=20,p_include_adult=false)`: `_drama_meta`, 1..50, không fallback
   phim hoàn tất/đang xem/skip ≥2 trong 14 ngày. UI ẩn kệ khi tắt; API lúc tắt vẫn trả thứ tự chung.
 - `get_related_dramas(p_drama_id,p_limit=6,p_include_adult=false)`: RPC công khai (anon và
-  authenticated), không cá nhân hóa. Web gọi đúng một lần, không tải toàn bộ catalog.
+  authenticated), không cá nhân hóa (co-watch là số liệu tổng hợp, giống nhau cho mọi người).
+  Web gọi đúng một lần, không tải toàn bộ catalog.
 - `get_related_dramas_for_me(...)`: RPC authenticated cho app; loại phim hoàn tất khi gợi ý bật,
   lúc tắt trả giống RPC công khai. Hai RPC dùng chung `_related_dramas(...,p_exclude_finished)`;
-  giữ điểm trùng tag → play_count → created_at/id, bộ lọc tuổi/publish/tập và một mùa mỗi bộ,
+  điểm `0.6·IDF thẻ trùng + 0.4·jaccard co-watch` → trend → play_count → published_at/id, bộ lọc tuổi/publish/tập và một mùa mỗi bộ,
   limit 1..12. Hàm nội bộ không cấp EXECUTE; kết quả chỉ metadata, không URL video.
 - `record_feed_signals(p_events)`: chỉ xét 50 phần tử đầu; JSON sai dạng, UUID/kind/phim sai bỏ qua.
   Cộng tối đa int32. Flutter buffer 50, flush mỗi 10 giây và vào nền, lỗi mạng bỏ, không gửi lại
@@ -135,7 +139,7 @@ cận dưới Wilson (`reddit _sorts.pyx`), TF-IDF cho thẻ, đếm người xe
 | Выбор редакции (app), `popular` | `sort_order` | `get_drama_catalog('popular')` |
 | Рекомендуем (web) | đăng nhập + bật gợi ý: điểm cá nhân, phần ngẫu nhiên cố định theo user + ngày UTC; còn lại: công thức chung | `get_recommended_catalog` |
 | Chip thể loại | Σ trend của phim mang thẻ, rồi số phim; tối đa 200 | `get_drama_genres` |
-| Phim liên quan | Σ IDF thẻ trùng (`ln(N/df)+0.1`) → trend → play_count → published_at | `get_related_dramas(_for_me)` |
+| Phim liên quan | `0.6·Σ IDF thẻ trùng (ln(N/df)+0.1) + 0.4·jaccard co-watch`, mỗi phần chuẩn hóa theo max → trend → play_count → published_at | `get_related_dramas(_for_me)` |
 | Tìm kiếm | khớp tên/thẻ, xếp theo trend | `search_dramas` |
 
 - `drama_daily_plays.viewers`: người xem khác nhau của phim trong ngày UTC; `weighted_viewers`: như vậy
@@ -156,6 +160,41 @@ cận dưới Wilson (`reddit _sorts.pyx`), TF-IDF cho thẻ, đếm người xe
 - Thẻ từ media-sync đi qua `_normalize_drama_tags` như admin.
 - Văn bản luật mục 1, 2, 3, 4 và «Общие подборки» trong mục 5 mô tả đúng các quy tắc này.
 
+## Co-watch, đa dạng, khám phá
+
+Migration: `20261203000300_reco_cowatch_diversity.sql`. Ý tưởng: SAR của Microsoft `recommenders`
+(co-occurrence + Jaccard), author-diversity của X (`twitter/the-algorithm`), bandit UCB1 (`mabwiser`).
+
+- **Co-watch.** `drama_cowatch(a, b, cooc, jaccard)`: `cooc` = số người đã xem thật cả hai phim
+  (tập 1 ≥30 giây hoặc hoàn tất một tập, phim đang publish) trong `cowatch_window_days` (180),
+  `jaccard = cooc / (n_a + n_b − cooc)`. Chỉ người `_reco_enabled` (rút đồng ý → bị loại ở lần tính
+  sau); cặp `cooc < cowatch_min` (3) bị bỏ. Bảng chỉ giữ cặp phim + số đếm, không có user_id, không
+  cấp quyền cho anon/authenticated. `_ensure_drama_cowatch()` tính lại khi bản cũ quá 6 giờ (advisory
+  lock như rank stats); máy chủ chạy `deploy/scripts/refresh-reco.sh` mỗi giờ (timer
+  `dramaru-reco-refresh`, xem `deploy/README.md`) để request không phải chờ.
+  Self-join theo user: chi phí ~ Σ(số phim mỗi người)²; nếu catalog/lượt xem lớn lên nhiều thì
+  giới hạn số phim gần nhất mỗi người trong CTE `seen`.
+- **Phim liên quan** dùng `related_tags` (0.6) và `related_cowatch` (0.4); phim mới chưa có cặp
+  co-watch chỉ còn phần thẻ.
+- **Hạng cowatch trong điểm cá nhân**: chỉ cộng từ phim có điểm dương (phim bị skip không kéo
+  phim xem cùng lên), chuẩn hóa chia max. Trọng số `reco_weights.cowatch` (0.20) cộng thêm, không
+  chia lại các trọng số cũ; thứ tự chỉ phụ thuộc chênh lệch điểm.
+- **Đa dạng mềm** (`_reco_rank`): mỗi vị trí chọn max `điểm × max(diversity_floor, diversity_decay^k)`,
+  k = số lần tag chính trong `diversity_window` vị trí trước; hòa thì k nhỏ hơn thắng (người mới,
+  random=0 vẫn xen kẽ). Sở thích mạnh có thể lặp một thể loại 2 lần liền, lần thứ 3 bị giảm xuống
+  dưới thể loại khác (test `catalog-ranking.sql` mục 7).
+- **Khám phá phim mới** (`_reco_explore`): phim publish chưa quá `explore_days` (14) ngày.
+  `n` = số người đã được hiện phim trong feed, `opens` = số người đã mở, `N` = Σn của các phim mới;
+  `ucb = min(opens/n, 1) + sqrt(2·ln(N+1)/n)`, chưa ai thấy → 1e6. Vị trí `j % explore_every = 3`
+  (mặc định 3, 8, 13…) lấy phim có ucb cao nhất trong nhóm ứng viên tốt nhất; không có thì xếp
+  bình thường. Áp dụng cho feed và «Для вас»; `get_recommended_catalog` (web) xếp theo điểm thuần
+  để offset phân trang ổn định.
+- Khóa mới: `rank_weights` thêm `cowatch_min`, `cowatch_window_days`, `related_tags`, `related_cowatch`;
+  `reco_weights` thêm `cowatch`, `diversity_decay`, `diversity_floor`, `diversity_window`,
+  `explore_every` (0 = tắt khám phá), `explore_days`. Migration chỉ bổ sung khóa thiếu.
+- Văn bản luật: mục 2 (hai nguồn tổng hợp mới), 4 (công thức), 5 (đa dạng, khám phá, phim liên
+  quan), 6 (rút đồng ý); Политика конфиденциальности mục 1.
+
 ## Chỉnh trọng số
 
 Chỉ vận hành trên đúng DB đã được cho phép. Ví dụ local:
@@ -169,10 +208,12 @@ where key = 'reco_weights';
 Khóa mặc định:
 
 ```json
-{"affinity":0.50,"hot7d":0.25,"freshness":0.15,"random":0.10,
+{"affinity":0.50,"cowatch":0.20,"hot7d":0.25,"freshness":0.15,"random":0.10,
  "general_hot7d":0.60,"general_freshness":0.25,"general_editorial":0.15,
  "finished":3,"favorite":3,"three_completed":2,"first_episode":0.5,
- "skip":1,"open":1,"genre":2,"next_season":1}
+ "skip":1,"open":1,"genre":2,"next_season":1,
+ "diversity_decay":0.7,"diversity_floor":0.3,"diversity_window":5,
+ "explore_every":5,"explore_days":14}
 ```
 
 Migration review chỉ bổ sung `open:1` nếu reco_weights chưa có khóa open; giữ nguyên cấu hình đã chỉnh.
@@ -195,6 +236,10 @@ trả ID tài khoản, thời điểm tạo, cờ khách và số tập/phim; ng
 Không tự khóa/xóa tài khoản và không kết luận gian lận từ một tín hiệu hoặc IP chung.
 Do episode_views chỉ giữ ngày đếm gần nhất cho mỗi user/tập, truy vấn phục vụ rà soát trong ngày,
 không thay thế sổ thống kê lịch sử theo user. Không thay đổi rate limit hay thêm thu thập IP.
+
+`backend/supabase/snippets/reco-spikes.sql` (chỉ đọc) liệt kê phim có số người xem hôm nay vượt
+trung bình + 4σ của 14 ngày trước (tối thiểu 20 người) để admin xem có ai đang thổi «Популярные».
+Phim mới ra hoặc vừa được quảng bá cũng có thể vượt ngưỡng: đây là tín hiệu để xem, không tự xử lý.
 
 ## Chạy local
 

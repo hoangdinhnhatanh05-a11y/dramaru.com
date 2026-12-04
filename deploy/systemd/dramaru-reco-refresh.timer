@@ -1,0 +1,12 @@
+# Lịch cho dramaru-reco-refresh.service (xem hướng dẫn cài ở file .service).
+
+[Unit]
+Description=Recompute DramaRU ranking stats every hour
+
+[Timer]
+OnBootSec=10min
+# tính từ lúc lần trước chạy xong, nên hai lần không bao giờ chồng nhau
+OnUnitInactiveSec=1h
+
+[Install]
+WantedBy=timers.target

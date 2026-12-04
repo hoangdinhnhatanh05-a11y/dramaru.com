@@ -187,6 +187,104 @@ begin
   assert (select tags from public.dramas where id = d) = array['Romance', 'Drama Club'], 'media-sync tags normalized';
 end $$;
 
+-- 7. Giai đoạn 2. Tắt hạng ngẫu nhiên để thứ tự xác định.
+insert into public.app_settings(key, value) values ('reco_weights', public._reco_weights() || '{"random":0}')
+  on conflict (key) do update set value = excluded.value;
+insert into rank_ids(name) values ('cw-a'), ('cw-b'), ('cw-c'), ('cw-d'),
+  ('cw-u1'), ('cw-u2'), ('cw-u3'), ('cw-off'), ('cw-me'), ('div-me');
+insert into public.dramas(id, title, tags, is_published, age_rating, sort_order, created_at, play_count)
+select id, '[TEST rank] ' || name, array['rank_pair'], true, 16, 0, now() - interval '40 days',
+  case when name = 'cw-c' then 1000 else 0 end
+from rank_ids where name in ('cw-a', 'cw-b', 'cw-c', 'cw-d');
+insert into public.episodes(drama_id, episode_number, video_url, duration_seconds)
+select id, n, 'https://example.test/rank.mp4', 100
+from rank_ids cross join generate_series(1, 4) n where name in ('cw-a', 'cw-b', 'cw-c', 'cw-d');
+insert into auth.users(id, email, email_confirmed_at, is_anonymous)
+  select id, id || '@example.invalid', now(), false from rank_ids where name like 'cw-%' and name not in ('cw-a', 'cw-b', 'cw-c', 'cw-d')
+  union all select id, id || '@example.invalid', now(), false from rank_ids where name = 'div-me';
+-- cw-off đã rút đồng ý gợi ý: lịch sử của người này không vào co-watch
+insert into public.consents(user_id, consent_type, document_version, granted, source)
+  select id, 'recommendations', 'test', false, 'web' from rank_ids where name = 'cw-off';
+-- a+b: 3 người (giữ); a+c: 2 người (bỏ, < cowatch_min); a+d: 2 người + cw-off (bỏ)
+insert into public.episode_views(user_id, episode_id, drama_id, max_position_seconds, completed)
+select u.id, e.id, e.drama_id, 100, true
+from (values ('cw-u1', 'cw-a'), ('cw-u2', 'cw-a'), ('cw-u3', 'cw-a'), ('cw-off', 'cw-a'),
+             ('cw-u1', 'cw-b'), ('cw-u2', 'cw-b'), ('cw-u3', 'cw-b'),
+             ('cw-u1', 'cw-c'), ('cw-u2', 'cw-c'),
+             ('cw-u1', 'cw-d'), ('cw-u2', 'cw-d'), ('cw-off', 'cw-d')) x(u, d)
+  join rank_ids u on u.name = x.u join rank_ids dr on dr.name = x.d
+  join public.episodes e on e.drama_id = dr.id and e.episode_number = 1;
+-- cw-me đã xem hết cw-a
+insert into public.episode_views(user_id, episode_id, drama_id, max_position_seconds, completed)
+select (select id from rank_ids where name = 'cw-me'), e.id, e.drama_id, 100, true
+from public.episodes e where e.drama_id = (select id from rank_ids where name = 'cw-a');
+select public.refresh_drama_cowatch();
+
+do $$
+declare
+  va uuid := (select id from rank_ids where name = 'cw-a'); vb uuid := (select id from rank_ids where name = 'cw-b');
+  vc uuid := (select id from rank_ids where name = 'cw-c'); vd uuid := (select id from rank_ids where name = 'cw-d');
+  ids uuid[]; sb float8; sc float8;
+begin
+  assert (select cooc from public.drama_cowatch where drama_cowatch.a = va and drama_cowatch.b = vb) = 3,
+    'three shared viewers make a pair';
+  assert (select jaccard from public.drama_cowatch where drama_cowatch.a = va and drama_cowatch.b = vb) = 0.75,
+    'jaccard 3 / (4 + 3 - 3)';
+  assert not exists(select 1 from public.drama_cowatch where drama_cowatch.a = va and drama_cowatch.b = vc), 'pairs under cowatch_min dropped';
+  assert not exists(select 1 from public.drama_cowatch where drama_cowatch.a = va and drama_cowatch.b = vd),
+    'users who withdrew recommendation consent are left out';
+
+  -- phim liên quan: cùng thẻ, cw-c nhiều lượt xem hơn nhưng cw-b được xem cùng
+  select array_agg((x->>'drama_id')::uuid order by o) into ids
+    from jsonb_array_elements(public.get_related_dramas(va, 12)::jsonb) with ordinality r(x, o);
+  assert ids[1] = vb, 'co-watched title leads related';
+  assert ids[2] = vc, 'tags and play count still order the rest';
+
+  -- điểm cá nhân: hạng co-watch đưa cw-b lên trên cw-c
+  perform set_config('request.jwt.claim.sub', (select id::text from rank_ids where name = 'cw-me'), true);
+  perform public.set_genre_prefs(array['rank_pair']);
+  select score into sb from public._reco_candidates(false, false, '{}', 'test') where id = vb;
+  select score into sc from public._reco_candidates(false, false, '{}', 'test') where id = vc;
+  assert abs(sb - sc - 0.20) < 1e-9, format('cowatch adds its weight (%s vs %s)', sb, sc);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+
+-- Đa dạng mềm + khám phá. div-me thích rank_common (9 phim cùng điểm 0.557; recent 0.307 nhờ lượt xem).
+do $$
+declare ids uuid[]; tags text[]; fresh uuid := (select id from rank_ids where name = 'fresh');
+begin
+  assert (select ucb from public._reco_explore() where drama_id = fresh) = 1e6, 'unseen new title explored first';
+  assert not exists(select 1 from public._reco_explore() where drama_id = (select id from rank_ids where name = 'aged')),
+    'only titles published within explore_days';
+  perform set_config('request.jwt.claim.sub', (select id::text from rank_ids where name = 'div-me'), true);
+  perform public.set_genre_prefs(array['rank_common']);
+  select array_agg((x->>'drama_id')::uuid order by o), array_agg(lower(x->'tags'->>0) order by o) into ids, tags
+    from jsonb_array_elements(public.get_for_you(10)::jsonb) with ordinality r(x, o);
+  assert tags[1] = 'rank_common' and tags[2] = 'rank_common', format('strong taste may repeat a genre: %s', tags);
+  assert ids[3] = fresh, format('slot 3 explores the new title: %s', tags);
+  assert ids[4] = (select id from rank_ids where name = 'recent'), format('third repeat decays below another genre: %s', tags);
+  assert tags[5] <> 'rank_common', 'slot 5 goes outside the top tags';
+
+  -- phản hồi tổng hợp: 4 người thấy, 1 người mở → UCB hữu hạn
+  insert into public.feed_signals(user_id, drama_id, shown_count, open_count)
+    select id, fresh, 1, case when name = 'cw-u1' then 1 else 0 end from rank_ids where name in ('cw-u1', 'cw-u2', 'cw-u3', 'cw-me');
+  assert (select ucb from public._reco_explore() where drama_id = fresh) between 0.25 and 2, 'open rate + exploration bonus';
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+
+set local role anon;
+do $$
+begin
+  begin perform public._reco_explore(); raise exception 'explore exposed';
+  exception when insufficient_privilege then null; end;
+  begin perform public.refresh_drama_cowatch(); raise exception 'cowatch refresh exposed';
+  exception when insufficient_privilege then null; end;
+  begin perform 1 from public.drama_cowatch; raise exception 'cowatch table exposed';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+explain (analyze, buffers) select public.refresh_drama_cowatch();
 explain (analyze, buffers) select public.refresh_drama_rank_stats();
 rollback;
-\echo PASS: publish date, distinct viewers (guests weighted, no guest history), decayed trending, Wilson top, publish-date new, genre heat, IDF related, recommended paging (anon + personal), media-sync tags; all fixtures rolled back.
+\echo PASS: publish date, distinct viewers (guests weighted, no guest history), decayed trending, Wilson top, publish-date new, genre heat, IDF related, recommended paging (anon + personal), media-sync tags, co-watch (consent, min pairs, related, personal), soft diversity, new-title exploration; all fixtures rolled back.

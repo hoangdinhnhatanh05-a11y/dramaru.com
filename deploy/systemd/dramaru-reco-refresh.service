@@ -1,0 +1,21 @@
+# Tính lại điểm danh sách chung và co-watch (deploy/scripts/refresh-reco.sh).
+#
+# Cài:
+#   sudo cp /opt/stacks/dramaru.com/deploy/systemd/dramaru-reco-refresh.* /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now dramaru-reco-refresh.timer
+# Chạy thử ngay:      sudo systemctl start dramaru-reco-refresh.service
+# Xem kết quả / log:  journalctl -u dramaru-reco-refresh.service -n 20
+
+[Unit]
+Description=DramaRU: recompute ranking stats and co-watch
+Requires=docker.service
+After=docker.service dramaru.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/stacks/dramaru.com/deploy/scripts/refresh-reco.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=30min
