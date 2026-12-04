@@ -86,6 +86,14 @@ export DEVELOPER_DIR=/Volumes/MSI/Applications/Xcode.app/Contents/Developer   # 
 flutter build ipa --release --dart-define-from-file=env/prod.json
 ```
 
+> **Lưu ý khi team chưa đăng ký UDID máy test (Cloud Managed Apple Distribution):**
+> Nếu `flutter build ipa` báo thiếu iOS Development profile, build archive không ký rồi gắn sẵn
+> entitlements mở rộng (`aps-environment = production`, `keychain-access-groups = <TEAM>.com.dramaru.app`)
+> bằng ad-hoc `codesign` **trước** khi chạy `xcodebuild -exportArchive -allowProvisioningUpdates`.
+> Nếu bỏ qua bước gắn entitlements, `exportArchive` sẽ bỏ mất `aps-environment` và APNs Remote Push sẽ
+> không hoạt động trên bản phát hành. Kiểm tra lại bằng `codesign -d --entitlements :-` trên `Runner.app/Runner`
+> trong file `.ipa` xuất ra.
+
 File `.ipa` nằm ở `app/build/ios/ipa/`. Tải lên bằng app **Transporter** (Mac App Store) hoặc
 Xcode → Window → Organizer → Distribute App. Sau 10–30 phút bản build hiện trong App Store Connect.
 
@@ -106,12 +114,25 @@ Nên thử trên iPhone thật trước khi gửi duyệt:
   «Мой список», «Продолжить», mùa phim); mở bằng cách khác thì báo «Этот сериал недоступен в приложении»;
 - tab hồ sơ → «Удалить аккаунт»: hiện thông báo «Аккаунт будет удалён», rồi bấm «Отменить удаление».
 
-## 5. Thông tin trang App Store (tiếng Nga)
+## 5. Thông tin trang App Store (cập nhật 1.1.0 — 04/12/2026)
 
-**Subtitle** (≤ 30 ký tự):
-```
-Вертикальные мини-сериалы
-```
+**Bản tiếng Nga (`ru`, Primary):**
+- **Name** (`30/30`): `DramaRU: Сериалы, дорамы, кино`
+- **Subtitle** (`27/30`): `Короткие дорамы и мини-кино`
+- **Keywords** (`99/100`):
+  ```
+  фильмы,онлайн,вертикальные,романтика,мелодрама,триллер,серии,драма,новеллы,смотреть,рилс,озвучка,hd
+  ```
+
+**Bản tiếng Anh (`en-GB`, cross-localization cho App Store Nga):**
+- **Name** (`29/30`): `DramaRU - Stream Drama & Film`
+- **Subtitle** (`27/30`): `Watch Vertical Short Series`
+- **Keywords** (`99/100`):
+  ```
+  movies,short,vertical,series,episodes,romance,thriller,melodrama,reels,binge,shows,novels,online,hd
+  ```
+- **Support URL**: `https://dramaru.com/doc/support/` · **Privacy Policy URL**: `https://dramaru.com/doc/privacy/`
+- **Tên hiển thị dưới icon (`CFBundleDisplayName`)**: giữ ngắn `DramaRU`.
 
 **Promotional Text** (≤ 170 ký tự, sửa bất cứ lúc nào không cần duyệt):
 ```
@@ -137,11 +158,7 @@ DramaRU — короткие сериалы, снятые для экрана т
 
 Không ghi giá, tên trang web hay cách mua trong mô tả (cùng lý do như trong app: 3.1.3(a)).
 
-**Keywords** (≤ 100 ký tự, phân cách bằng dấu phẩy, không dấu cách thừa; nếu App Store Connect
-báo dài quá thì bớt từ cuối):
-```
-сериалы,мини-сериалы,короткие,дорамы,драма,мелодрама,вертикальные,кино,сериал
-```
+*(Quy tắc Keywords: ≤ 100 ký tự, phân cách bằng dấu phẩy, không dấu cách thừa — xem bộ từ khóa `ru` và `en-GB` hiện hành ở đầu mục 5.)*
 
 | Mục | Giá trị |
 | --- | --- |

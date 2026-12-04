@@ -77,7 +77,9 @@ Sau đó rebuild & restart `push-worker`:
 cd deploy
 docker compose up -d --build push-worker
 ```
-*(Nếu mới cấu hình 1 trong 2 nền tảng iOS hoặc Android, worker chỉ claim job của nền tảng đã có key.)*
+*(Nếu mới cấu hình 1 trong 2 nền tảng iOS hoặc Android, worker chỉ claim job của nền tảng đã có key.
+Từ 04/12/2026 trên `dramaru.com`: đã bật `MOBILE_PUSH_ENABLED=true` cho cả **iOS APNs** và **Android FCM HTTP v1**
+(`dramaru-2efd2`), đã xác thực kết nối JWT/OAuth2 bằng token giả; cần kiểm tra thêm gửi thực tế lên thiết bị thật.)*
 
 ### Bước 5: Lưu ý pháp lý 152-ФЗ (Nga)
 Đã cập nhật `docs/legal/ru/privacy-policy.md` (bản cũ vẫn lưu ở `docs/legal/archive/privacy/051c71fafc17.md`).

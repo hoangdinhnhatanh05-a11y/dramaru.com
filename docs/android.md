@@ -83,6 +83,22 @@ Gói cập nhật đã ký: `app/build/google-play/dramaru-1.0.1-7.aab` (version
 đã kiểm tra bằng bundletool và jarsigner, **chưa tải lên Google Play**.
 Nhật ký và giới hạn kiểm thử: `app/build/recommendation-fix/verification.json`.
 
+## Cập nhật `1.1.0+11` ngày 04/12/2026 (Push FCM & trang cửa hàng)
+
+- **Remote Push (FCM HTTP v1):** Đã tạo project Firebase `DramaRU` (`dramaru-2efd2`, gói Spark miễn phí),
+  đăng ký `com.dramaru.app`, bật FCM API (V1). Đặt `google-services.json` (gitignored) vào
+  `app/android/app/google-services.json` để Gradle tự bật nhánh `src/fcm/kotlin` và `DramaRuMessagingService`.
+- **Trang cửa hàng Google Play (`ru-RU`, đã xuất bản 04/12/2026):**
+  - Tên ứng dụng (`30/30`): `DramaRU: Сериалы, дорамы, кино`
+  - Mô tả ngắn (`74/80`): `Короткие дорамы и мини-сериалы по 1–2 минуты: романтика, месть и кино в HD`
+  - Bộ ảnh (giữ local tại `store-assets/google-play/`, không commit): Feature Graphic `1024×500` và
+    6 ảnh điện thoại khung Android đục lỗ `1080×1920` (`9:16`, PNG không alpha).
+- **Gói AAB đã ký:** `app/build/google-play/dramaru-1.1.0-11.aab` (`versionCode = 11`, `versionName = 1.1.0`),
+  đã kiểm tra `jarsigner` (`jar verified.`), merged manifest (`DramaRuMessagingService` `android:enabled="true"`),
+  và gửi lên kênh **Thử nghiệm khép kín – Alpha**.
+- **Trước khi lên Production:** Kiểm tra mục **Data safety** trên Play Console để khai báo token FCM
+  (*Device or other IDs → App functionality, không tracking*).
+
 ## Chạy bản local
 
 Cần JDK 17, Android SDK và backend local. Máy ảo đã có: `dramaru_test`.
