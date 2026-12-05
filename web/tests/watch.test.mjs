@@ -24,14 +24,14 @@ async function player(t, options = {}) {
   const row = { id: ID, title: 'Тестовый сериал', tags: ['animal', 'sex'], age_rating: 16, season_group: options.seasons ? 'series' : null, season_number: 1 };
   const episodes = [1, 2].map((order) => ({ vid: `${ID.slice(0, -1)}${order + 2}`, order, vip: false, play_url: `https://video.example.test/${order}.mp4` }));
   if(options.locked) episodes[1]={...episodes[1],vip:true,play_url:null};
-  const env = { user: options.guest ? null : { id: 'viewer' }, hooks: {}, progress: options.progress, episodes, related: options.related ?? [] };
+  const env = { user: options.guest ? null : { id: 'viewer' }, hooks: options.hooks ?? {}, progress: options.progress, episodes, related: options.related ?? [] };
   const hlsInstances = [];
   if (options.hls) {
     episodes.forEach(e => { e.play_url = e.play_url.replace('.mp4', '.m3u8'); });
     window.Hls = class {
       static isSupported() { return true; }
       static Events = { ERROR: 'error' };
-      constructor() { this.destroyed = false; hlsInstances.push(this); }
+      constructor() { this.destroyed = false; this.audioTracks = []; hlsInstances.push(this); }
       on() {}
       loadSource(url) { this.url = url; }
       attachMedia() {}
@@ -90,8 +90,9 @@ async function player(t, options = {}) {
   window.supabase = { createClient: () => client };
   window.scrollTo = () => {};
   const timers = new Set();
+  const storage = new Map();
   const context = vm.createContext({ window, document, Node: window.Node, location, history,
-    localStorage: { getItem: () => null }, URL, URLSearchParams, console, AbortController,
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) }, URL, URLSearchParams, console, AbortController,
     performance: { now: () => state.now },
     setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timers.add(timer); return timer; }, clearTimeout,
   });
@@ -106,7 +107,7 @@ async function player(t, options = {}) {
   await entry.evaluate();
   await tick();
   const click = async (s) => { $(s).click(); await tick(); };
-  return { $, video, state, env, calls, location, assigned, click, emit, hlsInstances,
+  return { $, video, state, env, calls, location, assigned, click, emit, hlsInstances, storage,
     visibility: async (hidden) => {
       Object.defineProperty(document, 'hidden', {value: hidden, configurable: true});
       document.dispatchEvent(new window.Event('visibilitychange')); await tick();
@@ -494,4 +495,29 @@ test('rapid episode changes and tab switches always finish silent when hidden', 
   }
   await p.video.play();
   assert.equal(p.state.paused, true, 'even a late native play event is stopped while hidden');
+});
+
+test('account media language loads from DB and saves changes', async (t) => {
+  const p = await player(t, {
+    hls: true,
+    hooks: {
+      get_my_media_language: () => ({ data: { lang: 'en', subtitles_on: true, registered: true } }),
+    },
+  });
+  p.env.episodes[0].audio_tracks = [
+    { lang: 'ru', hls_lang: 'ru', name: 'Русский', default: true },
+    { lang: 'en', hls_lang: 'en', name: 'English', default: false },
+  ];
+  assert.ok(p.calls.some((c) => c.name === 'get_my_media_language'));
+  assert.equal(p.storage.get('media_audio_lang.viewer'), 'en');
+  assert.equal(p.storage.get('media_subtitles_on.viewer'), '1');
+
+  const langSelect = p.$('#audio-lang');
+  Object.defineProperty(langSelect, 'value', { writable: true, value: 'ru' });
+  langSelect.dispatchEvent(new p.video.ownerDocument.defaultView.Event('change'));
+  await new Promise(setImmediate);
+  const saved = p.calls.find((c) => c.name === 'set_my_media_language');
+  assert.equal(saved?.payload?.p_lang, 'ru');
+  assert.equal(saved?.payload?.p_subtitles_on, null);
+  assert.equal(p.storage.get('media_audio_lang.viewer'), 'ru');
 });

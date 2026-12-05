@@ -443,9 +443,15 @@ class VideoController extends ChangeNotifier {
   Future<void> _applySubtitles(
       VideoPlayerController player, MediaTrack? track, int revision) async {
     MediaTrack? sub;
-    if (mediaLanguage.subtitlesOn && track != null) {
+    if (mediaLanguage.subtitlesOn) {
+      final want = mediaLanguage.audioLang;
       for (final s in videoMeta.subtitles) {
-        if (s.lang == track.lang && s.url != null) sub ??= s;
+        if (s.lang == want && s.url != null) sub ??= s;
+      }
+      if (sub == null && track != null) {
+        for (final s in videoMeta.subtitles) {
+          if (s.lang == track.lang && s.url != null) sub ??= s;
+        }
       }
     }
     if (sub?.lang == _captionsLang) return;
