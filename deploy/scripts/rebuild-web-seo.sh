@@ -66,11 +66,16 @@ mkdir -p "$SEO_DIR/stage"
 echo "==> Building static SEO bundle via $NODE_IMAGE (catalog API: $CATALOG_API)"
 docker run --rm \
   --network host \
-  -v "$REPO_DIR:/repo:ro" \
-  -v "$SEO_DIR/node_modules:/repo/web/node_modules:ro" \
+  -v "$REPO_DIR/web/build.mjs:/work/web/build.mjs:ro" \
+  -v "$REPO_DIR/web/seo.mjs:/work/web/seo.mjs:ro" \
+  -v "$REPO_DIR/web/package.json:/work/web/package.json:ro" \
+  -v "$REPO_DIR/web/config.example.json:/work/web/config.example.json:ro" \
+  -v "$REPO_DIR/web/src:/work/web/src:ro" \
+  -v "$REPO_DIR/docs/legal:/work/docs/legal:ro" \
+  -v "$SEO_DIR/node_modules:/work/web/node_modules:ro" \
   -v "$CONFIG_FILE:/work/config.prod.json:ro" \
   -v "$SEO_DIR/stage:/work/out" \
-  -w /repo/web \
+  -w /work/web \
   "$NODE_IMAGE" \
   node build.mjs --config /work/config.prod.json --catalog-api "$CATALOG_API" --out /work/out
 
