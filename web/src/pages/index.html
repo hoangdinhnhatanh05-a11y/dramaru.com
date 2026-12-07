@@ -1,18 +1,13 @@
-<h1 class="sr-only">{{APP_NAME}} — короткие сериалы онлайн</h1>
+<h1 class="sr-only">{{APP_NAME}} — короткие вертикальные сериалы смотреть онлайн</h1>
 <section class="hero-carousel" id="hero" aria-roledescription="карусель" aria-label="Популярные сериалы">
   <div class="hero-track" id="hero-track">
-    <div class="hero-slide hero-skeleton" aria-hidden="true"></div>
+    {{{HERO_SSR}}}
   </div>
   <div class="hero-dots" id="hero-dots"></div>
 </section>
 
 <div id="rows" class="rows" aria-live="polite">
-  <section class="row">
-    <div class="wrap">
-      <div class="row-head"><h2>Новинки</h2></div>
-      <div class="cards cards-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    </div>
-  </section>
+{{{ROWS_SSR}}}
 </div>
 
 <section class="section">

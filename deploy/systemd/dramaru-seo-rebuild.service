@@ -1,0 +1,13 @@
+[Unit]
+Description=Rebuild DramaRU static SEO pages and sitemap from Supabase
+Requires=docker.service
+After=docker.service dramaru.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stacks/dramaru.com
+ExecStart=/bin/bash /opt/stacks/dramaru.com/deploy/scripts/rebuild-web-seo.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=10m

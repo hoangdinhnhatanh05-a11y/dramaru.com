@@ -784,3 +784,5 @@ a.plan:hover { border-color: rgba(255, 221, 153, 0.5); color: #fff; }
 .dash-ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .dash-footnote { margin: 0; font-size: 12.5px; }
 .dash-footnote code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.seo-intro { margin: -4px 0 14px; max-width: 760px; }
+.drama-genres { margin: 0 0 16px; }

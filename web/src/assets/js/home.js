@@ -76,10 +76,12 @@ function popularGrid(dramas) {
 }
 
 async function render() {
+  const hasSsr = Boolean($('#rows').querySelector('.dcard'));
   let channel;
   try {
     channel = await loadChannel();
   } catch {
+    if (hasSsr) return;
     $('#rows').replaceChildren(h('div', { class: 'wrap catalog-empty' },
       h('h2', {}, 'Не удалось загрузить сериалы'),
       h('p', { class: 'muted' }, 'Проверьте подключение к интернету и попробуйте ещё раз.'),

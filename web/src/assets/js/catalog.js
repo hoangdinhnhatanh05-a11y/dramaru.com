@@ -7,16 +7,20 @@ import {
 
 const PAGE = 24;
 const params = new URLSearchParams(location.search);
-const tag = cleanTag(params.get('tag'));
+const staticTag = cleanTag(document.body?.dataset?.genreTag);
+const tag = cleanTag(params.get('tag')) || staticTag;
 const sort = ['new', 'trending', 'top'].includes(params.get('sort')) ? params.get('sort') : '';
 
 const grid = $('#grid');
+const hasSsrGrid = Boolean(grid.querySelector('.dcard'));
 const more = $('#more');
 let offset = 0;
 
 const title = tag || { new: 'Новинки', trending: 'Популярные', top: 'Топ' }[sort] || 'Жанры';
-$('#catalog-title').textContent = title;
-document.title = `${title} — ${cfg.APP_NAME}`;
+if (!staticTag || sort) {
+  $('#catalog-title').textContent = title;
+  document.title = `${title} — ${cfg.APP_NAME}`;
+}
 
 // «Рекомендуем» is ranked by recommendation technologies: say so under the tabs
 if (!sort) $('.sort-tabs').after(recoNote());
@@ -100,7 +104,7 @@ async function loadMore() {
     offset += list.length;
     more.hidden = list.length < PAGE;
   } catch {
-    if (offset === 0) grid.replaceChildren(h('p', { class: 'alert error' }, 'Не удалось загрузить сериалы. Обновите страницу.'));
+    if (offset === 0 && !hasSsrGrid) grid.replaceChildren(h('p', { class: 'alert error' }, 'Не удалось загрузить сериалы. Обновите страницу.'));
   } finally {
     more.disabled = false;
   }

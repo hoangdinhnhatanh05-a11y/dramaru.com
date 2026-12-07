@@ -15,17 +15,26 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import MarkdownIt from 'markdown-it';
+import {
+  breadcrumbJsonLd, buildRobotsTxt, buildSeoData, buildSitemapXml, catalogJsonLd,
+  dramaJsonLd, dramaSeoMeta, faqJsonLd, fetchSeoCatalog, genreSeoMeta, homeJsonLd,
+  jsonLdScript, renderCatalogPrerender, renderDramaPrerender, renderHomePrerender,
+} from './seo.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(WEB, '..');
 const SRC = path.join(WEB, 'src');
-const DIST = path.join(WEB, 'dist');
 const LEGAL_DIR = path.join(ROOT, 'docs', 'legal', 'ru');
 
 const args = process.argv.slice(2);
 const release = args.includes('--release');
 const paymentDemo = args.includes('--payment-demo');
-const configArg = args.includes('--config') ? args[args.indexOf('--config') + 1] : null;
+const noCatalog = args.includes('--no-catalog');
+const argVal = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
+const configArg = argVal('--config');
+const catalogApiArg = argVal('--catalog-api');
+const outArg = argVal('--out');
+const DIST = outArg ? path.resolve(WEB, outArg) : path.join(WEB, 'dist');
 
 // paths match the links written in docs/legal/ru/*.md (https://домен/privacy ...)
 const LEGAL = [
@@ -37,19 +46,31 @@ const LEGAL = [
 ];
 
 const PAGES = [
-  { src: 'index.html', out: '', script: 'home', description: 'Короткие вертикальные сериалы: смотрите онлайн, новинки и топ.' },
-  { src: 'catalog.html', out: 'catalog', title: 'Каталог сериалов', script: 'catalog', description: 'Все сериалы по жанрам: новинки, топ, рекомендации.' },
-  { src: 'drama.html', out: 'drama', title: 'Сериал', script: 'drama' },
-  { src: 'watch.html', out: 'watch', title: 'Смотреть', script: 'watch', video: true },
+  {
+    src: 'index.html', out: '', script: 'home', fullTitle: '{{APP_NAME}} — короткие вертикальные сериалы смотреть онлайн',
+    description: 'Смотрите короткие вертикальные мини-сериалы на русском языке онлайн на DramaRU: новинки, топ-10, романтика, драма и фэнтези — первые серии бесплатно.',
+  },
+  {
+    src: 'catalog.html', out: 'catalog', title: 'Каталог коротких сериалов по жанрам', script: 'catalog',
+    description: 'Все короткие вертикальные сериалы DramaRU по жанрам: романтика, месть, тайная личность, фэнтези и драма. Смотрите первые серии онлайн бесплатно.',
+  },
+  { src: 'drama.html', out: 'drama', title: 'Сериал', script: 'drama', noindex: true, follow: true },
+  { src: 'watch.html', out: 'watch', title: 'Смотреть', script: 'watch', video: true, noindex: true, follow: true },
   { src: 'search.html', out: 'search', title: 'Поиск', script: 'search', noindex: true },
   { src: 'my.html', out: 'my', title: 'Моё', script: 'my', noindex: true },
-  { src: 'vip.html', out: 'vip', title: 'ВИП-доступ', script: 'vip', description: 'ВИП-доступ ко всем сериям: разовая оплата без автопродления.' },
+  {
+    src: 'vip.html', out: 'vip', title: 'ВИП-доступ ко всем сериалам', script: 'vip',
+    description: 'ВИП-доступ ко всем сериям коротких сериалов DramaRU: разовая оплата без автопродления и скрытых списаний.',
+  },
   { src: 'login.html', out: 'login', title: 'Вход', script: 'login', noindex: true },
   { src: 'account.html', out: 'account', title: 'Профиль', script: 'account', noindex: true },
   { src: 'admin.html', out: 'admin', title: 'Админ-панель', script: 'admin', noindex: true },
   { src: 'pay.html', out: 'pay/success', title: 'Оплата', script: 'pay', noindex: true, body: { 'data-pay-mode': 'success' } },
   { src: 'pay.html', out: 'pay/fail', title: 'Оплата', script: 'pay', noindex: true, body: { 'data-pay-mode': 'fail' } },
-  { src: 'support.html', out: 'support', title: 'Помощь', script: 'nav', description: 'Ответы на частые вопросы и контакты поддержки.' },
+  {
+    src: 'support.html', out: 'support', title: 'Помощь и ответы на вопросы', script: 'nav',
+    description: 'Ответы на частые вопросы о DramaRU: вход без пароля, ВИП-доступ, возврат, удаление аккаунта и контакты поддержки.',
+  },
   { src: '404.html', out: '404.html', title: 'Страница не найдена', script: 'nav', noindex: true },
 ];
 
@@ -147,6 +168,9 @@ function checkConfig(c) {
   if (problems.length) throw new Error(`Config:\n  - ${problems.join('\n  - ')}`);
   if (c.WEB_PUSH_ENABLED === true && !/^[A-Za-z0-9_-]{87}$/.test(c.WEB_PUSH_PUBLIC_KEY ?? '')) {
     throw new Error('WEB_PUSH_PUBLIC_KEY must contain the public VAPID key when browser notifications are enabled');
+  }
+  if (c.INDEXNOW_KEY && !/^[a-zA-Z0-9-]{8,128}$/.test(c.INDEXNOW_KEY)) {
+    throw new Error('INDEXNOW_KEY must be 8–128 alphanumeric or hyphen characters');
   }
 }
 
@@ -271,18 +295,33 @@ function csp(c) {
 
 // ------------------------------------------------------------------ build
 
-function build() {
+async function build() {
   const c = loadConfig();
   checkConfig(c);
+
+  const siteIndexable = Boolean(c.SITE_URL && (release || c.SEO_INDEXABLE === true));
+  const catalogApi = catalogApiArg || c.SUPABASE_URL;
+  let seo = buildSeoData({ dramas: [], episodes: [], channel: {}, genres: [] }, c.SITE_URL);
+  if (!noCatalog && catalogApi && c.SUPABASE_ANON_KEY) {
+    try {
+      const catalog = await fetchSeoCatalog({ apiUrl: catalogApi, anonKey: c.SUPABASE_ANON_KEY });
+      seo = buildSeoData(catalog, c.SITE_URL);
+      console.log(`seo catalog: ${seo.dramas.length} dramas, ${seo.genres.length} genres (from ${catalogApi})`);
+    } catch (err) {
+      if (catalogApiArg) throw err;
+      console.warn(`seo catalog skipped (${err.message}); building shell pages only`);
+    }
+  }
 
   rmSync(DIST, { recursive: true, force: true });
   mkdirSync(DIST, { recursive: true });
 
   // ---- static assets; module imports get the same ?v= as the pages, so a deploy never mixes versions
   const assetFiles = listFiles(path.join(SRC, 'assets'));
-  // config.js includes document versions; refresh its cache key whenever a legal text changes.
+  // config.js includes document versions; refresh its cache key whenever a legal text or route map changes.
   const legalSources = LEGAL.map((doc) => readFileSync(path.join(LEGAL_DIR, doc.file), 'utf8')).join('');
-  const version = hash(assetFiles.map((f) => readFileSync(f)).join('') + JSON.stringify(c) + legalSources).slice(0, 10);
+  const routesJson = JSON.stringify(seo.seoRoutes);
+  const version = hash(assetFiles.map((f) => readFileSync(f)).join('') + JSON.stringify(c) + legalSources + routesJson).slice(0, 10);
   for (const file of assetFiles) {
     const rel = path.relative(SRC, file);
     if (file.endsWith('.js')) {
@@ -291,6 +330,9 @@ function build() {
       cpSync(file, path.join(DIST, rel));
     }
   }
+  const faviconSrc = path.join(SRC, 'assets', 'img', 'favicon.ico');
+  if (existsSync(faviconSrc)) cpSync(faviconSrc, path.join(DIST, 'favicon.ico'));
+  write('assets/seo-routes.js', `window.SEO_ROUTES = Object.freeze(${routesJson});\n`);
   const vendor = (file) => readFileSync(path.join(WEB, 'node_modules', file), 'utf8').replace(/\n\/\/# sourceMappingURL=.*$/m, '');
   write('assets/vendor/supabase.js', vendor('@supabase/supabase-js/dist/umd/supabase.js'));
   // HLS (.m3u8) playback in browsers without native HLS (Chrome, Firefox). The full build: dubbed
@@ -375,21 +417,48 @@ function build() {
     app: { HEADER: partial('header-app.html', {}), FOOTER: partial('footer-app.html', { LEGAL_LINKS: footerLinks('/doc') }) },
   };
 
-  const page = ({ out, title, description, noindex, script, video, body = {}, content, variant = 'site', draft = false }) => {
-    const indexed = release && !noindex && variant === 'site';
+  const defaultOgImage = c.OG_IMAGE_URL || (c.SITE_URL ? `${c.SITE_URL}/assets/img/og-cover.png` : '');
+
+  const page = ({
+    out, title, fullTitle, description, noindex, follow = false, script, video, body = {},
+    content, variant = 'site', draft = false, ogType = 'website', ogImage = '', ogImageAlt = '',
+    jsonLd = [],
+  }) => {
+    const indexed = siteIndexable && !noindex && !draft && variant === 'site';
     const canonical = c.SITE_URL && indexed ? `${c.SITE_URL}/${out ? `${out}/` : ''}` : '';
+    const resolvedTitle = fullTitle
+      ? fill(fullTitle, shared, out || 'title')
+      : (title ? `${title} — ${c.APP_NAME}` : c.APP_NAME);
+    const shareTitle = title ?? c.APP_NAME;
+    const shareImage = ogImage || defaultOgImage;
+    const robotsMeta = indexed ? '' : `<meta name="robots" content="${follow ? 'noindex, follow' : 'noindex, nofollow'}">`;
+    const isHome = variant === 'site' && out === '';
     const head = [
+      variant === 'site' ? '<link rel="icon" href="/favicon.ico" sizes="any">' : '',
       variant === 'site' && c.WEB_PUSH_ENABLED === true ? '<link rel="manifest" href="/manifest.webmanifest">' : '',
       `<meta http-equiv="Content-Security-Policy" content="${esc(csp(c))}">`,
-      indexed ? '' : '<meta name="robots" content="noindex">',
+      robotsMeta,
       canonical ? `<link rel="canonical" href="${esc(canonical)}">` : '',
-      `<meta property="og:title" content="${esc(title ?? c.APP_NAME)}">`,
+      isHome && c.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${esc(c.GOOGLE_SITE_VERIFICATION)}">` : '',
+      isHome && c.YANDEX_VERIFICATION ? `<meta name="yandex-verification" content="${esc(c.YANDEX_VERIFICATION)}">` : '',
+      `<meta property="og:type" content="${esc(ogType)}">`,
+      `<meta property="og:site_name" content="${esc(c.APP_NAME)}">`,
+      '<meta property="og:locale" content="ru_RU">',
+      canonical ? `<meta property="og:url" content="${esc(canonical)}">` : '',
+      `<meta property="og:title" content="${esc(shareTitle)}">`,
       `<meta property="og:description" content="${esc(description ?? '')}">`,
-      c.SITE_URL ? `<meta property="og:image" content="${esc(c.SITE_URL)}/assets/img/icon-512.png">` : '',
+      shareImage ? `<meta property="og:image" content="${esc(shareImage)}">` : '',
+      shareImage && ogImageAlt ? `<meta property="og:image:alt" content="${esc(ogImageAlt)}">` : '',
+      shareImage ? '<meta name="twitter:card" content="summary_large_image">' : '<meta name="twitter:card" content="summary">',
+      `<meta name="twitter:title" content="${esc(shareTitle)}">`,
+      description ? `<meta name="twitter:description" content="${esc(description)}">` : '',
+      shareImage ? `<meta name="twitter:image" content="${esc(shareImage)}">` : '',
+      ...jsonLd.filter(Boolean).map(jsonLdScript),
     ].filter(Boolean).join('\n');
     const scripts = script && variant === 'site'
       ? [
         `<script src="/assets/config.js?v=${version}"></script>`,
+        `<script src="/assets/seo-routes.js?v=${version}"></script>`,
         `<script src="/assets/vendor/supabase.js?v=${version}"></script>`,
         video ? `<script src="/assets/vendor/hls.js?v=${version}"></script>` : '',
         `<script type="module" src="/assets/js/${script}.js?v=${version}"></script>`,
@@ -402,7 +471,7 @@ function build() {
     const html = fill(layout, {
       ...shared,
       ...variants[variant],
-      TITLE: title ? `${title} — ${c.APP_NAME}` : c.APP_NAME,
+      TITLE: resolvedTitle,
       DESCRIPTION: description ?? '',
       HEAD: head,
       SCRIPTS: scripts,
@@ -417,9 +486,102 @@ function build() {
     write(outFile(out), html);
   };
 
-  const pageVars = { ...shared, APP_LINKS: appLinks(c) };
+  const homeSsr = renderHomePrerender(seo);
+  const catalogSsr = renderCatalogPrerender(seo);
+  const pageVars = {
+    ...shared,
+    APP_LINKS: appLinks(c),
+    HERO_SSR: homeSsr.hero,
+    ROWS_SSR: homeSsr.rows,
+    CATALOG_HEADING: catalogSsr.title,
+    CATALOG_INTRO_SSR: catalogSsr.intro,
+    CATALOG_CHIPS_SSR: catalogSsr.chips,
+    CATALOG_GRID_SSR: catalogSsr.grid,
+    DRAMA_CRUMB: 'Сериал',
+    DRAMA_SSR: '<p class="muted">Загружаем сериал…</p>',
+  };
+
+  const supportContent = fill(read('pages', 'support.html'), pageVars, 'support.html');
   for (const p of PAGES) {
-    page({ ...p, content: fill(read('pages', p.src), pageVars, p.src) });
+    const content = p.src === 'support.html' ? supportContent : fill(read('pages', p.src), pageVars, p.src);
+    let jsonLd = [];
+    if (p.out === '') {
+      jsonLd = homeJsonLd(c.SITE_URL, c.APP_NAME, c.SUPPORT_EMAIL, defaultOgImage, seo);
+    } else if (p.out === 'catalog') {
+      jsonLd = catalogJsonLd(c.SITE_URL, c.APP_NAME, {
+        title: p.title,
+        description: p.description,
+        path: '/catalog/',
+        items: seo.dramas,
+        breadcrumbs: [{ name: 'Главная', path: '/' }, { name: 'Жанры', path: '/catalog/' }],
+      });
+    } else if (p.out === 'vip') {
+      jsonLd = [breadcrumbJsonLd(c.SITE_URL, [{ name: 'Главная', path: '/' }, { name: 'ВИП-доступ', path: '/vip/' }])];
+    } else if (p.out === 'support') {
+      jsonLd = [
+        faqJsonLd(content),
+        breadcrumbJsonLd(c.SITE_URL, [{ name: 'Главная', path: '/' }, { name: 'Помощь', path: '/support/' }]),
+      ];
+    }
+    page({ ...p, content, jsonLd, ogImageAlt: `${c.APP_NAME} — короткие вертикальные сериалы` });
+  }
+
+  // ---- SSG genre landing pages (/zhanry/<slug>/)
+  const catalogTpl = read('pages', 'catalog.html');
+  for (const genre of seo.genres) {
+    const gSsr = renderCatalogPrerender(seo, { genre });
+    const gMeta = genreSeoMeta(genre);
+    const content = fill(catalogTpl, {
+      ...pageVars,
+      CATALOG_HEADING: gSsr.title,
+      CATALOG_INTRO_SSR: gSsr.intro,
+      CATALOG_CHIPS_SSR: gSsr.chips,
+      CATALOG_GRID_SSR: gSsr.grid,
+    }, `zhanry/${genre.slug}`);
+    page({
+      out: `zhanry/${genre.slug}`,
+      title: gMeta.title,
+      description: gMeta.description,
+      script: 'catalog',
+      body: { 'data-genre-tag': genre.tag },
+      content,
+      ogImage: genre.items[0]?.cover || defaultOgImage,
+      ogImageAlt: `Сериалы в жанре «${genre.tag}»`,
+      jsonLd: catalogJsonLd(c.SITE_URL, c.APP_NAME, {
+        title: gMeta.title,
+        description: gMeta.description,
+        path: genre.path,
+        items: genre.items,
+        breadcrumbs: [
+          { name: 'Главная', path: '/' },
+          { name: 'Жанры', path: '/catalog/' },
+          { name: genre.tag, path: genre.path },
+        ],
+      }),
+    });
+  }
+
+  // ---- SSG individual drama pages (/serial/<slug>/)
+  const dramaTpl = read('pages', 'drama.html');
+  for (const drama of seo.dramas) {
+    const dMeta = dramaSeoMeta(drama);
+    const content = fill(dramaTpl, {
+      ...pageVars,
+      DRAMA_CRUMB: drama.title,
+      DRAMA_SSR: renderDramaPrerender(drama, seo, { enableCoins: c.ENABLE_COIN_WALLET === true }),
+    }, `serial/${drama.slug}`);
+    page({
+      out: `serial/${drama.slug}`,
+      title: dMeta.title,
+      description: dMeta.description,
+      script: 'drama',
+      body: { 'data-drama-id': drama.id },
+      content,
+      ogType: 'video.tv_show',
+      ogImage: drama.cover || defaultOgImage,
+      ogImageAlt: `Постер сериала «${drama.title}»`,
+      jsonLd: dramaJsonLd(c.SITE_URL, c.APP_NAME, drama, seo),
+    });
   }
 
   for (const d of legal) {
@@ -438,7 +600,7 @@ function build() {
 
   // help page for the App Store "Support URL" and the iOS app: without the purchase questions
   const legalLink = new RegExp(`href="/(${LEGAL.map((d) => d.slug).join('|')})/"`, 'g');
-  const support = fill(read('pages', 'support.html'), pageVars, 'support.html')
+  const support = supportContent
     .replace(/<!-- web-only -->[\s\S]*?<!-- \/web-only -->/g, '')
     .replace(legalLink, 'href="/doc/$1/"');
   page({ out: 'doc/support', title: 'Помощь', description: 'Помощь', variant: 'app', content: support });
@@ -456,28 +618,46 @@ function build() {
       + '<p class="lead">Возможно, ссылка устарела.</p><div class="actions"><a class="btn btn-secondary" href="/doc/">Документы</a></div></div></section>',
   });
 
-  const indexable = ['', 'catalog', 'vip', 'support', ...LEGAL.map((d) => d.slug)];
-  const robots = release ? ['User-agent: *', 'Disallow: /account/', 'Disallow: /login/', 'Disallow: /pay/', 'Disallow: /admin/', 'Disallow: /doc/'] : ['User-agent: *', 'Disallow: /'];
-  if (release && c.SITE_URL) robots.push(`Sitemap: ${c.SITE_URL}/sitemap.xml`);
-  write('robots.txt', `${robots.join('\n')}\n`);
-  if (release && c.SITE_URL) {
-    write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
-      indexable.map((p) => `  <url><loc>${esc(`${c.SITE_URL}/${p}${p ? '/' : ''}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
+  write('robots.txt', buildRobotsTxt({ siteUrl: c.SITE_URL, indexable: siteIndexable }));
+  if (siteIndexable && c.INDEXNOW_KEY) {
+    write(`${c.INDEXNOW_KEY}.txt`, `${c.INDEXNOW_KEY}\n`);
+  }
+  if (siteIndexable && c.SITE_URL) {
+    const staticSitemap = [
+      { slug: '', changefreq: 'daily', priority: '1.0' },
+      { slug: 'catalog', changefreq: 'daily', priority: '0.9' },
+      { slug: 'vip', changefreq: 'weekly', priority: '0.6' },
+      { slug: 'support', changefreq: 'monthly', priority: '0.5' },
+      ...legal.filter((d) => !d.site.draft).map((d) => ({ slug: d.slug, changefreq: 'monthly', priority: '0.3' })),
+    ];
+    const xml = buildSitemapXml({ siteUrl: c.SITE_URL, staticPages: staticSitemap, genres: seo.genres, dramas: seo.dramas });
+    write('sitemap.xml', xml);
+    const urls = [
+      ...staticSitemap.map((p) => `${c.SITE_URL}/${p.slug ? `${p.slug}/` : ''}`),
+      ...seo.genres.map((g) => g.url),
+      ...seo.dramas.map((d) => d.url),
+    ];
+    write('seo-manifest.json', `${JSON.stringify({
+      generated_at: new Date().toISOString(),
+      indexable: true,
+      dramas: seo.dramas.length,
+      genres: seo.genres.length,
+      hash: hash(urls.join('\n')).slice(0, 16),
+      urls,
+    }, null, 2)}\n`);
   }
 
   // last guard: nothing that looks like a server secret may end up in the published files
   const leaks = listFiles(DIST)
-    .filter((f) => !f.includes(`${path.sep}vendor${path.sep}`) && !f.endsWith('.png'))
+    .filter((f) => !f.includes(`${path.sep}vendor${path.sep}`) && !f.endsWith('.png') && !f.endsWith('.ico'))
     .filter((f) => /sb_secret_|service_role|TKASSA_PASSWORD|SMTP_PASS|SEND_SMS_HOOK|PRIVATE KEY|WEB_PUSH_PRIVATE_KEY/.test(readFileSync(f, 'utf8')));
   if (leaks.length) throw new Error(`Possible secret in output: ${leaks.map((f) => path.relative(DIST, f)).join(', ')}`);
 
-  console.log(`built ${path.relative(ROOT, DIST)} (v=${version}, api ${c.SUPABASE_URL})`);
+  console.log(`built ${path.relative(ROOT, DIST)} (v=${version}, api ${c.SUPABASE_URL}, indexable=${siteIndexable}, dramas=${seo.dramas.length}, genres=${seo.genres.length})`);
   if (drafts.length) console.warn(`warning: legal drafts are not final yet: ${drafts.join(', ')}`);
 }
 
-try {
-  build();
-} catch (e) {
+build().catch((e) => {
   console.error(`build failed: ${e.message}`);
   process.exit(1);
-}
+});

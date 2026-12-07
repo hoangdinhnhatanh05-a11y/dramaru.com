@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh DramaRU static SEO pages and IndexNow every 30 minutes
+
+[Timer]
+OnCalendar=*:05,35:00
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

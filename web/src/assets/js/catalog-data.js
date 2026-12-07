@@ -9,10 +9,17 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
 export const formatViews = (n) => compact.format(Number(n) || 0);
 
-export const dramaUrl = (id) => `/drama/?id=${encodeURIComponent(id)}`;
+export const dramaUrl = (id) => {
+  const slug = globalThis.window?.SEO_ROUTES?.dramas?.[id];
+  return slug ? `/serial/${encodeURIComponent(slug)}/` : `/drama/?id=${encodeURIComponent(id)}`;
+};
 import { watchUrl } from './watch-state.js';
 export { watchUrl };
 export const catalogUrl = (tag, sort) => {
+  if (!sort && tag) {
+    const gslug = globalThis.window?.SEO_ROUTES?.genres?.[tag];
+    if (gslug) return `/zhanry/${encodeURIComponent(gslug)}/`;
+  }
   const q = new URLSearchParams();
   if (tag) q.set('tag', tag);
   if (sort) q.set('sort', sort);

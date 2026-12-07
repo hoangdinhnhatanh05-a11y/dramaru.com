@@ -135,7 +135,7 @@ if (cfg.WEB_PUSH_ENABLED) sb.auth.onAuthStateChange?.((_event, session) => {
 function currentTab() {
   const path = location.pathname;
   if (path === '/') return 'home';
-  if (path.startsWith('/catalog')) {
+  if (path.startsWith('/catalog') || path.startsWith('/zhanry')) {
     const sort = new URLSearchParams(location.search).get('sort');
     return sort === 'new' || sort === 'top' ? sort : 'catalog';
   }
