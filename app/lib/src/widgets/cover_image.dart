@@ -13,6 +13,19 @@ class CoverImage extends StatelessWidget {
   final double? width;
   final double? height;
 
+  static ImageProvider provider(BuildContext context, String url) {
+    final px = (MediaQuery.sizeOf(context).width *
+            MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 1080);
+    return ResizeImage.resizeIfNeeded(px, null, NetworkImage(url));
+  }
+
+  static void precache(BuildContext context, String? url) {
+    if (url == null || url.isEmpty) return;
+    precacheImage(provider(context, url), context, onError: (_, __) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final link = url;
@@ -23,7 +36,7 @@ class CoverImage extends StatelessWidget {
         color: kSurface);
     if (link == null || link.isEmpty) return placeholder;
     return Image(
-      image: NetworkImage(link),
+      image: CoverImage.provider(context, link),
       fit: fit,
       width: width,
       height: height,

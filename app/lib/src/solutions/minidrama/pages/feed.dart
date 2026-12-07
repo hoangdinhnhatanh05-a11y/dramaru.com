@@ -20,6 +20,7 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/constants/common.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/vertical_page/vertical_video_page.dart';
+import 'package:phim_ngan_ai/src/widgets/cover_image.dart';
 import 'package:logger/logger.dart';
 
 final Logger _logger = Logger();
@@ -45,6 +46,7 @@ class _FeedViewState extends State<FeedView> {
 
   final PageController _pageController = PageController(keepPage: false);
   int _feedRevision = 0;
+  int _index = 0;
 
   late final PlayerController _playerController;
   late final PlaybackScope _playback;
@@ -183,6 +185,8 @@ class _FeedViewState extends State<FeedView> {
     _saveFeedProgress(force: true);
     unawaited(_signals.flush());
     _playerController.pauseAll();
+    _playerController
+        .releaseAllExcept(_playerController.getCurrentVideoController());
   }
 
   void _resumePlayback() {
@@ -190,6 +194,9 @@ class _FeedViewState extends State<FeedView> {
     if (controller == null) return;
     _track(controller);
     controller.play();
+    if (_playerController.videoCount > _index) {
+      _playerController.focusOn(_index);
+    }
   }
 
   @override
@@ -231,6 +238,7 @@ class _FeedViewState extends State<FeedView> {
         return;
       }
       if (result.contains(ConnectivityResult.none)) {
+        _networkInterrupt = true;
         Fluttertoast.showToast(
           msg: context.l10n.networkLost,
           toastLength: Toast.LENGTH_SHORT,
@@ -335,8 +343,11 @@ class _FeedViewState extends State<FeedView> {
     _playerController.dispose();
     _playerController.addVideos(_feedService.getFeedList());
     if (_playerController.videoCount > 0) {
+      _index = 0;
       _playerController.setCurVideoVidByIndex(0);
       _resumePlayback();
+      _playerController.focusOn(0);
+      _precacheCovers(0, 2);
     }
     // New controllers must get new page state (including episode-list state)
     // and refresh must return to the first film, even from the last page.
@@ -436,13 +447,13 @@ class _FeedViewState extends State<FeedView> {
                     key: ValueKey(_feedRevision),
                     physics: const AlwaysScrollableScrollPhysics(),
                     scrollDirection: Axis.vertical,
+                    allowImplicitScrolling: true,
                     itemCount: _playerController.videoCount,
                     controller: _pageController,
                     onPageChanged: _pageChange,
                     itemBuilder: (context, idx) {
                       final controller =
-                          _playerController.getVideoControllerByIndex(idx);
-                      controller!.init();
+                          _playerController.getVideoControllerByIndex(idx)!;
                       return VerticalVideoPage(
                           key: ObjectKey(controller),
                           videoController: controller);
@@ -474,14 +485,26 @@ class _FeedViewState extends State<FeedView> {
   }
 
   void _pageChange(int idx) {
+    _index = idx;
     _playerController.pauseCurrentVideo();
     _playerController.setCurVideoVidByIndex(idx);
     final controller = _playerController.getVideoControllerByIndex(idx);
     _track(controller!, swiped: true);
     controller.play();
     _playerController.focusOn(idx);
+    _precacheCovers(idx + 1, idx + 2);
     if (_feedService.hasMore && idx > _playerController.videoCount - 3) {
       loadMore();
+    }
+  }
+
+  void _precacheCovers(int from, int to) {
+    if (!mounted) return;
+    final count = _playerController.videoCount;
+    for (var i = from; i <= to && i < count; i++) {
+      final url =
+          _playerController.getVideoControllerByIndex(i)?.videoMeta.coverUrl;
+      CoverImage.precache(context, url);
     }
   }
 }

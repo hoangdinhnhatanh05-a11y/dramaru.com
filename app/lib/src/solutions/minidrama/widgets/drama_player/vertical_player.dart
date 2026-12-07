@@ -11,7 +11,6 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
-import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/common/keep_alive_wrapper.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/vertical_page/vertical_video_page.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:phim_ngan_ai/src/config.dart';
@@ -199,6 +198,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
           Expanded(
             child: PageView.builder(
               scrollDirection: Axis.vertical,
+              allowImplicitScrolling: true,
               controller: _pageController,
               itemCount: widget.dramaService.dramaList.length,
               onPageChanged: _pageChange,
@@ -235,14 +235,12 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                   videoController.pause();
                 }
 
-                return KeepAliveWrapper(
-                  child: VerticalVideoPage(
-                      videoController: videoController,
-                      showLeading: false,
-                      showRecommend: false,
-                      showLeadingAvatar: false,
-                      showPausedInfo: true),
-                );
+                return VerticalVideoPage(
+                    videoController: videoController,
+                    showLeading: false,
+                    showRecommend: false,
+                    showLeadingAvatar: false,
+                    showPausedInfo: true);
               },
             ),
           ),
@@ -460,5 +458,18 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     widget.playerController.setCurVideoVidByIndex(index);
     widget.playerController.getCurrentVideoController()?.play();
     widget.playerController.focusOn(index);
+    _precacheCovers(index + 1, index + 2);
+  }
+
+  void _precacheCovers(int from, int to) {
+    if (!mounted) return;
+    final count = widget.playerController.videoCount;
+    for (var i = from; i <= to && i < count; i++) {
+      final url = widget.playerController
+          .getVideoControllerByIndex(i)
+          ?.videoMeta
+          .coverUrl;
+      CoverImage.precache(context, url);
+    }
   }
 }

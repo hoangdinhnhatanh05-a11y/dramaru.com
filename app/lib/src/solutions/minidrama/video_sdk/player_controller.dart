@@ -22,6 +22,7 @@ class PlayerController {
       videoList.where((video) => video.videoMeta.vip == true).toList();
   // 当前播放视频的索引
   String? _curVideoVid;
+  int _focusRevision = 0;
 
   VideoController? getCurrentVideoController() {
     if (_curVideoVid == null) {
@@ -104,7 +105,7 @@ class PlayerController {
   }
 
   // Keeps native players only around the visible page: buffers the next one
-  // for an instant swipe and frees the ones further away.
+  // after the current one is ready and frees the ones further away.
   void focusOn(int index, {int keep = 1}) {
     for (var i = 0; i < videoList.length; i++) {
       final controller = getVideoControllerByIndex(i);
@@ -113,13 +114,29 @@ class PlayerController {
       }
       if ((i - index).abs() > keep) {
         controller.release();
-      } else if (i == index + 1) {
-        controller.init();
+      }
+    }
+    final revision = ++_focusRevision;
+    final current = index >= 0 && index < videoList.length
+        ? getVideoControllerByIndex(index)
+        : null;
+    (current?.init() ?? Future<void>.value()).whenComplete(() {
+      if (revision != _focusRevision || index + 1 >= videoList.length) return;
+      getVideoControllerByIndex(index + 1)?.init();
+    });
+  }
+
+  void releaseAllExcept(VideoController? keep) {
+    _focusRevision++;
+    for (final controller in videoControllers.values) {
+      if (controller != keep) {
+        controller.release();
       }
     }
   }
 
   void clearVideos() {
+    _focusRevision++;
     _curVideoVid = null;
     videoList.clear();
     videoMetaMap.clear();
