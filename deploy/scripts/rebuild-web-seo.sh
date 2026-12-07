@@ -77,18 +77,19 @@ docker run --rm \
   -v "$SEO_DIR/stage:/work/out" \
   -w /work/web \
   "$NODE_IMAGE" \
-  node build.mjs --config /work/config.prod.json --catalog-api "$CATALOG_API" --out /work/out
+  node build.mjs --config /work/config.prod.json --catalog-api "$CATALOG_API" --out /work/out/dist
 
+BUILT_DIR="$SEO_DIR/stage/dist"
 for req in index.html robots.txt sitemap.xml seo-manifest.json; do
-  if [[ ! -s "$SEO_DIR/stage/$req" ]]; then
+  if [[ ! -s "$BUILT_DIR/$req" ]]; then
     echo "Build output missing required file: $req" >&2
     exit 1
   fi
 done
 
 # Preserve world-readable permissions for Nginx container (read-only volume mount).
-chmod -R a+rX "$SEO_DIR/stage"
-rsync -a --delete "$SEO_DIR/stage/" "$WEB_TARGET/"
+chmod -R a+rX "$BUILT_DIR"
+rsync -a --delete "$BUILT_DIR/" "$WEB_TARGET/"
 echo "==> Synced static site to $WEB_TARGET"
 
 # Notify Yandex & Bing via IndexNow if INDEXNOW_KEY is configured and URLs changed (or --ping-all).
