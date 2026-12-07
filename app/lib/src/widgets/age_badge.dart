@@ -98,7 +98,8 @@ class _PlayerAgeMarkState extends State<PlayerAgeMark> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.videoController,
+      listenable: Listenable.merge(
+          [widget.videoController, widget.videoController.progress]),
       builder: (context, _) {
         final controller = widget.videoController;
         final meta = controller.dramaMeta;

@@ -20,6 +20,10 @@ enum PlaybackState { stopped, playing, paused, error }
 
 enum LoadState { unknown, playable, stalled, error }
 
+class _Ticker extends ChangeNotifier {
+  void tick() => notifyListeners();
+}
+
 class VideoController extends ChangeNotifier {
   // video config
   VideoMeta videoMeta;
@@ -50,6 +54,16 @@ class VideoController extends ChangeNotifier {
   void markFeedOpen() => onFeedOpen?.call();
 
   bool _didVideoReady = false;
+
+  bool _didRenderFrame = false;
+
+  final _Ticker _progress = _Ticker();
+  Listenable get progress => _progress;
+
+  (PlaybackState?, LoadState?, bool, bool, bool, bool, String?)? _coarseState;
+
+  bool likedLocally = false;
+  int? likeCount;
 
   // whether the user/page wants this video playing; guards against play()
   // finishing after the page was already swiped away
@@ -104,6 +118,7 @@ class VideoController extends ChangeNotifier {
   String? _captionsLang;
   // WebVTT text by "<vid>:<lang>", so swiping back does not download it again
   static final Map<String, String> _vttCache = {};
+  static final http.Client _vttClient = http.Client();
 
   VideoController(
       {required this.videoMeta,
@@ -164,6 +179,8 @@ class VideoController extends ChangeNotifier {
   get didStartToPlay => _didStartToPlay;
 
   bool get didVideoReady => _didVideoReady;
+
+  bool get didRenderFrame => _didRenderFrame;
 
   // The server always sends a size (orientation default); a missing one is
   // treated as a portrait 9:16 episode instead of a null check failure.
@@ -237,6 +254,9 @@ class VideoController extends ChangeNotifier {
         await player.seekTo(_resumeAt);
       }
       if (_player != player) return;
+      if (_resumeAt > Duration.zero) {
+        _didRenderFrame = true;
+      }
       _captionsLang = null;
       await _applyLanguage(player);
       if (_player != player) return;
@@ -351,7 +371,12 @@ class VideoController extends ChangeNotifier {
       unawaited(Request.rpc('record_play', {'p_episode_id': videoMeta.vid})
           .catchError((_) => null));
     }
-    if (value.isInitialized) position = value.position;
+    if (value.isInitialized) {
+      position = value.position;
+      if (!_didRenderFrame && value.position > Duration.zero) {
+        _didRenderFrame = true;
+      }
+    }
     if (!_feedCompleted &&
         value.duration > Duration.zero &&
         (value.isCompleted ||
@@ -371,7 +396,22 @@ class VideoController extends ChangeNotifier {
       _completedNotified = true;
       onCompleted?.call();
     }
-    _notify();
+    final coarse = (
+      _playStatus,
+      _loadStatus,
+      value.isInitialized,
+      value.hasError,
+      _didVideoReady,
+      _didRenderFrame,
+      _captionsLang,
+    );
+    if (coarse != _coarseState) {
+      _coarseState = coarse;
+      _notify();
+    }
+    if (!_disposed) {
+      _progress.tick();
+    }
   }
 
   void setDramaMeta(DramaMeta? meta) {}
@@ -394,7 +434,9 @@ class VideoController extends ChangeNotifier {
   /// Subtitle text to show now ('' when none).
   String get captionText {
     final player = _player;
-    if (player == null || _captionsLang == null || !player.value.isInitialized) {
+    if (player == null ||
+        _captionsLang == null ||
+        !player.value.isInitialized) {
       return '';
     }
     return player.value.caption.text;
@@ -476,7 +518,7 @@ class VideoController extends ChangeNotifier {
   }
 
   static Future<String> _downloadVtt(String url) async {
-    final res = await http
+    final res = await _vttClient
         .get(Uri.parse(url))
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
@@ -509,6 +551,8 @@ class VideoController extends ChangeNotifier {
     playbackWakelock.setPlaying(this, false);
     _didStartToPlay = false;
     _didVideoReady = false;
+    _didRenderFrame = false;
+    _coarseState = null;
     _playStatus = null;
     _loadStatus = null;
     player.removeListener(_onPlayerValue);
@@ -616,6 +660,7 @@ class VideoController extends ChangeNotifier {
     _player = null;
     player?.removeListener(_onPlayerValue);
     player?.dispose();
+    _progress.dispose();
     super.dispose();
   }
 }
@@ -635,7 +680,6 @@ class _PlayView extends StatelessWidget {
           return const SizedBox.expand();
         }
         final size = player.value.size;
-        final caption = controller.captionText;
         final video = SizedBox.expand(
           child: FittedBox(
             // vertical dramas fill the phone screen like DramaBox; landscape
@@ -649,7 +693,6 @@ class _PlayView extends StatelessWidget {
             ),
           ),
         );
-        if (caption.isEmpty) return video;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -659,7 +702,16 @@ class _PlayView extends StatelessWidget {
               left: 16,
               right: 16,
               bottom: 150,
-              child: IgnorePointer(child: _Subtitle(text: caption)),
+              child: IgnorePointer(
+                child: ListenableBuilder(
+                  listenable: controller.progress,
+                  builder: (context, _) {
+                    final caption = controller.captionText;
+                    if (caption.isEmpty) return const SizedBox.shrink();
+                    return _Subtitle(text: caption);
+                  },
+                ),
+              ),
             ),
           ],
         );
