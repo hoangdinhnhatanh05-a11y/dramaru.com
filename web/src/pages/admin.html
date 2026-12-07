@@ -1,5 +1,5 @@
 <section class="page">
-  <div class="wrap">
+  <div class="wrap admin-wrap">
     <div class="admin-head">
       <h1>Админ-панель</h1>
       <a class="btn btn-secondary" href="/">На сайт</a>
@@ -34,7 +34,8 @@
 
     <div id="admin-app" hidden>
       <nav class="admin-tabs" role="tablist">
-        <button type="button" class="btn btn-secondary admin-tab" data-view="dramas" aria-selected="true">Сериалы</button>
+        <button type="button" class="btn btn-secondary admin-tab" data-view="dashboard" aria-selected="true">Dashboard</button>
+        <button type="button" class="btn btn-secondary admin-tab" data-view="dramas" aria-selected="false">Сериалы</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="reports" aria-selected="false">Сообщения о проблемах</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="settings" aria-selected="false">Настройки видео</button>
         <button type="button" class="btn btn-secondary admin-tab" data-view="app" aria-selected="false">Приложение</button>
@@ -42,8 +43,383 @@
         <button type="button" class="btn btn-secondary admin-tab" data-view="deletions" aria-selected="false">Удаление аккаунтов</button>
       </nav>
 
+      <!-- ================================ dashboard (tiếng Việt) -->
+      <div id="view-dashboard" role="tabpanel" lang="vi">
+        <div class="dash-topbar">
+          <div class="dash-subtabs" role="tablist" aria-label="Mục dashboard">
+            <button type="button" class="dash-subtab" data-dash-tab="overview" aria-selected="true">Tổng quan</button>
+            <button type="button" class="dash-subtab" data-dash-tab="content" aria-selected="false">Phim &amp; Tập phim</button>
+            <button type="button" class="dash-subtab" data-dash-tab="system" aria-selected="false">Hệ thống &amp; Latency</button>
+            <button type="button" class="dash-subtab" data-dash-tab="business" aria-selected="false">Người dùng, Doanh thu &amp; Vận hành</button>
+          </div>
+          <div class="dash-controls">
+            <label class="dash-select-label">
+              <span>Kỳ báo cáo</span>
+              <select id="dash-period">
+                <option value="7">7 ngày qua</option>
+                <option value="14">14 ngày qua</option>
+                <option value="30" selected>30 ngày qua</option>
+                <option value="90">90 ngày qua</option>
+              </select>
+            </label>
+            <label class="dash-auto">
+              <input type="checkbox" id="dash-autorefresh">
+              <span>Tự làm mới (60s)</span>
+            </label>
+            <button type="button" class="btn btn-secondary" id="dash-refresh">Làm mới</button>
+          </div>
+        </div>
+        <p class="small muted dash-updated" id="dash-updated" role="status"></p>
+        <div class="alert error" id="dash-error" role="alert" hidden></div>
+
+        <!-- ---- 1. Tổng quan -->
+        <section id="dash-panel-overview" class="dash-panel">
+          <div id="dash-alerts" class="dash-alerts" hidden></div>
+          <div id="dash-kpis" class="dash-kpi-grid"></div>
+
+          <div class="card dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h3 class="card-title">Xu hướng theo ngày</h3>
+                <p class="small muted" id="dash-trend-caption"></p>
+              </div>
+              <div class="dash-pills" id="dash-trend-metric" role="group" aria-label="Chỉ số biểu đồ">
+                <button type="button" class="dash-pill" data-metric="watch_seconds" aria-pressed="true">Thời lượng xem</button>
+                <button type="button" class="dash-pill" data-metric="plays" aria-pressed="false">Lượt phát</button>
+                <button type="button" class="dash-pill" data-metric="viewers" aria-pressed="false">Người xem</button>
+                <button type="button" class="dash-pill" data-metric="paid_kopecks" aria-pressed="false">Doanh thu</button>
+                <button type="button" class="dash-pill" data-metric="new_users" aria-pressed="false">Đăng ký mới</button>
+                <button type="button" class="dash-pill" data-metric="unlocks" aria-pressed="false">Mở khoá</button>
+              </div>
+            </div>
+            <div id="dash-trend-chart" class="dash-chart"></div>
+          </div>
+
+          <div class="dash-two-col">
+            <div class="card dash-card">
+              <div class="dash-card-head">
+                <h3 class="card-title">Top phim hiệu quả</h3>
+                <button type="button" class="btn btn-ghost dash-small-btn" id="dash-goto-content">Xem tất cả →</button>
+              </div>
+              <div id="dash-top-dramas"></div>
+            </div>
+            <div class="card dash-card">
+              <div class="dash-card-head">
+                <h3 class="card-title">Sức khoẻ hệ thống &amp; Doanh thu</h3>
+                <button type="button" class="btn btn-ghost dash-small-btn" id="dash-goto-system">Chi tiết latency →</button>
+              </div>
+              <div id="dash-overview-health"></div>
+            </div>
+          </div>
+          <p class="small muted dash-footnote">Ghi chú: Thời lượng xem theo ngày được ghi từ tiến độ iOS/Android/Web (tài khoản đã xác minh) cộng thời lượng xem thực của khách trên web; dữ liệu lịch sử trước khi bật dashboard được tổng hợp từ <code>episode_views</code>.</p>
+        </section>
+
+        <!-- ---- 2. Hiệu quả phim & tập phim -->
+        <section id="dash-panel-content" class="dash-panel" hidden>
+          <div id="dash-dramas-list-view">
+            <div class="dash-filter-bar">
+              <label class="dash-filter-grow">
+                <span class="small muted">Tìm bộ phim</span>
+                <input type="search" id="dash-drama-search" placeholder="Nhập tên phim…" maxlength="120">
+              </label>
+              <label>
+                <span class="small muted">Hiển thị</span>
+                <select id="dash-drama-status">
+                  <option value="all">Tất cả</option>
+                  <option value="published">Đang công bố</option>
+                  <option value="draft">Đang ẩn</option>
+                </select>
+              </label>
+              <label>
+                <span class="small muted">Sắp xếp theo</span>
+                <select id="dash-drama-sort">
+                  <option value="watch_seconds">Thời lượng xem (kỳ)</option>
+                  <option value="plays">Lượt phát (kỳ)</option>
+                  <option value="plays_all_time">Lượt phát (tổng)</option>
+                  <option value="viewers">Người xem-ngày (kỳ)</option>
+                  <option value="unique_viewers">TK xem duy nhất (kỳ)</option>
+                  <option value="completion_rate">Tỉ lệ xem hết</option>
+                  <option value="retention_rate">Tỉ lệ giữ chân</option>
+                  <option value="trend">Điểm xu hướng</option>
+                  <option value="top">Điểm top (Wilson)</option>
+                  <option value="unlocks">Mở khoá tập (kỳ)</option>
+                  <option value="coins">Xu thu về (kỳ)</option>
+                  <option value="favorites">Yêu thích</option>
+                  <option value="reports">Báo lỗi mở</option>
+                  <option value="published_at">Ngày đăng</option>
+                  <option value="title">Tên phim</option>
+                </select>
+              </label>
+              <label>
+                <span class="small muted">Thứ tự</span>
+                <select id="dash-drama-dir">
+                  <option value="desc">Cao → Thấp</option>
+                  <option value="asc">Thấp → Cao</option>
+                </select>
+              </label>
+              <button type="button" class="btn btn-secondary" id="dash-export-dramas">Xuất CSV</button>
+            </div>
+            <p class="small muted" id="dash-dramas-meta" role="status"></p>
+            <div class="card admin-table-card">
+              <table class="admin-table dash-table">
+                <thead>
+                  <tr>
+                    <th>Bộ phim</th>
+                    <th class="num">Thời lượng xem</th>
+                    <th class="num">Lượt phát</th>
+                    <th class="num">Người xem</th>
+                    <th class="num">TB / TK</th>
+                    <th class="num">Xem hết</th>
+                    <th class="num">Giữ chân</th>
+                    <th class="num">Feed CTR</th>
+                    <th class="num">Mở khoá / Xu</th>
+                    <th class="num">Lỗi mở</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="dash-dramas-body"></tbody>
+              </table>
+            </div>
+            <div class="dash-pager">
+              <button type="button" class="btn btn-secondary" id="dash-dramas-prev" disabled>← Trước</button>
+              <button type="button" class="btn btn-secondary" id="dash-dramas-next" disabled>Sau →</button>
+            </div>
+          </div>
+
+          <div id="dash-episodes-view" hidden>
+            <div class="dash-card-head dash-ep-head">
+              <div>
+                <button type="button" class="btn btn-ghost admin-back" id="dash-ep-back">← Tất cả bộ phim</button>
+                <h2 id="dash-ep-title"></h2>
+                <p class="small muted" id="dash-ep-subtitle"></p>
+              </div>
+              <button type="button" class="btn btn-secondary" id="dash-export-episodes">Xuất CSV tập</button>
+            </div>
+            <div id="dash-ep-kpis" class="dash-kpi-grid dash-kpi-compact"></div>
+            <div class="dash-two-col">
+              <div class="card dash-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3 class="card-title">Phễu giữ chân theo tập (so với tập 1)</h3>
+                    <p class="small muted">Đỏ: tập miễn phí · Vàng: tập trả phí (paywall)</p>
+                  </div>
+                </div>
+                <div id="dash-ep-funnel-chart" class="dash-chart"></div>
+              </div>
+              <div class="card dash-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3 class="card-title">Thời lượng xem theo ngày</h3>
+                    <p class="small muted" id="dash-ep-daily-caption"></p>
+                  </div>
+                </div>
+                <div id="dash-ep-daily-chart" class="dash-chart"></div>
+              </div>
+            </div>
+            <div class="card admin-table-card">
+              <table class="admin-table dash-table">
+                <thead>
+                  <tr>
+                    <th>Tập</th>
+                    <th>Loại</th>
+                    <th class="num">Độ dài</th>
+                    <th class="num">Lượt phát (kỳ / tổng)</th>
+                    <th class="num">Người xem (TK / khách)</th>
+                    <th class="num">Thời lượng xem (kỳ / tổng)</th>
+                    <th class="num">Vị trí xem TB</th>
+                    <th class="num">Hoàn thành</th>
+                    <th class="num">Giữ chân vs T1</th>
+                    <th class="num">Mở khoá</th>
+                    <th class="num">Báo lỗi</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-episodes-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ---- 3. Performance & Latency hệ thống -->
+        <section id="dash-panel-system" class="dash-panel" hidden>
+          <div class="dash-filter-bar dash-sys-bar">
+            <label>
+              <span class="small muted">Cửa sổ latency</span>
+              <select id="dash-sys-hours">
+                <option value="6">6 giờ qua</option>
+                <option value="24" selected>24 giờ qua</option>
+                <option value="168">7 ngày qua</option>
+                <option value="720">30 ngày qua</option>
+              </select>
+            </label>
+            <div class="dash-sys-actions">
+              <span class="small muted" id="dash-probe-meta"></span>
+              <button type="button" class="btn btn-primary" id="dash-run-probe">Chạy kiểm tra live</button>
+            </div>
+          </div>
+
+          <div class="card dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h3 class="card-title">Kiểm tra sức khoẻ &amp; độ trễ trực tiếp (Live Probe)</h3>
+                <p class="small muted">Đo thực tế từ Edge Function <code>admin-health</code> tới PostgREST, Postgres, Auth, Video CDN và RTT từ trình duyệt.</p>
+              </div>
+              <span id="dash-probe-overall" class="admin-badge">Chưa chạy</span>
+            </div>
+            <div class="alert error" id="dash-probe-error" role="alert" hidden></div>
+            <div id="dash-probe-grid" class="dash-probe-grid"></div>
+          </div>
+
+          <div id="dash-latency-sources" class="dash-kpi-grid dash-kpi-compact"></div>
+
+          <div class="card dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h3 class="card-title">Biểu đồ độ trễ theo thời gian (ms)</h3>
+                <p class="small muted" id="dash-lat-caption"></p>
+              </div>
+              <div class="dash-pills" id="dash-lat-source-filter" role="group" aria-label="Nguồn latency">
+                <button type="button" class="dash-pill" data-source="all" aria-pressed="true">Tất cả (P50 / P95)</button>
+                <button type="button" class="dash-pill" data-source="edge" aria-pressed="false">Edge Functions</button>
+                <button type="button" class="dash-pill" data-source="web_rpc" aria-pressed="false">Web RPC</button>
+                <button type="button" class="dash-pill" data-source="web_video" aria-pressed="false">Video Player</button>
+                <button type="button" class="dash-pill" data-source="probe" aria-pressed="false">Live Probe</button>
+              </div>
+            </div>
+            <div id="dash-latency-chart" class="dash-chart"></div>
+          </div>
+
+          <div class="card admin-table-card dash-card">
+            <div class="dash-table-head">
+              <h3 class="card-title">Chi tiết độ trễ theo endpoint / sự kiện</h3>
+              <p class="small muted">Cảnh báo vàng khi P95 ≥ 1000 ms hoặc lỗi ≥ 1%; đỏ khi P95 ≥ 3000 ms hoặc lỗi ≥ 5%.</p>
+            </div>
+            <table class="admin-table dash-table">
+              <thead>
+                <tr>
+                  <th>Nguồn</th>
+                  <th>Endpoint / Sự kiện</th>
+                  <th class="num">Số mẫu</th>
+                  <th class="num">Lỗi</th>
+                  <th class="num">TB</th>
+                  <th class="num">P50</th>
+                  <th class="num">P95</th>
+                  <th class="num">P99</th>
+                  <th class="num">Max</th>
+                </tr>
+              </thead>
+              <tbody id="dash-latency-body"></tbody>
+            </table>
+          </div>
+
+          <div class="card dash-card">
+            <div class="dash-card-head">
+              <h3 class="card-title">Hiệu năng cơ sở dữ liệu (PostgreSQL)</h3>
+              <span class="small muted" id="dash-db-version"></span>
+            </div>
+            <div id="dash-db-kpis" class="dash-kpi-grid dash-kpi-compact"></div>
+          </div>
+
+          <div class="card admin-table-card dash-card">
+            <div class="dash-table-head">
+              <h3 class="card-title">Độ trễ hàng đợi &amp; Worker nền</h3>
+              <p class="small muted" id="dash-reco-freshness"></p>
+            </div>
+            <table class="admin-table dash-table">
+              <thead>
+                <tr>
+                  <th>Hàng đợi</th>
+                  <th class="num">Đang chờ</th>
+                  <th class="num">Đang gửi</th>
+                  <th class="num">Đã gửi (cửa sổ)</th>
+                  <th class="num">Lỗi (cửa sổ)</th>
+                  <th class="num">Độ trễ TB</th>
+                  <th class="num">Độ trễ P95</th>
+                  <th class="num">Chờ lâu nhất</th>
+                </tr>
+              </thead>
+              <tbody id="dash-workers-body"></tbody>
+            </table>
+          </div>
+
+          <div class="card admin-table-card dash-card">
+            <div class="dash-table-head">
+              <h3 class="card-title">Truy vấn SQL chậm nhất (pg_stat_statements)</h3>
+              <p class="small muted" id="dash-slow-note">Xếp theo thời gian thực thi trung bình (mean_exec_time).</p>
+            </div>
+            <table class="admin-table dash-table">
+              <thead>
+                <tr>
+                  <th>Truy vấn (đã ẩn tham số)</th>
+                  <th class="num">Lượt gọi</th>
+                  <th class="num">TB (ms)</th>
+                  <th class="num">Max (ms)</th>
+                  <th class="num">Tổng (ms)</th>
+                  <th class="num">Dòng/lượt</th>
+                  <th class="num">Cache hit</th>
+                </tr>
+              </thead>
+              <tbody id="dash-slow-body"></tbody>
+            </table>
+          </div>
+
+          <div class="card admin-table-card dash-card">
+            <div class="dash-table-head">
+              <h3 class="card-title">Top bảng lớn nhất trong DB</h3>
+            </div>
+            <table class="admin-table dash-table">
+              <thead>
+                <tr>
+                  <th>Bảng</th>
+                  <th class="num">Ước lượng dòng</th>
+                  <th class="num">Dead rows</th>
+                  <th class="num">Dung lượng</th>
+                  <th class="num">Seq scan</th>
+                  <th class="num">Idx scan</th>
+                  <th class="num">Tỉ lệ Index</th>
+                  <th>Autovacuum gần nhất</th>
+                </tr>
+              </thead>
+              <tbody id="dash-tables-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ---- 4. Người dùng, Doanh thu & Vận hành -->
+        <section id="dash-panel-business" class="dash-panel" hidden>
+          <div class="card dash-card">
+            <h3 class="card-title">Tổng quan người dùng</h3>
+            <div id="dash-users-kpis" class="dash-kpi-grid dash-kpi-compact"></div>
+          </div>
+
+          <div class="card dash-card">
+            <h3 class="card-title">Doanh thu &amp; Chuyển đổi</h3>
+            <div id="dash-revenue-kpis" class="dash-kpi-grid dash-kpi-compact"></div>
+            <div class="dash-two-col dash-mt">
+              <div>
+                <h4 class="dash-subtitle">Phễu đơn hàng T-Kassa (trong kỳ)</h4>
+                <div id="dash-order-funnel"></div>
+              </div>
+              <div>
+                <h4 class="dash-subtitle">Top gói bán chạy</h4>
+                <table class="admin-table dash-table">
+                  <thead>
+                    <tr><th>Gói</th><th>Loại</th><th class="num">Đơn</th><th class="num">Doanh thu</th></tr>
+                  </thead>
+                  <tbody id="dash-products-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card dash-card">
+            <h3 class="card-title">Tổng hợp vận hành</h3>
+            <div id="dash-ops-grid" class="dash-ops-grid"></div>
+          </div>
+        </section>
+      </div>
+
       <!-- ================================ сериалы -->
-      <div id="view-dramas" role="tabpanel">
+      <div id="view-dramas" role="tabpanel" hidden>
         <div class="admin-toolbar">
           <button type="button" class="btn btn-primary" id="drama-new">Добавить сериал</button>
         </div>

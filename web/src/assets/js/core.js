@@ -5,6 +5,7 @@
 // - the browser gets only the public anon key; prices, orders and VIP are decided by the server;
 // - redirects go only to paths on this site (safeNext) or to the T-Bank payment form (isPaymentUrl).
 import { disableBrowserPush, syncPushIdentity } from './push-client.js';
+import { initTelemetry, perfNow, recordRpcMetric } from './telemetry.js';
 
 export const cfg = window.SITE_CONFIG;
 
@@ -16,6 +17,8 @@ export const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_AN
     detectSessionInUrl: false,
   },
 });
+
+initTelemetry(cfg, sb);
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -174,9 +177,16 @@ export async function loadProducts(kinds) {
 
 // throws the PostgREST error with its HTTP status (401 = the session is no longer valid)
 export async function rpc(name, params) {
-  const { data, error, status } = await sb.rpc(name, params);
-  if (error) throw Object.assign(error, { status });
-  return data;
+  const started = perfNow();
+  try {
+    const { data, error, status } = await sb.rpc(name, params);
+    recordRpcMetric(name, perfNow() - started, Boolean(error && (!status || status >= 500)));
+    if (error) throw Object.assign(error, { status });
+    return data;
+  } catch (err) {
+    if (err && !('status' in err)) recordRpcMetric(name, perfNow() - started, true);
+    throw err;
+  }
 }
 
 // Server-side consent log (152-FZ art. 9 part 3: the operator must be able to prove consent).

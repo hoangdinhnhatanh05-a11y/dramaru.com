@@ -20,6 +20,7 @@
 //   LocalTestDEMO/local-test-password trên rest-api-test; DEMO thật vẫn phải gọi ngân hàng.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { withEdgeTelemetry } from '../_shared/telemetry.ts';
 import {
   applyPaymentStatus,
   buildReceipt,
@@ -211,7 +212,7 @@ async function checkPayment(cfg: TkassaConfig, asUser: SupabaseClient, userId: s
   return await orderState(asUser, orderId);
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withEdgeTelemetry('tkassa-init', admin, async (req) => {
   if (req.method === 'OPTIONS') return json({});
   if (req.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   try {
@@ -253,4 +254,4 @@ Deno.serve(async (req) => {
     console.error('tkassa-init', e);
     return json({ error: (e as Error).message }, status);
   }
-});
+}));

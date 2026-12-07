@@ -18,6 +18,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { presignPutUrl } from '../_shared/s3-presign.ts';
 import { publicCoverUrl } from '../_shared/cover-url.mjs';
+import { withEdgeTelemetry } from '../_shared/telemetry.ts';
 
 const admin = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -126,7 +127,7 @@ async function videoDir(dramaId: string, title: string) {
   return `videos/${slugify(title)}`;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withEdgeTelemetry('admin-upload', admin, async (req) => {
   try {
     await requireAdmin(req);
     if (!keyId || !secretKey || !videoBucket) throw new HttpError(500, 'UPLOAD_NOT_CONFIGURED');
@@ -188,4 +189,4 @@ Deno.serve(async (req) => {
     console.error('admin-upload', e);
     return json({ error: (e as Error).message }, status);
   }
-});
+}));

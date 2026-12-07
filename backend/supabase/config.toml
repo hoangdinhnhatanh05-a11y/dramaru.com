@@ -422,6 +422,11 @@ verify_jwt = true
 [functions.admin-upload]
 verify_jwt = true
 
+# admin-health đo độ trễ live (PostgREST, Postgres, Auth, CDN) cho tab Dashboard trên /admin/
+# (tự kiểm tra admin_users + MFA aal2).
+[functions.admin-health]
+verify_jwt = true
+
 # hls phát playlist/phụ đề cho trình phát video (không gửi được JWT): link có chữ ký
 # exp/sig do database cấp cho tập đã mở khoá, hàm SQL hls_playlist() tự kiểm tra.
 [functions.hls]

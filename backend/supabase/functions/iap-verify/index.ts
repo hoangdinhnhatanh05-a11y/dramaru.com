@@ -14,6 +14,7 @@
 //   IAP_ALLOW_UNVERIFIED=true  -> CHỈ dùng khi chạy thử trên máy, bỏ qua bước hỏi cửa hàng
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { withEdgeTelemetry } from '../_shared/telemetry.ts';
 import { decodeJwt, importPKCS8, SignJWT } from 'npm:jose@5.9.6';
 
 type Verified = {
@@ -197,7 +198,7 @@ async function grant(userId: string, platform: string, v: Verified) {
   return data;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withEdgeTelemetry('iap-verify', admin, async (req) => {
   try {
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
     const { data: { user } } = await admin.auth.getUser(jwt);
@@ -246,4 +247,4 @@ Deno.serve(async (req) => {
     console.error('iap-verify', e);
     return json({ error: (e as Error).message }, status);
   }
-});
+}));

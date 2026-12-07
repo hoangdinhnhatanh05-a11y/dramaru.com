@@ -13,6 +13,7 @@ import { PlaybackEngagement } from './playback-engagement.js';
 import { resumeSeconds, resumeTarget } from './watch-state.js';
 import { initEpisodeReport } from './episode-report.js';
 import { initCoinUnlock } from './coin-unlock.js';
+import { flushMetrics, perfNow, recordGuestWatch, recordVideoMetric } from './telemetry.js';
 
 const params = new URLSearchParams(location.search);
 const id = params.get('id') ?? '';
@@ -48,6 +49,13 @@ let pendingProgress = null;
 let savingProgress = false;
 let retryProgress = false;
 let recoveryPosition = 0;
+let mediaAttachAt = null;
+let mediaIsHls = false;
+let mediaLoadLogged = false;
+let playRequestAt = null;
+let startupLogged = false;
+let rebufferStartAt = null;
+let guestReportedPlayed = 0;
 const ageOverlay = $('#age-overlay');
 
 // Dubbed episodes: play_url is an HLS master playlist with one audio track per language
@@ -297,10 +305,29 @@ async function requestPlay() {
 video.addEventListener('play', () => {
   if (!playbackAllowed()) { suspendPlayback(); return; }
   paused.hidden = true;
+  if (!startupLogged && playRequestAt === null) playRequestAt = perfNow();
 });
 
+function reportGuestWatchDelta(force = false) {
+  if (user || !activeEpisode) return;
+  const delta = Math.floor(engagement.played - guestReportedPlayed);
+  if (delta <= 0) return;
+  if (!force && delta < 10) return;
+  guestReportedPlayed += delta;
+  recordGuestWatch(activeEpisode.vid, delta);
+  if (force) flushMetrics();
+}
+
 function stopVideo() {
+  reportGuestWatchDelta(true);
   engagement = new PlaybackEngagement();
+  guestReportedPlayed = 0;
+  mediaAttachAt = null;
+  mediaIsHls = false;
+  mediaLoadLogged = false;
+  playRequestAt = null;
+  startupLogged = false;
+  rebufferStartAt = null;
   // Detach the episode before pause/load events: their old time must never be
   // saved against the episode being opened next.
   activeEpisode = null;
@@ -324,10 +351,18 @@ function stopVideo() {
 // streams, so canPlayType alone is not a reliable test.
 function attach(url) {
   const isHls = /\.m3u8$/i.test(new URL(url).pathname);
+  mediaAttachAt = perfNow();
+  mediaIsHls = isHls;
+  mediaLoadLogged = false;
+  startupLogged = false;
+  rebufferStartAt = null;
   if (isHls && window.Hls?.isSupported()) {
     hls = new window.Hls({ enableWorker: false });
     hls.on(window.Hls.Events.ERROR, (_, data) => {
-      if (data.fatal) showError();
+      if (data.fatal) {
+        recordVideoMetric('hls_fatal', mediaAttachAt != null ? perfNow() - mediaAttachAt : 0, true);
+        showError();
+      }
     });
     hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, applyAudio);
     hls.loadSource(url);
@@ -435,7 +470,13 @@ function playWhenReady() {
 }
 
 // native HLS (Safari) lists the audio tracks once the metadata is in
-video.addEventListener('loadedmetadata', () => { if (activeEpisode && !hls) applyAudio(); });
+video.addEventListener('loadedmetadata', () => {
+  if (activeEpisode && !mediaLoadLogged && mediaAttachAt != null) {
+    mediaLoadLogged = true;
+    recordVideoMetric('media_load', perfNow() - mediaAttachAt, false);
+  }
+  if (activeEpisode && !hls) applyAudio();
+});
 video.addEventListener('loadedmetadata', () => {
   if (!activeEpisode || pendingSeek === null) return;
   const seconds = resumeSeconds(pendingSeek, video.duration);
@@ -524,15 +565,33 @@ video.addEventListener('ended', () => {
   goNext();
 });
 video.addEventListener('error', () => {
-  if (video.getAttribute('src')) showError();
+  if (video.getAttribute('src')) {
+    recordVideoMetric('playback_error', mediaAttachAt != null ? perfNow() - mediaAttachAt : 0, true);
+    showError();
+  }
 });
 
 // Age mark appears immediately; a play is counted only after five actual seconds.
 video.addEventListener('playing', () => {
   if (!playbackAllowed()) { suspendPlayback(); return; }
+  const now = perfNow();
+  if (!startupLogged) {
+    const base = playRequestAt ?? mediaAttachAt;
+    if (base != null) recordVideoMetric(mediaIsHls ? 'startup_hls' : 'startup_mp4', now - base, false);
+    startupLogged = true;
+    playRequestAt = null;
+  } else if (rebufferStartAt != null) {
+    recordVideoMetric('rebuffer', now - rebufferStartAt, false);
+    rebufferStartAt = null;
+  }
   const e = activeEpisode;
   if (e && ageShown !== e.vid) { ageShown = e.vid; flashAgeMark(); }
-  engagement.sample(video.currentTime, performance.now(), true, video.playbackRate || 1);
+  engagement.sample(video.currentTime, now, true, video.playbackRate || 1);
+});
+video.addEventListener('waiting', () => {
+  if (startupLogged && !video.paused && !video.seeking && rebufferStartAt === null) {
+    rebufferStartAt = perfNow();
+  }
 });
 for (const event of ['pause', 'waiting', 'seeking', 'ratechange', 'emptied']) {
   video.addEventListener(event, () => engagement.discontinuity());
@@ -543,8 +602,12 @@ video.addEventListener('timeupdate', () => {
       !video.paused && !video.seeking && !document.hidden, video.playbackRate || 1)) {
     sb.rpc('record_play', { p_episode_id: activeEpisode.vid }).then(() => {}, () => {});
   }
+  reportGuestWatchDelta(false);
 });
-document.addEventListener('visibilitychange', () => engagement.discontinuity());
+document.addEventListener('visibilitychange', () => {
+  engagement.discontinuity();
+  if (document.hidden) reportGuestWatchDelta(true);
+});
 function saveProgress(force) {
   if (!user || !drama || !activeEpisode || !mediaReady || restoring || !video.currentTime) return;
   if (!force && Date.now() - lastSaved < 10000) return;
@@ -579,7 +642,7 @@ async function flushProgress(retry = false) {
   }
 }
 video.addEventListener('timeupdate', () => saveProgress(false));
-video.addEventListener('pause', () => saveProgress(true));
+video.addEventListener('pause', () => { rebufferStartAt = null; reportGuestWatchDelta(true); saveProgress(true); });
 
 window.addEventListener('popstate', () => {
   const back = Number.parseInt(new URLSearchParams(location.search).get('ep'), 10) || 1;

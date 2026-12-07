@@ -11,6 +11,7 @@
 // trình duyệt từ chối Access-Control-Allow-Origin bị lặp.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { withEdgeTelemetry } from '../_shared/telemetry.ts';
 
 const admin = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -33,7 +34,7 @@ const reply = (status: number, body: string | null, type = 'text/plain; charset=
     },
   });
 
-Deno.serve(async (req) => {
+Deno.serve(withEdgeTelemetry('hls', admin, async (req) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return reply(405, 'METHOD_NOT_ALLOWED');
 
   const url = new URL(req.url);
@@ -64,4 +65,4 @@ Deno.serve(async (req) => {
 
   const type = file.endsWith('.vtt') ? 'text/vtt; charset=utf-8' : 'application/vnd.apple.mpegurl';
   return reply(200, req.method === 'HEAD' ? null : data, type);
-});
+}));

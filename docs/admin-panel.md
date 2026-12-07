@@ -3,6 +3,7 @@
 Trang này dành cho chủ app: mở `https://<tên miền>/admin/` (máy mình: `http://127.0.0.1:8080/admin/`),
 đăng nhập bằng email quản trị (mã 6 số như người xem thường) rồi:
 
+- **Dashboard** (tiếng Việt, mở mặc định): tổng quan KPI (thời lượng xem, người xem, lượt phát, DAU/WAU/MAU, VIP, doanh thu T-Kassa/IAP, độ trễ API P95), báo cáo hiệu quả bộ phim & drill-down từng tập (phễu giữ chân vs tập 1, đánh dấu paywall, xuất CSV), performance & latency hệ thống (Live Probe qua edge function `admin-health`, histogram P50/P95/P99 theo giờ, thống kê PostgreSQL, `pg_stat_statements`, độ trễ hàng đợi email/push), và cảnh báo vận hành.
 - **Сериалы**: thêm / sửa / xóa phim (tên, mô tả, poster, hướng video, số tập miễn phí, giá xu, tag, banner, ẩn-hiện).
 - **Серии**: thêm tập — chọn file video trên máy, trang tự tải lên bucket `dramaru-video` với thanh tiến độ,
   tự đo thời lượng, tự chụp ảnh bìa từ giây thứ 1 và tải lên bucket `dramaru-covers`. Có thể nhập link
@@ -125,6 +126,12 @@ cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
   `backend/tests/episode-reports.mjs` (mã TOTP thật với Auth local), `web/tests/admin.test.mjs`.
 - Trang: `web/src/pages/admin.html` + `web/src/assets/js/admin.js` (tiến độ qua XHR, ảnh bìa vẽ từ
   `<video>` lên canvas), không dùng innerHTML, dữ liệu chỉ qua `textContent` như các trang khác.
+  Tab **Dashboard**: `web/src/assets/js/admin-dashboard.js` (biểu đồ SVG thuần, tuân thủ CSP `style-src 'self'`),
+  telemetry web nhẹ `web/src/assets/js/telemetry.js` (không lưu PII, tự tắt trên `/admin/`),
+  edge function live probe `backend/supabase/functions/admin-health/` + `_shared/telemetry.ts`,
+  migration `backend/supabase/migrations/20261207000100_admin_dashboard.sql` (`system_metric_hourly`
+  histogram 16 bucket, `episode_daily_stats` + backfill từ `episode_views`, 4 RPC `admin_dashboard_*`
+  đòi `aal2`). Kiểm tra: `backend/tests/admin-dashboard.sql` và `web/tests/dashboard.test.mjs`.
   Tab «Приложение» và «Удаление аккаунтов»: `admin-app-config.js`, `admin-deletions.js`, RPC trong
   migration `20261111000300_admin_app_ops.sql`. Kiểm tra: `backend/tests/admin-app-ops.sql` và
   `web/tests/admin.test.mjs`.

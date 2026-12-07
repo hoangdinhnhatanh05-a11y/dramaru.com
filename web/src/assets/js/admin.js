@@ -9,6 +9,7 @@
 
 import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETWORK_TEXT, initHeader } from './core.js';
 
+import { initDashboard, loadDashboard, setDashboardActive } from './admin-dashboard.js';
 import { initReports, loadReports } from './admin-reports.js';
 import { initAppConfig, loadAppConfig } from './admin-app-config.js';
 import { initDeletions, loadDeletions } from './admin-deletions.js';
@@ -63,6 +64,8 @@ async function init() {
   renderDramas();
   loadSettings();
   wire();
+  setDashboardActive(true);
+  loadDashboard();
 }
 
 function denied(text) {
@@ -75,17 +78,28 @@ function denied(text) {
 // ---------------------------------------------------------------- вкладки
 
 function wire() {
+  const tabs = document.querySelectorAll('.admin-tab');
+  const loaders = {
+    dashboard: loadDashboard,
+    reports: loadReports,
+    app: loadAppConfig,
+    push: loadPush,
+    deletions: loadDeletions,
+  };
+  const activateTab = (view) => {
+    const target = [...tabs].find((t) => t.dataset.view === view);
+    if (!target) return;
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t === target)));
+    for (const t of tabs) $(`#view-${t.dataset.view}`).hidden = t !== target;
+    setDashboardActive(view === 'dashboard');
+    loaders[view]?.();
+  };
+  initDashboard({ onNavigateTab: activateTab });
   initReports();
   initAppConfig();
   initDeletions();
   initPush(() => dramas);
-  const loaders = { reports: loadReports, app: loadAppConfig, push: loadPush, deletions: loadDeletions };
-  const tabs = document.querySelectorAll('.admin-tab');
-  tabs.forEach((tab) => tab.addEventListener('click', () => {
-    tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
-    for (const t of tabs) $(`#view-${t.dataset.view}`).hidden = t !== tab;
-    loaders[tab.dataset.view]?.();
-  }));
+  tabs.forEach((tab) => tab.addEventListener('click', () => activateTab(tab.dataset.view)));
 
   $('#drama-new').addEventListener('click', () => openDramaDialog(null));
   $('#drama-cancel').addEventListener('click', () => $('#drama-dialog').close());

@@ -11,6 +11,7 @@
 // https://developer.tbank.ru/eacq/intro/developer/notification/
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { withEdgeTelemetry } from '../_shared/telemetry.ts';
 import {
   applyPaymentStatus,
   isUuid,
@@ -30,7 +31,7 @@ const admin = createClient(
 const reply = (body: string, status = 200) =>
   new Response(body, { status, headers: { 'Content-Type': 'text/plain' } });
 
-Deno.serve(async (req) => {
+Deno.serve(withEdgeTelemetry('tkassa-notify', admin, async (req) => {
   if (req.method !== 'POST') return reply('METHOD_NOT_ALLOWED', 405);
 
   const cfg = tkassaConfig();
@@ -90,4 +91,4 @@ Deno.serve(async (req) => {
     console.error('tkassa-notify', orderId, status, e);
     return reply('ERROR', 500);
   }
-});
+}));
