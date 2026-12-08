@@ -161,6 +161,31 @@ class _FeedViewState extends State<FeedView> {
     }
   }
 
+  void _notInterested(VideoController controller) {
+    final id = controller.dramaMeta?.dramaId;
+    if (id == null || id.isEmpty) return;
+    if (_exposure?.dramaId == id) {
+      _exposure!.hide();
+    } else {
+      _signals.add(id, 'hide');
+    }
+    unawaited(_signals.flush());
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.l10n.feedNotInterestedDone)),
+        );
+    }
+    if (_index + 1 < _playerController.videoCount &&
+        _pageController.hasClients) {
+      unawaited(_pageController.nextPage(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      ));
+    }
+  }
+
   void _onRecommendationsChanged() {
     if (!mounted) return;
     _saveFeedProgress(force: true);
@@ -463,7 +488,11 @@ class _FeedViewState extends State<FeedView> {
                           _playerController.getVideoControllerByIndex(idx)!;
                       return VerticalVideoPage(
                           key: ObjectKey(controller),
-                          videoController: controller);
+                          videoController: controller,
+                          onNotInterested: account.isRegistered &&
+                                  consent.recommendationsEnabled.value
+                              ? () => _notInterested(controller)
+                              : null);
                     }),
                 Positioned(
                     top: MediaQuery.paddingOf(context).top + 8,

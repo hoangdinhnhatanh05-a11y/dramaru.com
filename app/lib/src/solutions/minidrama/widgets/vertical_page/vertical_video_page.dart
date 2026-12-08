@@ -25,7 +25,8 @@ class VerticalVideoPage extends StatefulWidget {
       this.showLeading = true,
       this.showRecommend = true,
       this.showLeadingAvatar = true,
-      this.showPausedInfo = false});
+      this.showPausedInfo = false,
+      this.onNotInterested});
   final VideoController videoController;
 
   // the player: while paused, the title and synopsis
@@ -34,6 +35,7 @@ class VerticalVideoPage extends StatefulWidget {
   final bool showLeading;
   final bool showRecommend;
   final bool showLeadingAvatar;
+  final VoidCallback? onNotInterested;
 
   @override
   State<VerticalVideoPage> createState() => _VerticalVideoPageState();
@@ -178,12 +180,26 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
                 right: 0,
                 bottom: 54.w,
                 child: SizedBox(
-                    height: videoController.hasSubtitles ? 270.w : 200.w,
+                    height: (videoController.hasSubtitles ? 270.w : 200.w) +
+                        (widget.onNotInterested != null ? 60.w : 0),
                     width: 56.w,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        if (widget.onNotInterested != null)
+                          IconButton(
+                            key: const Key('feed-not-interested'),
+                            tooltip: context.l10n.feedNotInterested,
+                            padding: EdgeInsets.zero,
+                            constraints: BoxConstraints.tightFor(
+                                width: 44.w, height: 44.w),
+                            icon: Icon(Icons.not_interested,
+                                color: Colors.white, size: 40.w),
+                            onPressed: widget.onNotInterested,
+                          ),
+                        if (widget.onNotInterested != null)
+                          SizedBox(height: 14.w),
                         // CC like YouTube: on = subtitles show by themselves
                         // on this and every next episode that has them
                         if (videoController.hasSubtitles)

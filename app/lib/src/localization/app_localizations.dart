@@ -2091,6 +2091,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Цена изменилась. Проверьте новую цену и нажмите ещё раз.'**
   String get unlockPriceChanged;
+
+  /// No description provided for @feedNotInterested.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не интересно'**
+  String get feedNotInterested;
+
+  /// No description provided for @feedNotInterestedDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Покажем меньше похожего'**
+  String get feedNotInterestedDone;
 }
 
 class _AppLocalizationsDelegate

@@ -1359,4 +1359,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get unlockPriceChanged =>
       'Цена изменилась. Проверьте новую цену и нажмите ещё раз.';
+
+  @override
+  String get feedNotInterested => 'Не интересно';
+
+  @override
+  String get feedNotInterestedDone => 'Покажем меньше похожего';
 }
