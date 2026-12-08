@@ -59,16 +59,18 @@ let guestReportedPlayed = 0;
 const ageOverlay = $('#age-overlay');
 
 // Dubbed episodes: play_url is an HLS master playlist with one audio track per language
-// (audio_tracks); subtitles (WebVTT, subtitles[].url) are separate files. Each account's
-// preferred language (default 'ru') and subtitles switch (default on) are stored in the DB via
-// get_my_media_language / set_my_media_language and cached per user in localStorage.
-// Subtitles are switched in the browser's own controls (Chrome: the ⋮ menu, Firefox/Safari: their
-// subtitles button), which appear once the episode's <track> is attached; key "c" like YouTube.
+// (audio_tracks); subtitles (WebVTT, subtitles[].url) are separate files. Subtitles are always
+// shown (browser controls cannot hide them), and the subtitle language is chosen separately from
+// the dub language. Each account's preferred dub and subtitle languages (default 'ru') are stored
+// in the DB via get_my_media_language / set_my_media_language and cached per user in localStorage.
 const langTools = $('#lang-tools');
+const audioLangRow = $('#audio-lang-row');
 const langSelect = $('#audio-lang');
+const subtitleLangRow = $('#subtitle-lang-row');
+const subtitleSelect = $('#subtitle-lang');
 const DEFAULT_LANG = 'ru';
 const LANG_KEY = 'media_audio_lang';
-const SUBS_KEY = 'media_subtitles_on';
+const SUB_LANG_KEY = 'media_subtitle_lang';
 let subsUrl = null;
 let subsRevision = 0;
 
@@ -84,36 +86,50 @@ function savePref(base, value) {
 function preferredLang() {
   return pref(LANG_KEY) || DEFAULT_LANG;
 }
-function subtitlesWanted() {
-  return pref(SUBS_KEY) !== '0';
+function preferredSubtitleLang() {
+  return pref(SUB_LANG_KEY) || pref(LANG_KEY) || DEFAULT_LANG;
 }
-function saveRemoteLang({ lang = null, subtitlesOn = null }) {
+function saveRemoteLang({ lang = null, subtitleLang = null }) {
   if (!user || user.is_anonymous) return;
-  rpc('set_my_media_language', { p_lang: lang, p_subtitles_on: subtitlesOn }).catch(() => {});
+  rpc('set_my_media_language', { p_lang: lang, p_subtitle_lang: subtitleLang }).catch(() => {});
 }
 
-// the chosen language (default 'ru') if the episode has it, else its default track
+// the chosen dub language (default 'ru') if the episode has it, else its default track
 function currentTrack(e) {
   const tracks = e?.audio_tracks ?? [];
   const want = preferredLang();
   return tracks.find((t) => t.lang === want) ?? tracks.find((t) => t.default) ?? tracks[0] ?? null;
 }
 
-// subtitles of the chosen language if available, else the language being heard
+// subtitles of the chosen subtitle language, else the heard track's language, else default 'ru', else first
 function currentSubtitles(e) {
   const subs = (e?.subtitles ?? []).filter((s) => s.url);
-  const want = preferredLang();
-  const trackLang = currentTrack(e)?.lang;
-  return subs.find((s) => s.lang === want) ?? subs.find((s) => s.lang === trackLang) ?? null;
+  if (!subs.length) return null;
+  const candidates = [preferredSubtitleLang(), currentTrack(e)?.lang, DEFAULT_LANG].filter(Boolean);
+  for (const want of candidates) {
+    const hit = subs.find((s) => s.lang === want);
+    if (hit) return hit;
+  }
+  return subs[0];
 }
 
 function renderLanguage(e) {
   const tracks = e?.audio_tracks ?? [];
+  const subs = (e?.subtitles ?? []).filter((s) => s.url);
   const playable = Boolean(e && !e.vip && e.play_url);
-  langTools.hidden = !playable || tracks.length < 2;
-  if (langTools.hidden) return;
-  const cur = currentTrack(e);
-  fill(langSelect, tracks.map((t) => h('option', { value: t.lang, selected: t.lang === cur?.lang }, t.name)));
+  const showAudio = playable && tracks.length >= 2;
+  const showSubs = playable && subs.length >= 2;
+  audioLangRow.hidden = !showAudio;
+  subtitleLangRow.hidden = !showSubs;
+  langTools.hidden = !showAudio && !showSubs;
+  if (showAudio) {
+    const cur = currentTrack(e);
+    fill(langSelect, tracks.map((t) => h('option', { value: t.lang, selected: t.lang === cur?.lang }, t.name)));
+  }
+  if (showSubs) {
+    const curSub = currentSubtitles(e);
+    fill(subtitleSelect, subs.map((s) => h('option', { value: s.lang, selected: s.lang === curSub?.lang }, s.name)));
+  }
 }
 
 // hls.js: the audio track of the chosen language (NAME/LANGUAGE of the master playlist)
@@ -147,17 +163,15 @@ function subtitlesTrack() {
 
 function showSubtitles() {
   const track = subtitlesTrack();
-  if (track) track.mode = subtitlesWanted() ? 'showing' : 'hidden';
+  if (track) track.mode = 'showing';
 }
 
 // The .vtt comes from the API (CORS allowed) and is shown from a blob: URL, so the <video> needs no
-// crossorigin attribute (the CDN of single-file episodes sends no CORS headers). It is attached even
-// when subtitles are off, so the browser's controls offer to turn them on.
+// crossorigin attribute (the CDN of single-file episodes sends no CORS headers).
 async function applySubtitles() {
   clearSubtitles();
   const revision = subsRevision;
   const e = activeEpisode;
-  const lang = currentTrack(e)?.lang;
   const sub = currentSubtitles(e);
   if (!sub) return;
   try {
@@ -166,7 +180,7 @@ async function applySubtitles() {
     const text = await res.text();
     if (revision !== subsRevision || e !== activeEpisode || !text.startsWith('WEBVTT')) return;
     subsUrl = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
-    video.append(h('track', { kind: 'subtitles', srclang: lang, label: sub.name, src: subsUrl }));
+    video.append(h('track', { kind: 'subtitles', srclang: sub.lang, label: sub.name, src: subsUrl, default: true }));
     showSubtitles();
   } catch {
     // subtitles are optional: the episode keeps playing without them
@@ -178,32 +192,19 @@ langSelect.addEventListener('change', () => {
   savePref(LANG_KEY, lang);
   saveRemoteLang({ lang });
   applyAudio();
+  renderLanguage(activeEpisode);
   applySubtitles();
 });
-// on = subtitles show by themselves on this and every next episode that has them; turning them on
-// or off in the browser's controls is remembered the same way
+subtitleSelect.addEventListener('change', () => {
+  const subtitleLang = subtitleSelect.value;
+  savePref(SUB_LANG_KEY, subtitleLang);
+  saveRemoteLang({ subtitleLang });
+  applySubtitles();
+});
+// Subtitles stay on: if the browser's own controls attempt to hide the track, restore showing.
 video.textTracks?.addEventListener('change', () => {
   const track = subtitlesTrack();
-  if (!track) return;
-  const on = track.mode === 'showing';
-  if (on !== subtitlesWanted()) {
-    savePref(SUBS_KEY, on ? '1' : '0');
-    saveRemoteLang({ subtitlesOn: on });
-  }
-});
-function toggleCc() {
-  const next = !subtitlesWanted();
-  savePref(SUBS_KEY, next ? '1' : '0');
-  saveRemoteLang({ subtitlesOn: next });
-  showSubtitles();
-}
-// "c" like YouTube, unless the viewer is typing somewhere
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'c' && event.key !== 'C' && event.key !== 'с' && event.key !== 'С') return;
-  if (event.ctrlKey || event.metaKey || event.altKey || !subtitlesTrack()) return;
-  if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]')) return;
-  event.preventDefault();
-  toggleCc();
+  if (track && track.mode !== 'showing') track.mode = 'showing';
 });
 
 // 436-FZ: the age mark in a corner of the frame for the first 5 seconds of every episode, at least
@@ -751,7 +752,7 @@ async function start() {
     const seasonList = found ? await loadSeasons(found.seasonGroup).catch(() => []) : [];
     if(request!==navigation)return;
     if (mediaPref?.lang) savePref(LANG_KEY, mediaPref.lang);
-    if (typeof mediaPref?.subtitles_on === 'boolean') savePref(SUBS_KEY, mediaPref.subtitles_on ? '1' : '0');
+    if (mediaPref?.subtitle_lang) savePref(SUB_LANG_KEY, mediaPref.subtitle_lang);
     drama=found; episodes=list; follow=following; seasons=seasonList;
   } catch {
     if(request!==navigation)return;

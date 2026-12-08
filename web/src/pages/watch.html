@@ -32,8 +32,14 @@
       </div>
       <div class="player-tools">
         <div class="player-lang" id="lang-tools" hidden>
-          <label for="audio-lang">Язык озвучки</label>
-          <select id="audio-lang"></select>
+          <span class="player-lang-item" id="audio-lang-row">
+            <label for="audio-lang">Язык озвучки</label>
+            <select id="audio-lang"></select>
+          </span>
+          <span class="player-lang-item" id="subtitle-lang-row">
+            <label for="subtitle-lang">Язык субтитров</label>
+            <select id="subtitle-lang"></select>
+          </span>
         </div>
         <button type="button" class="btn btn-ghost" id="report-open" disabled>Сообщить о проблеме</button>
         <p class="small muted" id="report-status" role="status" hidden></p>
