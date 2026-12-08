@@ -152,6 +152,12 @@ void main() {
               ];
             case 'get_my_wallet':
               response = {'coins': 0, 'is_vip': isMember(owner)};
+            case 'get_my_media_language':
+              response = {
+                'lang': 'ru',
+                'subtitles_on': true,
+                'registered': isMember(owner),
+              };
             case 'get_my_consents':
               response = <Object>[];
             case 'is_favorite':
