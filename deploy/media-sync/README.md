@@ -66,8 +66,9 @@ sau, tập đó được xử lý lại và có thêm ngôn ngữ mới. Video k
 - Edge Function `hls` chuyển request sang hàm SQL `hls_playlist()`. Hàm này kiểm tra chữ ký,
   rồi thay `{{URI}}` trong playlist bằng link CDN đã ký.
 - App và web nhận thêm `audio_tracks` và `subtitles` trong dữ liệu tập:
-  - chọn ngôn ngữ = chọn track âm thanh, đổi ngay mà không tải lại video;
-  - phụ đề là file VTT riêng, người xem bật hoặc tắt.
+  - chọn ngôn ngữ lồng tiếng = chọn track âm thanh, đổi ngay mà không tải lại video;
+  - phụ đề là file VTT riêng, luôn bật (không có nút tắt) và người xem chọn ngôn ngữ phụ đề độc lập với ngôn ngữ lồng tiếng;
+  - cả hai lựa chọn được lưu theo từng tài khoản (`profiles.media_lang`, `profiles.subtitle_lang`, mặc định `'ru'`).
 - App cũ chưa có nút chọn ngôn ngữ vẫn phát được: chúng nghe track mặc định (tiếng Nga).
 
 ## Vận hành trên server

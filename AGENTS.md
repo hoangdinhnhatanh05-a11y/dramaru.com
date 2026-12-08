@@ -49,6 +49,7 @@ cd app && flutter run --dart-define-from-file=env/local.json
 - 152-ФЗ: neither the app nor the web may call foreign hosts at runtime, and no third-party CDNs. JS libraries are copied into `dist`. All URLs come from `SITE_URL`/`SUPABASE_URL`.
 - 168-ФЗ: user-facing Russian copy uses Cyrillic words («ВИП», «почта»), not Latin.
 - Web XSS policy: insert data with `textContent`, never `innerHTML`. Strict CSP with no inline scripts.
+- Subtitles are always on (no off switch in app or web); viewers choose the subtitle language separately from the dub language (`profiles.subtitle_lang`, `set_my_media_language(p_lang, p_subtitle_lang)`).
 - Never put the `service_role`/`sb_secret_` key, T-Kassa password or SMTP credentials in `web/config*.json` or `app/env/*.json`. `web/build.mjs` rejects them and scans its output for them.
 
 ## App specifics
