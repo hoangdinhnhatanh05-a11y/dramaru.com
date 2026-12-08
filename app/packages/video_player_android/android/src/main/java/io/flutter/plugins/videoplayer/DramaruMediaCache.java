@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @OptIn(markerClass = UnstableApi.class)
 final class DramaruMediaCache {
@@ -27,8 +28,20 @@ final class DramaruMediaCache {
 
   @Nullable private static SimpleCache instance;
   private static boolean failed;
+  private static final AtomicBoolean warmStarted = new AtomicBoolean(false);
 
   private DramaruMediaCache() {}
+
+  static void warmAsync(@NonNull Context context) {
+    if (!warmStarted.compareAndSet(false, true)) {
+      return;
+    }
+    Context app = context.getApplicationContext();
+    final Context target = app != null ? app : context;
+    Thread thread = new Thread(() -> get(target), "dramaru-cache-init");
+    thread.setDaemon(true);
+    thread.start();
+  }
 
   @Nullable
   static synchronized SimpleCache get(@NonNull Context context) {
@@ -46,7 +59,9 @@ final class DramaruMediaCache {
               dir,
               new LeastRecentlyUsedCacheEvictor(MAX_BYTES),
               new StandaloneDatabaseProvider(app));
-      Log.i(TAG, "ready: " + dir.getAbsolutePath() + " max 256 MB");
+      if (Log.isLoggable(TAG, Log.INFO)) {
+        Log.i(TAG, "ready: " + dir.getAbsolutePath() + " max 256 MB");
+      }
       return instance;
     } catch (RuntimeException e) {
       failed = true;
@@ -58,9 +73,11 @@ final class DramaruMediaCache {
   @NonNull
   static DataSource.Factory wrap(
       @NonNull Context context, @NonNull DataSource.Factory upstream) {
+    DataSource.Factory directFactory =
+        () -> DramaruPlaylistMemoryCache.shared().wrap(upstream.createDataSource());
     SimpleCache cache = get(context);
     if (cache == null) {
-      return upstream;
+      return directFactory;
     }
     CacheDataSource.Factory cached =
         new CacheDataSource.Factory()
@@ -76,21 +93,25 @@ final class DramaruMediaCache {
                 new CacheDataSource.EventListener() {
                   @Override
                   public void onCachedBytesRead(long cacheSizeBytes, long cachedBytesRead) {
-                    Log.d(
-                        TAG,
-                        "hit "
-                            + cachedBytesRead
-                            + " B (cache "
-                            + (cacheSizeBytes >> 10)
-                            + " KB)");
+                    if (Log.isLoggable(TAG, Log.DEBUG)) {
+                      Log.d(
+                          TAG,
+                          "hit "
+                              + cachedBytesRead
+                              + " B (cache "
+                              + (cacheSizeBytes >> 10)
+                              + " KB)");
+                    }
                   }
 
                   @Override
                   public void onCacheIgnored(int reason) {
-                    Log.d(TAG, "ignored: " + reason);
+                    if (Log.isLoggable(TAG, Log.DEBUG)) {
+                      Log.d(TAG, "ignored: " + reason);
+                    }
                   }
                 });
-    return () -> new Routing(cached.createDataSource(), upstream.createDataSource());
+    return () -> new Routing(cached.createDataSource(), directFactory.createDataSource());
   }
 
   private static final class Routing implements DataSource {

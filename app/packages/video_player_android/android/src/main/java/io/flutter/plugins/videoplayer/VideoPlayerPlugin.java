@@ -47,6 +47,11 @@ public class VideoPlayerPlugin implements FlutterPlugin, AndroidVideoPlayerApi {
         .registerViewFactory(
             "plugins.flutter.dev/video_player_android",
             new PlatformVideoViewFactory(videoPlayers::get));
+
+    Context appContext = binding.getApplicationContext();
+    if (appContext != null) {
+      DramaruMediaCache.warmAsync(appContext);
+    }
   }
 
   @Override

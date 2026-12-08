@@ -60,7 +60,11 @@ final class HttpVideoAsset extends VideoAsset {
   @NonNull
   @Override
   public MediaSource.Factory getMediaSourceFactory(@NonNull Context context) {
-    return getMediaSourceFactory(context, new DefaultHttpDataSource.Factory());
+    DataSource.Factory httpFactory =
+        DramaruHttpClient.createDataSourceFactory(httpHeaders, userAgent);
+    DataSource.Factory upstream = new DefaultDataSource.Factory(context, httpFactory);
+    DataSource.Factory dataSourceFactory = DramaruMediaCache.wrap(context, upstream);
+    return new DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory);
   }
 
   /**
