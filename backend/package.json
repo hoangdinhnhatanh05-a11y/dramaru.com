@@ -16,6 +16,7 @@
     "test:notifications": "node tests/notification-reminders.mjs",
     "test:android": "node tests/android-parity.mjs",
     "test:reco": "node tests/recommendations.mjs",
+    "test:reco-feedback": "node tests/reco-feedback.mjs",
     "test:related": "node tests/related-dramas.mjs",
     "test:ranking": "node tests/catalog-ranking.mjs",
     "eval:reco": "node tests/reco-eval.mjs",

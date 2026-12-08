@@ -18,6 +18,6 @@ case "${1:-}" in
 esac
 
 wait_for_db
-log "Tính lại drama_rank_stats và drama_cowatch"
-db_psql postgres -c 'select public.refresh_drama_rank_stats(); select public.refresh_drama_cowatch();' >/dev/null
+log "Tính lại drama_rank_stats, drama_cowatch và dọn reco_impressions cũ"
+db_psql postgres -c 'select public.refresh_drama_rank_stats(); select public.refresh_drama_cowatch(); select public.prune_reco_impressions();' >/dev/null
 log "Xong"
