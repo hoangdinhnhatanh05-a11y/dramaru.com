@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
 import 'package:phim_ngan_ai/src/service/media_language_service.dart';
+import 'package:phim_ngan_ai/src/service/playback_settings_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/constants/api.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 
@@ -81,6 +82,7 @@ class _Account extends ChangeNotifier with WidgetsBindingObserver {
   void _syncIdentity() {
     final owner = isRegistered ? userId : null;
     unawaited(mediaLanguage.syncForAccount(owner: owner));
+    unawaited(playbackSettings.syncForAccount(owner: owner));
     if (identity.value == userId) return;
     _walletRequest++;
     _walletInFlight = null;

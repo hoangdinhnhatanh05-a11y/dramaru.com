@@ -16,7 +16,9 @@ class DramaLeading extends StatelessWidget {
     gotoPlayer() {
       if (ModalRoute.of(context)?.isCurrent != true) return;
       videoController.markFeedOpen();
-      videoController.pause();
+      if (videoController.dramaMeta?.isAdult ?? false) {
+        videoController.pause();
+      }
       Navigator.pushNamed(context, '/drama_player', arguments: {
         'order': videoController.videoMeta.order,
         'dramaMeta': videoController.dramaMeta,

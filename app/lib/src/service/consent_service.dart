@@ -138,8 +138,11 @@ class _Consent extends ChangeNotifier {
   }
 
   Future<void> _start() async {
+    Map<String, ConsentRecord>? fetched;
     if (_auth.currentSession != null) {
-      await Future.wait([_checkServer(), account.init()]);
+      final results =
+          await Future.wait<Object?>([_checkServer(), account.init()]);
+      fetched = results[0] as Map<String, ConsentRecord>?;
     } else if (_given) {
       // consented before, but the guest account could not be created then
       // (offline) or the session is gone: account.init() makes a new guest
@@ -150,7 +153,7 @@ class _Consent extends ChangeNotifier {
       _setStatus(ConsentStatus.required);
       return;
     }
-    await refreshRecommendations();
+    await refreshRecommendations(consents: fetched);
     unawaited(flush());
     _setStatus(ConsentStatus.given);
   }
@@ -159,19 +162,21 @@ class _Consent extends ChangeNotifier {
   // version) or withdrawn its consent there. A consent given to an older
   // version of the consent text than the website publishes now is asked for
   // again.
-  Future<void> _checkServer() async {
+  Future<Map<String, ConsentRecord>?> _checkServer() async {
     await flush();
+    final Map<String, ConsentRecord> consents;
     final ConsentRecord? pd;
     final String siteVersion;
     try {
       final results = await Future.wait<Object?>(
           [myConsents().timeout(_checkTimeout), currentVersion()]);
-      pd = (results[0] as Map<String, ConsentRecord>)[consentPdProcessing];
+      consents = results[0] as Map<String, ConsentRecord>;
+      pd = consents[consentPdProcessing];
       siteVersion = results[1] as String;
     } catch (e) {
       // offline: what this device remembers decides
       _logger.w('consent check failed: $e');
-      return;
+      return null;
     }
     if (pd?.granted == true) {
       _given = true;
@@ -184,6 +189,7 @@ class _Consent extends ChangeNotifier {
       _given = false;
       await _save();
     }
+    return consents;
   }
 
   // "Принять и продолжить" on the consent screen: creates the guest account
@@ -218,22 +224,25 @@ class _Consent extends ChangeNotifier {
     return !_hasPending(consentMarketing, userId);
   }
 
-  Future<bool> recommendationsGranted() async {
+  Future<bool> recommendationsGranted(
+      {Map<String, ConsentRecord>? consents}) async {
     final userId = account.userId;
     final queued = _pending.lastWhereOrNull((p) =>
         p.type == consentRecommendations &&
         (p.userId == null || p.userId == userId));
     return queued?.granted ??
-        (await myConsents())[consentRecommendations]?.granted ??
+        (consents ?? await myConsents())[consentRecommendations]?.granted ??
         true;
   }
 
-  Future<void> refreshRecommendations() async {
+  Future<void> refreshRecommendations(
+      {Map<String, ConsentRecord>? consents}) async {
     final owner = account.userId;
     final cached = _prefs?.getBool('consent.recommendations.$owner');
     if (cached != null) recommendationsEnabled.value = cached;
     try {
-      final value = await recommendationsGranted().timeout(_checkTimeout);
+      final value = await recommendationsGranted(consents: consents)
+          .timeout(_checkTimeout);
       if (owner == account.userId && recommendationsEnabled.value != value) {
         recommendationsEnabled.value = value;
         recommendationChanges.value++;

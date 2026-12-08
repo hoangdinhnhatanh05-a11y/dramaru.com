@@ -17,6 +17,7 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
+import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
 import 'package:phim_ngan_ai/src/widgets/vip_access_sheet.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -64,6 +65,8 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
   bool _openingDrama = false;
   Future<void>? _accessRefresh;
   bool _unlocking = false;
+  bool _pendingAutoAdvancePrompt = false;
+  bool _promptingAutoUnlock = false;
 
   Timer? _progressTimer;
   int? _savedOrder;
@@ -94,6 +97,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       defaultOrder = (dramaInfo['order'] ?? 1) as int;
       startTime = double.tryParse('${dramaInfo['currentTime'] ?? 0}') ?? 0;
       _resume = dramaInfo['resume'] == true;
+      _pendingAutoAdvancePrompt = dramaInfo['autoAdvancePrompt'] == true;
       playerController = _newPlayerController();
       final handoff = dramaInfo['handoff'];
       if (handoff is VideoController &&
@@ -149,6 +153,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       defaultOrder = order;
       startTime = seconds;
       _resume = false;
+      _pendingAutoAdvancePrompt = false;
       _playbackFinished = false;
       _savedOrder = null;
       _savedSeconds = -1;
@@ -175,20 +180,39 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
     final progress = _resume
         ? library.progress(dramaMeta).catchError((_) => null)
         : Future<ContinueItem?>.value(null);
-    final seasonList = _loadSeasons();
+    final dramaId = dramaMeta.dramaId;
+    unawaited(_loadSeasons().then((loaded) {
+      if (mounted && dramaMeta.dramaId == dramaId) {
+        setState(() => seasons = loaded.length > 1 ? loaded : const []);
+      }
+    }));
     await dramaService.loadDramaList();
     if (dramaService.dramaList.isEmpty) {
       throw StateError('No available episodes');
     }
-    final loadedSeasons = await seasonList;
     if (!mounted) return;
-    seasons = loadedSeasons.length > 1 ? loadedSeasons : const [];
+    if (defaultOrder > dramaService.dramaList.length) {
+      defaultOrder = dramaService.dramaList.length;
+    }
+    if (defaultOrder < 1) {
+      defaultOrder = 1;
+    }
     // continue from the episode and second the viewer left off
     final last = await progress;
     if (!mounted) return;
     if (last != null && last.episodeNumber <= dramaService.dramaList.length) {
       defaultOrder = last.episodeNumber;
       startTime = last.positionSeconds.toDouble();
+    }
+    if (_pendingAutoAdvancePrompt) {
+      _pendingAutoAdvancePrompt = false;
+      final item = dramaService.getDramaItemByIndex(defaultOrder - 1);
+      if (!readerMode && item != null && item.videoMeta.vip == true) {
+        final targetOrder = defaultOrder;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_promptAutoUnlock(targetOrder));
+        });
+      }
     }
     _progressTimer ??=
         Timer.periodic(const Duration(seconds: 10), (_) => _saveProgress());
@@ -280,6 +304,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
         defaultOrder = 1;
         startTime = 0;
         _resume = false;
+        _pendingAutoAdvancePrompt = false;
         _playbackFinished = false;
         seasons = const [];
         _savedOrder = null;
@@ -525,6 +550,99 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
     await unLockAll(quote);
   }
 
+  // Prompted once when playback auto-advances onto a locked episode.
+  // Never shown in iOS reader mode or on manual swipes.
+  Future<void> _promptAutoUnlock(int order) async {
+    if (readerMode || !mounted || _unlocking || _promptingAutoUnlock) return;
+    _promptingAutoUnlock = true;
+    try {
+      final item = dramaService.getDramaItemByIndex(order - 1);
+      if (item == null || item.videoMeta.vip != true) return;
+      final l10n = context.l10n;
+      if (!account.isRegistered) {
+        final signIn = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            key: const Key('auto-unlock-dialog'),
+            backgroundColor: kSurface,
+            title: Text(l10n.autoUnlockDialogTitle(order)),
+            content: Text(l10n.autoUnlockGuestBody),
+            actions: [
+              TextButton(
+                key: const Key('auto-unlock-cancel'),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                key: const Key('auto-unlock-confirm'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.signIn),
+              ),
+            ],
+          ),
+        );
+        if (signIn == true && mounted) {
+          await _signIn();
+        }
+        return;
+      }
+      final quote = await _loadQuote();
+      if (!mounted || quote == null) return;
+      if (quote.isVip || quote.lockedCount == 0) {
+        await _reloadEpisodes();
+        return;
+      }
+      final cur = playerController.getCurrentVideoController();
+      if (cur != null && cur.videoMeta.order != order) return;
+      final currentItem = dramaService.getDramaItemByIndex(order - 1);
+      if (currentItem == null || currentItem.videoMeta.vip != true) return;
+      final enough = quote.coins >= quote.episodePrice;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('auto-unlock-dialog'),
+          backgroundColor: kSurface,
+          title: Text(l10n.autoUnlockDialogTitle(order)),
+          content: Text(
+            enough
+                ? l10n.autoUnlockPromptBody(
+                    order, quote.episodePrice, quote.coins)
+                : l10n.autoUnlockInsufficientBody(
+                    quote.episodePrice, quote.coins),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('auto-unlock-cancel'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
+            ),
+            if (enough)
+              FilledButton(
+                key: const Key('auto-unlock-confirm'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.unlockThisEpisode(quote.episodePrice)),
+              )
+            else if (purchasesEnabled)
+              FilledButton(
+                key: const Key('auto-unlock-confirm'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.unlockTopUp),
+              ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted) {
+        if (enough) {
+          await _unlockEpisode(order, quote);
+        } else if (purchasesEnabled) {
+          await _topUp(order);
+        }
+      }
+    } finally {
+      _promptingAutoUnlock = false;
+    }
+  }
+
   // Called only by the visible button, with the price the viewer just saw.
   Future<void> _unlockEpisode(int order, UnlockQuote quote) async {
     if (!account.isRegistered) {
@@ -683,6 +801,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
             openVip: _openVip,
             seasons: seasons,
             onOpenDrama: _openDrama,
+            onAutoAdvanceLocked: (order) => unawaited(_promptAutoUnlock(order)),
             onFinished: _onFinished,
             onPlaybackResumed: () => _playbackFinished = false,
           );

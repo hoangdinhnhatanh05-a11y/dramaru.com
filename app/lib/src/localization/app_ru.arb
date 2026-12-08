@@ -784,5 +784,44 @@
   "guestViewOnlyHint": "Гостям доступны бесплатные серии. Войдите или зарегистрируйтесь, чтобы получать монеты, сохранять историю и избранное, пользоваться ВИП.",
   "unlockPriceChanged": "Цена изменилась. Проверьте новую цену и нажмите ещё раз.",
   "feedNotInterested": "Не интересно",
-  "feedNotInterestedDone": "Покажем меньше похожего"
+  "feedNotInterestedDone": "Покажем меньше похожего",
+  "episodeEndSettingTitle": "После окончания видео",
+  "episodeEndNext": "Следующая серия",
+  "episodeEndNextHint": "Автоматически открывать следующую серию",
+  "episodeEndReplay": "Повторить видео",
+  "episodeEndReplayHint": "Воспроизводить просмотренное видео заново",
+  "autoUnlockDialogTitle": "Серия {number} закрыта",
+  "@autoUnlockDialogTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "autoUnlockPromptBody": "Открыть серию {number} за {price, plural, one{{price} монету} few{{price} монеты} many{{price} монет} other{{price} монеты}}? Ваш баланс: {balance}.",
+  "@autoUnlockPromptBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "price": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "autoUnlockInsufficientBody": "Для открытия серии нужно {price, plural, one{{price} монета} few{{price} монеты} many{{price} монет} other{{price} монеты}}, у вас {balance}.",
+  "@autoUnlockInsufficientBody": {
+    "placeholders": {
+      "price": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "autoUnlockGuestBody": "Войдите в аккаунт, чтобы открыть серию за монеты и продолжить просмотр."
 }

@@ -31,7 +31,11 @@ class _RecommendBarState extends State<RecommendBar> {
   gotoPlayer(int order) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     widget.videoController.markFeedOpen();
-    widget.videoController.pause();
+    final handoffCurrent = order == widget.videoController.videoMeta.order &&
+        !(widget.videoController.dramaMeta?.isAdult ?? false);
+    if (!handoffCurrent) {
+      widget.videoController.pause();
+    }
     Navigator.pushNamed(context, '/drama_player', arguments: {
       'order': order,
       'dramaMeta': widget.videoController.dramaMeta,

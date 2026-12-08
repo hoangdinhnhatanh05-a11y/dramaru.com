@@ -77,8 +77,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,9 +85,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -2109,6 +2106,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Покажем меньше похожего'**
   String get feedNotInterestedDone;
+
+  /// No description provided for @episodeEndSettingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'После окончания видео'**
+  String get episodeEndSettingTitle;
+
+  /// No description provided for @episodeEndNext.
+  ///
+  /// In ru, this message translates to:
+  /// **'Следующая серия'**
+  String get episodeEndNext;
+
+  /// No description provided for @episodeEndNextHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоматически открывать следующую серию'**
+  String get episodeEndNextHint;
+
+  /// No description provided for @episodeEndReplay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить видео'**
+  String get episodeEndReplay;
+
+  /// No description provided for @episodeEndReplayHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Воспроизводить просмотренное видео заново'**
+  String get episodeEndReplayHint;
+
+  /// No description provided for @autoUnlockDialogTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Серия {number} закрыта'**
+  String autoUnlockDialogTitle(int number);
+
+  /// No description provided for @autoUnlockPromptBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть серию {number} за {price, plural, one{{price} монету} few{{price} монеты} many{{price} монет} other{{price} монеты}}? Ваш баланс: {balance}.'**
+  String autoUnlockPromptBody(int number, int price, int balance);
+
+  /// No description provided for @autoUnlockInsufficientBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для открытия серии нужно {price, plural, one{{price} монета} few{{price} монеты} many{{price} монет} other{{price} монеты}}, у вас {balance}.'**
+  String autoUnlockInsufficientBody(int price, int balance);
+
+  /// No description provided for @autoUnlockGuestBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Войдите в аккаунт, чтобы открыть серию за монеты и продолжить просмотр.'**
+  String get autoUnlockGuestBody;
 }
 
 class _AppLocalizationsDelegate

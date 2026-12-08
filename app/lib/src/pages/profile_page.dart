@@ -11,10 +11,12 @@ import 'package:phim_ngan_ai/src/widgets/account_required_prompt.dart';
 import 'package:phim_ngan_ai/src/pages/consent_page.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
+import 'package:phim_ngan_ai/src/service/playback_settings_service.dart';
 import 'package:phim_ngan_ai/src/service/store_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/avatar.dart';
 import 'package:phim_ngan_ai/src/theme.dart';
 import 'package:phim_ngan_ai/src/widgets/checkin.dart';
+import 'package:phim_ngan_ai/src/widgets/episode_end_setting_sheet.dart';
 import 'package:phim_ngan_ai/src/widgets/reader_account_link.dart';
 
 // "Профиль": account, wallet, VIP, check-in, consents and settings.
@@ -431,6 +433,23 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(children: [
         item(Icons.notifications_outlined, l10n.notificationsTitle,
             () => Navigator.pushNamed(context, '/notifications')),
+        ListenableBuilder(
+          listenable: playbackSettings,
+          builder: (context, _) => ListTile(
+            key: const Key('episode-end-setting'),
+            leading:
+                const Icon(Icons.playlist_play_outlined, color: Colors.white70),
+            title: Text(l10n.episodeEndSettingTitle),
+            subtitle: Text(
+              playbackSettings.replayOnEnd
+                  ? l10n.episodeEndReplay
+                  : l10n.episodeEndNext,
+              style: const TextStyle(color: Colors.white54),
+            ),
+            trailing: const Icon(Icons.chevron_right, color: Colors.white24),
+            onTap: () => showEpisodeEndSettingSheet(context),
+          ),
+        ),
         if (account.isRegistered && coinWalletEnabled)
           item(Icons.receipt_long, l10n.menuCoinHistory,
               () => Navigator.pushNamed(context, '/transactions')),

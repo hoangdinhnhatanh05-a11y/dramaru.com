@@ -124,7 +124,7 @@ void main() {
   });
 
   test(
-      'focusOn preloads next episode after current finishes and releases far ones',
+      'focusOn preloads next and previous episodes after standby delay and releases far ones',
       () async {
     final pool = PlayerController();
     pools.add(pool);
@@ -148,17 +148,23 @@ void main() {
 
     platform.initGate = null;
     gate.complete();
+    // Debounce avoids neighbor preloads during rapid flings.
     await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(platform.creates, hasLength(1));
+    await Future<void>.delayed(const Duration(milliseconds: 140));
     expect(platform.creates, hasLength(2));
 
     pool.focusOn(3);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(platform.disposed, containsAll([1, 2]));
-    expect(platform.creates, hasLength(4));
+    expect(platform.creates, hasLength(3));
+    await Future<void>.delayed(const Duration(milliseconds: 140));
+    // Warms ep4 (next) and ep2 (previous) after ep3 finishes.
+    expect(platform.creates, hasLength(5));
 
     pool.releaseAllExcept(pool.getVideoControllerByIndex(3));
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(platform.disposed, contains(4));
+    expect(platform.disposed, containsAll([4, 5]));
     expect(platform.disposed, isNot(contains(3)));
   });
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/constants/common.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_item_meta.dart';
@@ -46,6 +47,7 @@ class PlayerController implements VideoOwner {
   // 当前播放视频的索引
   String? _curVideoVid;
   int _focusRevision = 0;
+  Timer? _standbyTimer;
 
   VideoController? getCurrentVideoController() {
     if (_curVideoVid == null) {
@@ -107,8 +109,26 @@ class PlayerController implements VideoOwner {
             canPlay: () => _curVideoVid == vid && (canPlay?.call() ?? true),
             refreshVideo: () async {
               final owner = account.userId;
-              final rows = await Request.rpc(
-                  GET_DRAMA_LIST, {'p_drama_id': video.dramaMeta?.dramaId});
+              final dramaId = video.dramaMeta?.dramaId;
+              if (dramaId != null && vid.isNotEmpty) {
+                try {
+                  final res = await Request.rpc('refresh_episode_play_url', {
+                    'p_drama_id': dramaId,
+                    'p_episode_id': vid,
+                  });
+                  if (owner != account.userId) {
+                    throw StateError('Account changed');
+                  }
+                  if (res is Map<String, dynamic>) {
+                    return VideoMeta.fromJson(res);
+                  }
+                } catch (_) {
+                  if (owner != account.userId) rethrow;
+                  // Server may not support refresh_episode_play_url yet; fall back.
+                }
+              }
+              final rows =
+                  await Request.rpc(GET_DRAMA_LIST, {'p_drama_id': dramaId});
               if (owner != account.userId) {
                 throw StateError('Account changed');
               }
@@ -180,36 +200,66 @@ class PlayerController implements VideoOwner {
     }
   }
 
-  // Keeps native players only around the visible page: buffers the next one
-  // after the current one is ready and frees the ones further away.
+  // Keeps native players only around the visible page: frees far decoders
+  // first, buffers the current episode, then after a short debounce warms the
+  // next and previous neighbors for instant swipes.
   void focusOn(int index, {int keep = 1}) {
+    final rev = ++_focusRevision;
+    _standbyTimer?.cancel();
+    _standbyTimer = null;
+    unawaited(_focusAsync(index, keep, rev));
+  }
+
+  Future<void> _focusAsync(int index, int keep, int rev) async {
+    final evictions = <Future<void>>[];
     for (var i = 0; i < videoList.length; i++) {
       final controller = getVideoControllerByIndex(i);
       if (controller == null || _loans.containsKey(controller)) {
         continue;
       }
       if ((i - index).abs() > keep) {
-        controller.release();
+        evictions.add(controller.release());
       }
     }
-    final revision = ++_focusRevision;
+    if (evictions.isNotEmpty) {
+      await Future.wait(evictions);
+      if (rev != _focusRevision) return;
+    }
     final current = index >= 0 && index < videoList.length
         ? getVideoControllerByIndex(index)
         : null;
-    final currentInit = (current != null && !_loans.containsKey(current))
-        ? current.init()
-        : Future<void>.value();
-    currentInit.whenComplete(() {
-      if (revision != _focusRevision || index + 1 >= videoList.length) return;
+    if (current != null && !_loans.containsKey(current)) {
+      await current.init();
+      if (rev != _focusRevision) return;
+    }
+    _standbyTimer?.cancel();
+    _standbyTimer = Timer(const Duration(milliseconds: 120), () {
+      _standbyTimer = null;
+      if (rev != _focusRevision) return;
+      unawaited(_preloadNeighbors(index, rev));
+    });
+  }
+
+  Future<void> _preloadNeighbors(int index, int rev) async {
+    if (index + 1 < videoList.length) {
       final next = getVideoControllerByIndex(index + 1);
       if (next != null && !_loans.containsKey(next)) {
-        next.init();
+        await next.init();
+        if (rev != _focusRevision) return;
       }
-    });
+    }
+    if (index - 1 >= 0 && index - 1 < videoList.length) {
+      final prev = getVideoControllerByIndex(index - 1);
+      if (prev != null && !_loans.containsKey(prev) && !prev.didVideoReady) {
+        await prev.init();
+      }
+    }
   }
 
   void releaseAllExcept(VideoController? keep) {
     _focusRevision++;
+    _standbyTimer?.cancel();
+    _standbyTimer = null;
     for (final controller in videoControllers.values) {
       if (controller != keep && !_loans.containsKey(controller)) {
         controller.release();
@@ -219,6 +269,8 @@ class PlayerController implements VideoOwner {
 
   void clearVideos() {
     _focusRevision++;
+    _standbyTimer?.cancel();
+    _standbyTimer = null;
     _curVideoVid = null;
     videoList.clear();
     videoMetaMap.clear();

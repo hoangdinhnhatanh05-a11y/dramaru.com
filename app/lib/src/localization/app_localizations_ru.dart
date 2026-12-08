@@ -1368,4 +1368,55 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get feedNotInterestedDone => 'Покажем меньше похожего';
+
+  @override
+  String get episodeEndSettingTitle => 'После окончания видео';
+
+  @override
+  String get episodeEndNext => 'Следующая серия';
+
+  @override
+  String get episodeEndNextHint => 'Автоматически открывать следующую серию';
+
+  @override
+  String get episodeEndReplay => 'Повторить видео';
+
+  @override
+  String get episodeEndReplayHint =>
+      'Воспроизводить просмотренное видео заново';
+
+  @override
+  String autoUnlockDialogTitle(int number) {
+    return 'Серия $number закрыта';
+  }
+
+  @override
+  String autoUnlockPromptBody(int number, int price, int balance) {
+    String _temp0 = intl.Intl.pluralLogic(
+      price,
+      locale: localeName,
+      other: '$price монеты',
+      many: '$price монет',
+      few: '$price монеты',
+      one: '$price монету',
+    );
+    return 'Открыть серию $number за $_temp0? Ваш баланс: $balance.';
+  }
+
+  @override
+  String autoUnlockInsufficientBody(int price, int balance) {
+    String _temp0 = intl.Intl.pluralLogic(
+      price,
+      locale: localeName,
+      other: '$price монеты',
+      many: '$price монет',
+      few: '$price монеты',
+      one: '$price монета',
+    );
+    return 'Для открытия серии нужно $_temp0, у вас $balance.';
+  }
+
+  @override
+  String get autoUnlockGuestBody =>
+      'Войдите в аккаунт, чтобы открыть серию за монеты и продолжить просмотр.';
 }

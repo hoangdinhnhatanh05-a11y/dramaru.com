@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
+import 'package:phim_ngan_ai/src/service/playback_settings_service.dart';
 import 'package:phim_ngan_ai/src/widgets/cover_image.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -36,6 +38,7 @@ class VerticalPlayer extends StatefulWidget {
     this.currentTime = 0,
     this.seasons = const [],
     this.onOpenDrama,
+    this.onAutoAdvanceLocked,
   });
 
   final PlayerController playerController;
@@ -54,6 +57,7 @@ class VerticalPlayer extends StatefulWidget {
   // all seasons of the franchise; empty for a drama with one season
   final List<DramaMeta> seasons;
   final ValueChanged<DramaMeta>? onOpenDrama;
+  final ValueChanged<int>? onAutoAdvanceLocked;
   final VoidCallback onFinished;
   final VoidCallback onPlaybackResumed;
 
@@ -69,6 +73,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
   // The last episode finished; retain this state across background/resume.
   bool _seasonEnded = false;
   bool _replaying = false;
+  int? _autoAdvancingToOrder;
 
   DramaMeta? get _nextSeason => nextSeasonOf(widget.seasons, widget.dramaMeta);
 
@@ -89,17 +94,23 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     _pageController = PageController(initialPage: widget.defaultOrder - 1);
 
     // play episodes back to back like DramaBox: at the end of an episode
-    // swipe to the next one instead of looping; after the last episode of a
-    // season offer the next season
+    // swipe to the next one (or replay when configured); after the last
+    // episode of a season offer the next season
     final count = widget.dramaService.dramaList.length;
     for (var i = 0; i < count; i++) {
       final controller = widget.playerController.getVideoControllerByIndex(i)!;
-      controller.setLooping(false);
+      controller.setLooping(playbackSettings.replayOnEnd);
       controller.onCompleted = () {
         if (!mounted || i != curOrder - 1) {
           return;
         }
+        if (playbackSettings.replayOnEnd) {
+          unawaited(
+              controller.seekTo(Duration.zero).then((_) => controller.play()));
+          return;
+        }
         if (i + 1 < count) {
+          _autoAdvancingToOrder = i + 2;
           _pageController.nextPage(
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeOut);
@@ -111,15 +122,8 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       };
     }
 
-    _pageController.addListener(() {
-      int nextPage = _pageController.page!.round();
-      if (nextPage != curOrder - 1) {
-        final order = nextPage + 1;
-        setState(() {
-          curOrder = order;
-        });
-      }
-    });
+    playbackSettings.addListener(_syncLooping);
+
     Future.microtask(() {
       if (!mounted) return;
       final curVideoController =
@@ -127,6 +131,19 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
       curVideoController?.play();
       widget.playerController.focusOn(curOrder - 1);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _precacheCovers(curOrder, curOrder + 1);
+    });
+  }
+
+  void _syncLooping() {
+    final count = widget.dramaService.dramaList.length;
+    for (var i = 0; i < count; i++) {
+      final controller = widget.playerController.getVideoControllerByIndex(i);
+      if (controller != null) {
+        unawaited(controller.setLooping(playbackSettings.replayOnEnd));
+      }
+    }
   }
 
   Future<void> _replay() async {
@@ -176,6 +193,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
 
   @override
   dispose() {
+    playbackSettings.removeListener(_syncLooping);
     _pageController.dispose();
     super.dispose();
   }
@@ -231,10 +249,6 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
                               widget.unlockEpisode(index + 1, quote),
                           onVip: widget.openVip),
                   ]);
-                }
-
-                if (videoController.isVip == true || index != curOrder - 1) {
-                  videoController.pause();
                 }
 
                 return VerticalVideoPage(
@@ -441,6 +455,8 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
   }
 
   _pageChange(int index) {
+    final autoAdvanced = _autoAdvancingToOrder == index + 1;
+    _autoAdvancingToOrder = null;
     widget.onPlaybackResumed();
     setState(() {
       curOrder = index + 1;
@@ -451,6 +467,12 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     widget.playerController.getCurrentVideoController()?.play();
     widget.playerController.focusOn(index);
     _precacheCovers(index + 1, index + 2);
+    if (autoAdvanced) {
+      final target = widget.playerController.getVideoControllerByIndex(index);
+      if (target != null && target.isVip && !readerMode) {
+        widget.onAutoAdvanceLocked?.call(index + 1);
+      }
+    }
   }
 
   void _precacheCovers(int from, int to) {

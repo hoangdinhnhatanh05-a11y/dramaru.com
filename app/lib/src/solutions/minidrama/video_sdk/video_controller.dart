@@ -64,6 +64,8 @@ class VideoController extends ChangeNotifier {
 
   bool _didRenderFrame = false;
 
+  bool _frameCallbackScheduled = false;
+
   final _Ticker _progress = _Ticker();
   Listenable get progress => _progress;
 
@@ -240,7 +242,21 @@ class VideoController extends ChangeNotifier {
     return _initFuture ??= _create();
   }
 
+  @visibleForTesting
+  static String sourceWithPreferredLang(String raw, [String? lang]) {
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !uri.path.endsWith('/master.m3u8')) return raw;
+    return uri.replace(queryParameters: {
+      ...uri.queryParameters,
+      'lang': lang ?? mediaLanguage.audioLang,
+    }).toString();
+  }
+
+  String _sourceWithPreferredLang(String raw) =>
+      sourceWithPreferredLang(raw, mediaLanguage.audioLang);
+
   Future<void> _create() async {
+    _frameCallbackScheduled = false;
     final releases = _releases;
     if (_sourceExpired && _mayRenew) {
       try {
@@ -255,7 +271,8 @@ class VideoController extends ChangeNotifier {
         return;
       }
     }
-    final player = VideoPlayerController.networkUrl(Uri.parse(source!));
+    final player = VideoPlayerController.networkUrl(
+        Uri.parse(_sourceWithPreferredLang(source!)));
     _player = player;
     player.addListener(_onPlayerValue);
     try {
@@ -264,7 +281,9 @@ class VideoController extends ChangeNotifier {
         return;
       }
       await player.setLooping(_looping);
-      await player.setPlaybackSpeed(speed.speed);
+      if (speed.speed != 1.0) {
+        await player.setPlaybackSpeed(speed.speed);
+      }
       if (_player != player) return;
       if (_resumeAt > Duration.zero) {
         await player.seekTo(_resumeAt);
@@ -391,6 +410,21 @@ class VideoController extends ChangeNotifier {
       position = value.position;
       if (!_didRenderFrame && value.position > Duration.zero) {
         _didRenderFrame = true;
+      } else if (!_didRenderFrame &&
+          !_frameCallbackScheduled &&
+          value.isPlaying &&
+          !value.isBuffering &&
+          value.size.width > 0) {
+        _frameCallbackScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _frameCallbackScheduled = false;
+          if (!_disposed &&
+              (_player?.value.isInitialized ?? false) &&
+              !_didRenderFrame) {
+            _didRenderFrame = true;
+            _notify();
+          }
+        });
       }
     }
     if (!_feedCompleted &&
@@ -478,7 +512,11 @@ class VideoController extends ChangeNotifier {
   Future<void> _applyLanguage(VideoPlayerController player) async {
     final revision = ++_langRevision;
     final track = currentTrack;
-    if (track != null && audioTracks.length > 1) {
+    if (audioTracks.length <= 1) {
+      unawaited(_applySubtitles(player, track, revision));
+      return;
+    }
+    if (track != null) {
       try {
         if (player.isAudioTrackSupportAvailable()) {
           final options = await player.getAudioTracks();
@@ -516,7 +554,7 @@ class VideoController extends ChangeNotifier {
         final key = '${videoMeta.vid}:${sub.lang}';
         final text = _vttCache[key] ?? await _downloadVtt(sub.url!);
         if (_player != player || revision != _langRevision) return;
-        if (_vttCache.length > 40) _vttCache.remove(_vttCache.keys.first);
+        if (_vttCache.length > 80) _vttCache.remove(_vttCache.keys.first);
         _vttCache[key] = text;
         await player
             .setClosedCaptionFile(Future.value(WebVTTCaptionFile(text)));
@@ -563,6 +601,7 @@ class VideoController extends ChangeNotifier {
     _didStartToPlay = false;
     _didVideoReady = false;
     _didRenderFrame = false;
+    _frameCallbackScheduled = false;
     _coarseState = null;
     _playStatus = null;
     _loadStatus = null;
@@ -604,6 +643,9 @@ class VideoController extends ChangeNotifier {
       }
     }
   }
+
+  Future<void> seekTo(Duration target) =>
+      seekToTimeMs(target.inMilliseconds.toDouble());
 
   Future<void> seekToTimeMs(double time) async {
     if (_disposed || !time.isFinite) return;

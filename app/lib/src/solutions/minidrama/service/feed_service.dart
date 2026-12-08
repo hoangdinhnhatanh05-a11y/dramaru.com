@@ -37,14 +37,14 @@ class FeedService {
     _feedList.clear();
   }
 
-  Future<RequestStatus> loadFeed() async {
+  Future<RequestStatus> loadFeed({int minItems = DEFAULT_FEED_PAGE_SIZE}) async {
     final generation = _generation;
     final initialCount = _feedList.length;
     try {
       // The server returns one priority group at a time. A short page can
       // contain just one unseen title while other eligible titles remain.
       // Fill a swipeable page before waiting for the user to reach its end.
-      while (_feedList.length - initialCount < DEFAULT_FEED_PAGE_SIZE) {
+      while (_feedList.length - initialCount < minItems) {
         final res = await Request.rpc('get_personal_feed', {
           'p_exclude': List<String>.of(_exclude),
           'p_page_size':
