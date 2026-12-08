@@ -372,6 +372,28 @@ begin
       insert into eval_served(user_id, drama_id, round, pos, liked, p_like, main_tag, age_days, kind)
         values (u.id, v_did, 0, v_pos, v_liked, v_pl, v_mtag, v_age, 'foryou');
     end loop;
+
+    -- Seen-only pass: exclude every unseen drama so only previously served items remain in tiers 1-2.
+    -- Simulates a heavy viewer who has exhausted the catalog and directly tests hidden reappearance.
+    v_feed := public.get_personal_feed(
+      (select coalesce(array_agg(ed.id order by ed.idx), '{}')
+       from eval_dramas ed
+       where not exists (
+         select 1 from eval_served es
+         where es.user_id = u.id and es.kind = 'feed' and es.drama_id = ed.id
+       )),
+      20
+    )::jsonb;
+    v_pos := 0;
+    for v_item in select value from jsonb_array_elements(v_feed) loop
+      v_pos := v_pos + 1;
+      v_did := (v_item->'drama_meta'->>'drama_id')::uuid;
+      select main_tag, age_days into v_mtag, v_age from eval_dramas where id = v_did;
+      v_pl := pg_temp.p_like(u.id, v_did);
+      v_liked := pg_temp.likes(u.id, v_did);
+      insert into eval_served(user_id, drama_id, round, pos, liked, p_like, main_tag, age_days, kind)
+        values (u.id, v_did, 0, v_pos, v_liked, v_pl, v_mtag, v_age, 'seen_only');
+    end loop;
   end loop;
 end $$;
 reset role;
@@ -460,6 +482,17 @@ select json_build_object(
   'foryou_precision', (select round(avg(liked::int)::numeric, 4) from eval_served where kind = 'foryou'),
   'foryou_hidden_count', (
     select count(*) from eval_served s join eval_hidden h using (user_id, drama_id) where s.kind = 'foryou'
+  ),
+  'seen_only_precision', (select round(avg(liked::int)::numeric, 4) from eval_served where kind = 'seen_only'),
+  'seen_only_hidden_count', (
+    select count(*) from eval_served s join eval_hidden h using (user_id, drama_id) where s.kind = 'seen_only'
+  ),
+  'seen_only_hidden_share', (
+    select round(
+      (select count(*)::numeric from eval_served s join eval_hidden h using (user_id, drama_id) where s.kind = 'seen_only')
+      / nullif((select count(*)::numeric from eval_served where kind = 'seen_only'), 0),
+      4
+    )
   ),
   'ild', (select round(avg(distinct_genres)::numeric, 4) from feed_pages),
   'coverage', (select round((count(distinct drama_id)::numeric / 400.0), 4) from eval_served where kind = 'feed'),

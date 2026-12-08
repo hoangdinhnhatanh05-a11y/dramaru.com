@@ -8,6 +8,17 @@ import { readFileSync } from 'node:fs';
 const override = process.env.RECO_WEIGHTS_OVERRIDE || '{}';
 JSON.parse(override);
 
+// Remove dead-tuple bloat left by earlier rolled-back runs before timing.
+execFileSync(
+  'docker',
+  [
+    'exec', 'supabase_db_phim-ngan-ai',
+    'psql', '-U', 'postgres', '-d', 'postgres',
+    '-q', '-c', 'vacuum analyze',
+  ],
+  { stdio: ['ignore', 'ignore', 'inherit'] },
+);
+
 const out = execFileSync(
   'docker',
   [
