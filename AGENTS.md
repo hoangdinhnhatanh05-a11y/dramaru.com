@@ -58,6 +58,7 @@ cd app && flutter run --dart-define-from-file=env/local.json
 - Bump the version in `pubspec.yaml` (`1.1.0+11` format) as its own `chore(app)` commit.
 - Video feed: `VideoController` notifies listeners only on coarse state changes; per-tick UI (slider, captions, age mark) listens to `controller.progress`. Preloading is driven by `PlayerController.focusOn` (current first, then next), not by `itemBuilder`. Feed audit and roadmap: `docs/video-feed-feasibility.md`.
 - Feed → series: the feed lends its buffered `VideoController` to the series player (`PlayerController.lend` / `adopt` / `takeBack`); a lent controller must never be paused, released or disposed by its owner.
+- Android playback uses the vendored `app/packages/video_player_android` (upstream 2.12.2 + Media3 disk cache keyed without the CDN signature and a standby-capped `LoadControl`; see `app/packages/video_player_android/PATCHES.md`). `.m3u8` playlists are never disk-cached. When bumping `video_player`, re-copy upstream, re-apply the patch, and run `cd app/android && ./gradlew :video_player_android:testDebugUnitTest --tests 'io.flutter.plugins.videoplayer.DramaruCachePolicyTest'`.
 
 ## Deploy (production)
 - On the VM: `backup.sh --local-only` → `git pull --ff-only` → `docker compose up -d` → `scripts/apply-migrations.sh` → `scripts/deploy-functions.sh`. Full steps are in `deploy/dramaru.com.md`.
