@@ -481,8 +481,14 @@ abstract class AppLocalizations {
   /// No description provided for @mediaLanguageTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Язык озвучки'**
+  /// **'Озвучка и субтитры'**
   String get mediaLanguageTitle;
+
+  /// No description provided for @mediaAudio.
+  ///
+  /// In ru, this message translates to:
+  /// **'Озвучка'**
+  String get mediaAudio;
 
   /// No description provided for @mediaSubtitles.
   ///

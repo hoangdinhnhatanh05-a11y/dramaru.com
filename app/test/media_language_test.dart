@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/media_language_service.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/video_meta.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/language_setting.dart';
 
 void main() {
@@ -29,6 +31,11 @@ void main() {
         'name': 'Русский',
         'url': 'https://api.example.test/sub-ru.vtt'
       },
+      {
+        'lang': 'en',
+        'name': 'English',
+        'url': 'https://api.example.test/sub-en.vtt'
+      },
     ],
   };
 
@@ -37,7 +44,8 @@ void main() {
     expect(meta.audioTracks.map((t) => t.lang), ['ru', 'original']);
     expect(meta.audioTracks.first.isDefault, isTrue);
     expect(meta.audioTracks.last.hlsLang, 'zh');
-    expect(meta.subtitles.single.url, endsWith('sub-ru.vtt'));
+    expect(meta.subtitles.map((s) => s.lang), ['ru', 'en']);
+    expect(meta.subtitles.first.url, endsWith('sub-ru.vtt'));
     // round trip keeps the new fields
     expect(VideoMeta.fromJson(meta.toJson()), meta);
   });
@@ -48,14 +56,16 @@ void main() {
     expect(meta.subtitles, isEmpty);
   });
 
-  test('defaults to ru with subtitles on, and picks chosen language', () async {
+  test('defaults to ru/ru and picks audio and subtitle languages separately',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final service = MediaLanguageService();
     await service.load();
-    final tracks = VideoMeta.fromJson(json).audioTracks;
+    final meta = VideoMeta.fromJson(json);
+    final tracks = meta.audioTracks;
 
     expect(service.audioLang, 'ru');
-    expect(service.subtitlesOn, isTrue);
+    expect(service.subtitleLang, 'ru');
     expect(service.pick(tracks)?.lang, 'ru');
 
     await service.setAudioLang('original');
@@ -64,27 +74,70 @@ void main() {
     expect(service.pick(tracks)?.lang, 'ru');
     expect(service.pick(const []), isNull);
 
-    await service.setSubtitlesOn(false);
+    await service.setSubtitleLang('en');
     final again = MediaLanguageService();
     await again.load();
     expect(again.audioLang, 'en');
-    expect(again.subtitlesOn, isFalse);
+    expect(again.subtitleLang, 'en');
   });
 
-  test('syncs per-account language with DB and isolates accounts', () async {
+  test('pickSubtitle follows chosen -> audio -> ru -> first and ignores null url',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final service = MediaLanguageService();
+    await service.load();
+
+    const subs = [
+      MediaTrack(lang: 'fr', name: 'Français', url: 'https://a.test/fr.vtt'),
+      MediaTrack(lang: 'ru', name: 'Русский', url: 'https://a.test/ru.vtt'),
+      MediaTrack(lang: 'en', name: 'English', url: 'https://a.test/en.vtt'),
+      MediaTrack(lang: 'de', name: 'Deutsch', url: null),
+    ];
+    const audioEn = MediaTrack(lang: 'en', name: 'English');
+    const audioEs = MediaTrack(lang: 'es', name: 'Español');
+
+    // Chosen subtitle wins over audio language
+    await service.setSubtitleLang('fr');
+    expect(service.pickSubtitle(subs, audio: audioEn)?.lang, 'fr');
+
+    // Chosen missing (or has null url) -> falls back to audio language
+    await service.setSubtitleLang('de');
+    expect(service.pickSubtitle(subs, audio: audioEn)?.lang, 'en');
+
+    // Chosen & audio missing -> falls back to defaultLang ('ru')
+    expect(service.pickSubtitle(subs, audio: audioEs)?.lang, 'ru');
+
+    // Chosen, audio & 'ru' missing -> falls back to first usable subtitle
+    const noRu = [
+      MediaTrack(lang: 'de', name: 'Deutsch', url: null),
+      MediaTrack(lang: 'fr', name: 'Français', url: 'https://a.test/fr.vtt'),
+      MediaTrack(lang: 'ja', name: '日本語', url: 'https://a.test/ja.vtt'),
+    ];
+    expect(service.pickSubtitle(noRu, audio: audioEs)?.lang, 'fr');
+
+    // Empty or all-null urls -> null
+    expect(service.pickSubtitle(const []), isNull);
+    expect(
+      service.pickSubtitle(const [MediaTrack(lang: 'ru', name: 'Русский')]),
+      isNull,
+    );
+  });
+
+  test('syncs per-account audio and subtitle languages with DB and isolates accounts',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final remoteDb = <String, Map<String, dynamic>>{
-      'user-1': {'lang': 'ru', 'subtitles_on': true},
-      'user-2': {'lang': 'ru', 'subtitles_on': true},
+      'user-1': {'lang': 'ru', 'subtitle_lang': 'ru', 'subtitles_on': true},
+      'user-2': {'lang': 'ru', 'subtitle_lang': 'ru', 'subtitles_on': true},
     };
     String? activeUser;
 
     MediaLanguageService makeService() => MediaLanguageService(
           fetchRemote: () async => remoteDb[activeUser],
-          saveRemote: ({lang, subtitlesOn}) async {
+          saveRemote: ({lang, subtitleLang}) async {
             final row = remoteDb[activeUser!]!;
             if (lang != null) row['lang'] = lang;
-            if (subtitlesOn != null) row['subtitles_on'] = subtitlesOn;
+            if (subtitleLang != null) row['subtitle_lang'] = subtitleLang;
           },
         );
 
@@ -92,48 +145,90 @@ void main() {
     activeUser = 'user-1';
     await s1.syncForAccount(owner: 'user-1');
     expect(s1.audioLang, 'ru');
-    expect(s1.subtitlesOn, isTrue);
+    expect(s1.subtitleLang, 'ru');
 
-    await s1.setAudioLang('en');
+    await s1.setAudioLang('original');
+    await s1.setSubtitleLang('en');
     await Future<void>.delayed(Duration.zero);
-    expect(remoteDb['user-1']?['lang'], 'en');
+    expect(remoteDb['user-1']?['lang'], 'original');
+    expect(remoteDb['user-1']?['subtitle_lang'], 'en');
 
-    // Switching to another account loads that account's own default ('ru')
+    // Switching to another account loads that account's own defaults ('ru'/'ru')
     activeUser = 'user-2';
     await s1.syncForAccount(owner: 'user-2');
     expect(s1.audioLang, 'ru');
-    expect(s1.subtitlesOn, isTrue);
+    expect(s1.subtitleLang, 'ru');
 
-    // Fresh app launch on another device for user-1 restores 'en' from DB
+    // Fresh app launch on another device for user-1 restores both from DB
     SharedPreferences.setMockInitialValues({});
     activeUser = 'user-1';
     final s2 = makeService();
     await s2.syncForAccount(owner: 'user-1');
-    expect(s2.audioLang, 'en');
-    expect(s2.subtitlesOn, isTrue);
+    expect(s2.audioLang, 'original');
+    expect(s2.subtitleLang, 'en');
   });
 
-  testWidgets('CC button toggles subtitles for every episode', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await mediaLanguage.syncForAccount(owner: null, force: true);
-    expect(mediaLanguage.subtitlesOn, isTrue);
+  testWidgets('CC button opens picker via onTap without off toggle',
+      (tester) async {
+    var tapped = 0;
 
     await tester.pumpWidget(MaterialApp(
       locale: appLocale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const Scaffold(body: SubtitlesButton(size: 44, fontSize: 12)),
+      home: Scaffold(
+        body: SubtitlesButton(
+          size: 44,
+          fontSize: 12,
+          onTap: () => tapped++,
+        ),
+      ),
     ));
     expect(find.byIcon(Icons.closed_caption), findsOneWidget);
+    expect(find.byIcon(Icons.closed_caption_off_outlined), findsNothing);
 
     await tester.tap(find.byKey(const Key('subtitles-button')));
     await tester.pump();
-    expect(mediaLanguage.subtitlesOn, isFalse);
-    expect(find.byIcon(Icons.closed_caption_off_outlined), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('subtitles-button')));
-    await tester.pump();
-    expect(mediaLanguage.subtitlesOn, isTrue);
+    expect(tapped, 1);
     expect(find.byIcon(Icons.closed_caption), findsOneWidget);
+  });
+
+  testWidgets(
+      'LanguageSetting lets viewer pick audio and subtitle languages separately with no off switch',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await mediaLanguage.syncForAccount(owner: null, force: true);
+
+    final controller = VideoController(
+      videoMeta: VideoMeta.fromJson(json),
+      dramaMeta: DramaMeta.fromJson({'drama_id': 'd1'}),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      locale: appLocale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        backgroundColor: Colors.black,
+        body: LanguageSetting(videoController: controller),
+      ),
+    ));
+
+    expect(find.byKey(const Key('audio-lang-ru')), findsOneWidget);
+    expect(find.byKey(const Key('audio-lang-original')), findsOneWidget);
+    expect(find.byKey(const Key('subtitle-lang-ru')), findsOneWidget);
+    expect(find.byKey(const Key('subtitle-lang-en')), findsOneWidget);
+    expect(find.byKey(const Key('subtitles-switch')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('subtitle-lang-en')));
+    await tester.pump();
+    expect(mediaLanguage.subtitleLang, 'en');
+    expect(mediaLanguage.audioLang, 'ru');
+
+    await tester.tap(find.byKey(const Key('audio-lang-original')));
+    await tester.pump();
+    expect(mediaLanguage.audioLang, 'original');
+    expect(mediaLanguage.subtitleLang, 'en');
   });
 }

@@ -174,7 +174,8 @@
   "videoPlaybackFailed": "Не удалось воспроизвести видео",
   "playbackSpeed": "Скорость воспроизведения",
   "mediaLanguageShort": "Язык",
-  "mediaLanguageTitle": "Язык озвучки",
+  "mediaLanguageTitle": "Озвучка и субтитры",
+  "mediaAudio": "Озвучка",
   "mediaSubtitles": "Субтитры",
   "playbackSpeedValue": "{speed}×",
   "@playbackSpeedValue": {

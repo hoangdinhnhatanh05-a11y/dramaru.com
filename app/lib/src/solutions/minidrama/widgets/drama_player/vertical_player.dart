@@ -188,10 +188,12 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
     if (paddingBottom == 0) {
       paddingBottom = padding.bottom;
     }
-    // dubbed episodes: a «Язык» button between the episode list and the speed
-    // (subtitles have their own CC button on the video)
+    // dubbed or multi-subtitle episodes: a «Язык» button between the episode
+    // list and the speed (subtitles also have a CC button on the video that
+    // opens the same sheet)
     final current = widget.playerController.getCurrentVideoController();
-    final hasLanguages = current != null && current.audioTracks.length > 1;
+    final hasLanguages = current != null &&
+        (current.audioTracks.length > 1 || current.subtitleTracks.length > 1);
     return Stack(children: [
       Column(
         children: [
@@ -435,17 +437,7 @@ class _VerticalPlayerState extends State<VerticalPlayer> {
 
   Future<void> _changeLanguage(
       BuildContext context, VideoController videoController) {
-    return showModalBottomSheet<void>(
-      backgroundColor: Colors.black,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
-      ),
-      context: context,
-      isScrollControlled: true,
-      builder: (BuildContext context) {
-        return LanguageSetting(videoController: videoController);
-      },
-    );
+    return showLanguageSheet(context, videoController);
   }
 
   _pageChange(int index) {

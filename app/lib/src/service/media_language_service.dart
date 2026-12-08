@@ -6,17 +6,18 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 
 typedef RemoteMediaLanguageFetcher = Future<Map<String, dynamic>?> Function();
 typedef RemoteMediaLanguageSaver = Future<void> Function(
-    {String? lang, bool? subtitlesOn});
+    {String? lang, String? subtitleLang});
 
 // The viewer's language choice for dubbed episodes:
-// - audioLang: preferred language ('ru' by default).
-// - subtitlesOn: show WebVTT subtitles, on by default.
-// Stored per account in the database (profiles.media_lang / subtitles_on) via
+// - audioLang: preferred dub language ('ru' by default).
+// - subtitleLang: preferred WebVTT subtitle language ('ru' by default).
+// Subtitles are always on; audio and subtitle languages are chosen separately.
+// Stored per account in the database (profiles.media_lang / subtitle_lang) via
 // get_my_media_language / set_my_media_language and cached locally by owner.
 class MediaLanguageService extends ChangeNotifier {
   static const defaultLang = 'ru';
   static const _langKeyPrefix = 'media_audio_lang';
-  static const _subsKeyPrefix = 'media_subtitles_on';
+  static const _subLangKeyPrefix = 'media_subtitle_lang';
 
   MediaLanguageService({
     RemoteMediaLanguageFetcher? fetchRemote,
@@ -28,27 +29,28 @@ class MediaLanguageService extends ChangeNotifier {
   final RemoteMediaLanguageSaver _saveRemote;
 
   String _audioLang = defaultLang;
-  bool _subtitlesOn = true;
+  String _subtitleLang = defaultLang;
   String? _owner;
   bool _loaded = false;
   int _revision = 0;
 
   String get audioLang => _audioLang;
-  bool get subtitlesOn => _subtitlesOn;
+  String get subtitleLang => _subtitleLang;
 
   static Future<Map<String, dynamic>?> _defaultFetchRemote() async {
     final res = await Request.rpc('get_my_media_language');
     return res is Map<String, dynamic> ? res : null;
   }
 
-  static Future<void> _defaultSaveRemote({String? lang, bool? subtitlesOn}) =>
+  static Future<void> _defaultSaveRemote(
+          {String? lang, String? subtitleLang}) =>
       Request.rpc('set_my_media_language', {
         'p_lang': lang,
-        'p_subtitles_on': subtitlesOn,
+        'p_subtitle_lang': subtitleLang,
       });
 
   String _langKey(String? owner) => '$_langKeyPrefix.${owner ?? 'guest'}';
-  String _subsKey(String? owner) => '$_subsKeyPrefix.${owner ?? 'guest'}';
+  String _subLangKey(String? owner) => '$_subLangKeyPrefix.${owner ?? 'guest'}';
 
   Future<void> load() => syncForAccount(owner: _owner);
 
@@ -59,45 +61,47 @@ class MediaLanguageService extends ChangeNotifier {
     final rev = ++_revision;
 
     var nextLang = defaultLang;
-    var nextSubs = true;
+    var nextSub = defaultLang;
     try {
       final prefs = await SharedPreferences.getInstance();
-      nextLang = prefs.getString(_langKey(owner)) ?? defaultLang;
-      nextSubs = prefs.getBool(_subsKey(owner)) ?? true;
+      final savedLang = prefs.getString(_langKey(owner));
+      nextLang = savedLang ?? defaultLang;
+      nextSub = prefs.getString(_subLangKey(owner)) ?? savedLang ?? defaultLang;
     } catch (_) {
       // keep defaults for this run
     }
     if (rev != _revision) return;
-    _apply(nextLang, nextSubs);
+    _apply(nextLang, nextSub);
 
     if (owner == null) return;
     try {
       final remote = await _fetchRemote();
       if (rev != _revision || remote == null) return;
       final remoteLang = remote['lang'] as String?;
-      final remoteSubs = remote['subtitles_on'] as bool?;
+      final remoteSub = remote['subtitle_lang'] as String?;
       final resolvedLang =
           (remoteLang != null && remoteLang.isNotEmpty) ? remoteLang : nextLang;
-      final resolvedSubs = remoteSubs ?? nextSubs;
-      _apply(resolvedLang, resolvedSubs);
-      await _saveLocal(owner, resolvedLang, resolvedSubs);
+      final resolvedSub =
+          (remoteSub != null && remoteSub.isNotEmpty) ? remoteSub : nextSub;
+      _apply(resolvedLang, resolvedSub);
+      await _saveLocal(owner, resolvedLang, resolvedSub);
     } catch (_) {
       // offline or uninitialized Supabase: keep local cache
     }
   }
 
-  void _apply(String lang, bool subs) {
-    if (_audioLang == lang && _subtitlesOn == subs) return;
+  void _apply(String lang, String subLang) {
+    if (_audioLang == lang && _subtitleLang == subLang) return;
     _audioLang = lang;
-    _subtitlesOn = subs;
+    _subtitleLang = subLang;
     notifyListeners();
   }
 
-  Future<void> _saveLocal(String? owner, String lang, bool subs) async {
+  Future<void> _saveLocal(String? owner, String lang, String subLang) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_langKey(owner), lang);
-      await prefs.setBool(_subsKey(owner), subs);
+      await prefs.setString(_subLangKey(owner), subLang);
     } catch (_) {
       // kept for this run only
     }
@@ -116,33 +120,55 @@ class MediaLanguageService extends ChangeNotifier {
     return tracks.first;
   }
 
+  /// The subtitle track to display from [subtitles] (ignoring entries without
+  /// a URL): the chosen subtitle language, else [audio]'s language, else
+  /// [defaultLang], else the first usable subtitle. null when none exist.
+  MediaTrack? pickSubtitle(List<MediaTrack> subtitles, {MediaTrack? audio}) {
+    final usable = [
+      for (final s in subtitles)
+        if (s.url != null) s,
+    ];
+    if (usable.isEmpty) return null;
+    final candidates = <String>[
+      _subtitleLang,
+      if (audio != null) audio.lang,
+      defaultLang,
+    ];
+    for (final want in candidates) {
+      for (final s in usable) {
+        if (s.lang == want) return s;
+      }
+    }
+    return usable.first;
+  }
+
   Future<void> setAudioLang(String lang) async {
     if (_audioLang == lang) return;
     _audioLang = lang;
     _revision++;
     notifyListeners();
     final owner = _owner;
-    await _saveLocal(owner, _audioLang, _subtitlesOn);
+    await _saveLocal(owner, _audioLang, _subtitleLang);
     if (owner != null) {
       unawaited(_persistRemote(lang: lang));
     }
   }
 
-  Future<void> setSubtitlesOn(bool on) async {
-    if (_subtitlesOn == on) return;
-    _subtitlesOn = on;
+  Future<void> setSubtitleLang(String lang) async {
+    if (_subtitleLang == lang) return;
+    _subtitleLang = lang;
     _revision++;
     notifyListeners();
     final owner = _owner;
-    await _saveLocal(owner, _audioLang, _subtitlesOn);
+    await _saveLocal(owner, _audioLang, _subtitleLang);
     if (owner != null) {
-      unawaited(_persistRemote(subtitlesOn: on));
+      unawaited(_persistRemote(subtitleLang: lang));
     }
   }
 
-  Future<void> _persistRemote({String? lang, bool? subtitlesOn}) async {
+  Future<void> _persistRemote({String? lang, String? subtitleLang}) async {
     try {
-      await _saveRemote(lang: lang, subtitlesOn: subtitlesOn);
+      await _saveRemote(lang: lang, subtitleLang: subtitleLang);
     } catch (_) {
       // saved locally; next account sync or change will retry
     }

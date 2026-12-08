@@ -272,7 +272,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mediaLanguageShort => 'Язык';
 
   @override
-  String get mediaLanguageTitle => 'Язык озвучки';
+  String get mediaLanguageTitle => 'Озвучка и субтитры';
+
+  @override
+  String get mediaAudio => 'Озвучка';
 
   @override
   String get mediaSubtitles => 'Субтитры';

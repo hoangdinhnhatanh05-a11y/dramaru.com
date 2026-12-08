@@ -440,12 +440,18 @@ class VideoController extends ChangeNotifier {
   /// The language being played: the viewer's choice if the episode has it.
   MediaTrack? get currentTrack => mediaLanguage.pick(audioTracks);
 
-  /// Whether the current language has subtitles (once the episode is unlocked).
-  bool get hasSubtitles {
-    final lang = currentTrack?.lang;
-    return lang != null &&
-        videoMeta.subtitles.any((s) => s.lang == lang && s.url != null);
-  }
+  /// Available WebVTT subtitles for this episode.
+  List<MediaTrack> get subtitleTracks => [
+        for (final s in videoMeta.subtitles)
+          if (s.url != null) s,
+      ];
+
+  /// The subtitle track currently chosen for this episode.
+  MediaTrack? get currentSubtitle =>
+      mediaLanguage.pickSubtitle(subtitleTracks, audio: currentTrack);
+
+  /// Whether this episode has any subtitles (once the episode is unlocked).
+  bool get hasSubtitles => subtitleTracks.isNotEmpty;
 
   /// Subtitle text to show now ('' when none).
   String get captionText {
@@ -500,18 +506,7 @@ class VideoController extends ChangeNotifier {
 
   Future<void> _applySubtitles(
       VideoPlayerController player, MediaTrack? track, int revision) async {
-    MediaTrack? sub;
-    if (mediaLanguage.subtitlesOn) {
-      final want = mediaLanguage.audioLang;
-      for (final s in videoMeta.subtitles) {
-        if (s.lang == want && s.url != null) sub ??= s;
-      }
-      if (sub == null && track != null) {
-        for (final s in videoMeta.subtitles) {
-          if (s.lang == track.lang && s.url != null) sub ??= s;
-        }
-      }
-    }
+    final sub = mediaLanguage.pickSubtitle(subtitleTracks, audio: track);
     if (sub?.lang == _captionsLang) return;
     try {
       if (sub == null) {

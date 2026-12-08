@@ -200,10 +200,15 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
                           ),
                         if (widget.onNotInterested != null)
                           SizedBox(height: 14.w),
-                        // CC like YouTube: on = subtitles show by themselves
-                        // on this and every next episode that has them
+                        // Opens the audio/subtitles picker; subtitles are
+                        // always on and cannot be turned off.
                         if (videoController.hasSubtitles)
-                          SubtitlesButton(size: 44.w, fontSize: 12.w),
+                          SubtitlesButton(
+                            size: 44.w,
+                            fontSize: 12.w,
+                            onTap: () =>
+                                showLanguageSheet(context, videoController),
+                          ),
                         if (videoController.hasSubtitles)
                           SizedBox(height: 14.w),
                         if (videoMeta.uid != null && widget.showLeadingAvatar)
