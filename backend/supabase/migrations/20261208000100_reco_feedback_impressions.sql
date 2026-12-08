@@ -50,9 +50,28 @@ language sql stable security definer set search_path = '' as $$
 $$;
 update public.app_settings set value = public._reco_weights() || value where key = 'reco_weights';
 
--- ------------------------------------------------------------------ 2. index cho _reco_explore
+-- ------------------------------------------------------------------ 2. index và tối ưu _reco_explore
 create index feed_signals_drama_idx
   on public.feed_signals(drama_id) include (shown_count, open_count);
+
+-- Materialize _reco_weights() để không gọi lại trên từng dòng dramas, và dùng count(*)
+-- để tận dụng Index-Only Scan trên feed_signals_drama_idx (s.shown_count > 0 tự loại dòng NULL).
+create or replace function public._reco_explore() returns table(drama_id uuid, ucb double precision)
+language sql stable security definer set search_path = '' as $$
+  with w as materialized (select public._reco_weights() w),
+  fresh as (
+    select d.id,
+      count(*) filter (where s.shown_count > 0)::float8 n,
+      count(*) filter (where s.open_count > 0)::float8 opens
+    from public.dramas d cross join w left join public.feed_signals s on s.drama_id = d.id
+    where d.is_published
+      and coalesce(d.published_at, d.created_at) > now() - make_interval(days => round((w.w->>'explore_days')::numeric)::int)
+    group by d.id
+  ), total as (select greatest(sum(n), 1) n from fresh)
+  select f.id, case when f.n = 0 then 1e6
+    else least(f.opens / f.n, 1) + sqrt(2 * ln(t.n + 1) / f.n) end
+  from fresh f cross join total t
+$$;
 
 -- ------------------------------------------------------------------ 3. tín hiệu «Не интересно» (hide)
 alter table public.feed_signals add column hidden_at timestamptz;
@@ -447,6 +466,7 @@ end $$;
 
 -- ------------------------------------------------------------------ 7. phân quyền
 revoke all on function public._reco_weights(),
+  public._reco_explore(),
   public._reco_candidates(boolean, boolean, uuid[], text),
   public._reco_rank(boolean, boolean, uuid[], int),
   public._purge_impressions_on_consent_withdrawal(),
