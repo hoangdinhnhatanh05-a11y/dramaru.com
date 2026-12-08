@@ -221,8 +221,15 @@ class _FeedViewState extends State<FeedView> {
 
     _playback =
         PlaybackScope(onHidden: _pausePlayback, onVisible: _resumePlayback);
-    _playerController =
-        PlayerController(canPlay: () => mounted && _playback.allowed);
+    _playerController = PlayerController(
+        canPlay: () => mounted && _playback.allowed,
+        onReturned: (c) {
+          if (mounted &&
+              _playback.allowed &&
+              _playerController.getCurrentVideoController() == c) {
+            c.play();
+          }
+        });
     widget.activeListenable?.addListener(_syncTab);
     _syncTab();
     consent.recommendationChanges.addListener(_onRecommendationsChanged);

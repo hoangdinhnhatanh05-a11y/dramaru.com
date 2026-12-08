@@ -24,6 +24,12 @@ class _Ticker extends ChangeNotifier {
   void tick() => notifyListeners();
 }
 
+/// The PlayerController that created a VideoController and gets it back
+/// after lending it to another screen.
+abstract class VideoOwner {
+  void takeBack(VideoController controller);
+}
+
 class VideoController extends ChangeNotifier {
   // video config
   VideoMeta videoMeta;
@@ -40,7 +46,8 @@ class VideoController extends ChangeNotifier {
   int _seekRevision = 0;
   int _playRevision = 0;
   final Future<VideoMeta> Function()? refreshVideo;
-  final bool Function()? canPlay;
+  bool Function()? canPlay;
+  VideoOwner? owner;
 
   bool _didStartToPlay = false;
   PlaybackEngagement _engagement = PlaybackEngagement();
@@ -181,6 +188,15 @@ class VideoController extends ChangeNotifier {
   bool get didVideoReady => _didVideoReady;
 
   bool get didRenderFrame => _didRenderFrame;
+
+  bool get looping => _looping;
+
+  bool get canHandOff =>
+      !_disposed &&
+      !isVip &&
+      source != null &&
+      _didVideoReady &&
+      (_player?.value.isInitialized ?? false);
 
   // The server always sends a size (orientation default); a missing one is
   // treated as a portrait 9:16 episode instead of a null check failure.
