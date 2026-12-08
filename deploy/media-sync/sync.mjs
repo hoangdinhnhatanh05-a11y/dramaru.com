@@ -88,7 +88,7 @@ export function loadConfig(env = process.env) {
     // âm lượng tiếng nền (nhạc, hiệu ứng) khi trộn với giọng: 0.3 = 30%. Đổi giá trị này thì
     // nâng PIPELINE_VERSION để các tập đã có được trộn lại.
     backgroundVolume: Math.max(0, Math.min(1, Number(e.MEDIA_SYNC_BACKGROUND_VOLUME ?? 0.3))),
-    hlsTime: Number(e.MEDIA_SYNC_HLS_TIME ?? 6),
+    hlsTime: Number(e.MEDIA_SYNC_HLS_TIME ?? 2),
   };
   const missing = [];
   if (!cfg.syncKey || !cfg.syncSecret) missing.push('YC_SYNC_KEY_ID/YC_SYNC_SECRET');
