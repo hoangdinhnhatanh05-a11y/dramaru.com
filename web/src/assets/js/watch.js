@@ -59,36 +59,52 @@ let guestReportedPlayed = 0;
 const ageOverlay = $('#age-overlay');
 
 // Dubbed episodes: play_url is an HLS master playlist with one audio track per language
-// (audio_tracks); subtitles (WebVTT, subtitles[].url) are separate files. The viewer's language and
-// the subtitles switch are kept in localStorage, like the app keeps them on the phone, and apply to
-// every next episode. Changing the language switches the audio track without reloading the video.
+// (audio_tracks); subtitles (WebVTT, subtitles[].url) are separate files. Each account's
+// preferred language (default 'ru') and subtitles switch (default on) are stored in the DB via
+// get_my_media_language / set_my_media_language and cached per user in localStorage.
 // Subtitles are switched in the browser's own controls (Chrome: the ⋮ menu, Firefox/Safari: their
 // subtitles button), which appear once the episode's <track> is attached; key "c" like YouTube.
 const langTools = $('#lang-tools');
 const langSelect = $('#audio-lang');
+const DEFAULT_LANG = 'ru';
 const LANG_KEY = 'media_audio_lang';
 const SUBS_KEY = 'media_subtitles_on';
 let subsUrl = null;
 let subsRevision = 0;
 
-function pref(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
+function prefKey(base) {
+  return `${base}.${user?.id ?? 'guest'}`;
 }
-function savePref(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* private mode: this page only */ }
+function pref(base) {
+  try { return localStorage.getItem(prefKey(base)); } catch { return null; }
+}
+function savePref(base, value) {
+  try { localStorage.setItem(prefKey(base), value); } catch { /* private mode: this page only */ }
+}
+function preferredLang() {
+  return pref(LANG_KEY) || DEFAULT_LANG;
+}
+function subtitlesWanted() {
+  return pref(SUBS_KEY) !== '0';
+}
+function saveRemoteLang({ lang = null, subtitlesOn = null }) {
+  if (!user || user.is_anonymous) return;
+  rpc('set_my_media_language', { p_lang: lang, p_subtitles_on: subtitlesOn }).catch(() => {});
 }
 
-// the chosen language if the episode has it, else its default track
+// the chosen language (default 'ru') if the episode has it, else its default track
 function currentTrack(e) {
   const tracks = e?.audio_tracks ?? [];
-  const want = pref(LANG_KEY);
+  const want = preferredLang();
   return tracks.find((t) => t.lang === want) ?? tracks.find((t) => t.default) ?? tracks[0] ?? null;
 }
 
-// subtitles of the language being heard, if the episode has them
+// subtitles of the chosen language if available, else the language being heard
 function currentSubtitles(e) {
-  const lang = currentTrack(e)?.lang;
-  return (e?.subtitles ?? []).find((s) => s.lang === lang && s.url) ?? null;
+  const subs = (e?.subtitles ?? []).filter((s) => s.url);
+  const want = preferredLang();
+  const trackLang = currentTrack(e)?.lang;
+  return subs.find((s) => s.lang === want) ?? subs.find((s) => s.lang === trackLang) ?? null;
 }
 
 function renderLanguage(e) {
@@ -107,7 +123,7 @@ function applyAudio() {
   const code = (track.hls_lang ?? track.lang).toLowerCase();
   const match = (t) => t.name === track.name || (t.lang ?? '').toLowerCase() === code;
   if (hls) {
-    const index = hls.audioTracks.findIndex(match);
+    const index = hls.audioTracks?.findIndex(match) ?? -1;
     if (index >= 0 && hls.audioTrack !== index) hls.audioTrack = index;
   } else if (video.audioTracks) {
     // Safari plays HLS natively and lists the tracks on the element
@@ -131,7 +147,7 @@ function subtitlesTrack() {
 
 function showSubtitles() {
   const track = subtitlesTrack();
-  if (track) track.mode = pref(SUBS_KEY) === '1' ? 'showing' : 'hidden';
+  if (track) track.mode = subtitlesWanted() ? 'showing' : 'hidden';
 }
 
 // The .vtt comes from the API (CORS allowed) and is shown from a blob: URL, so the <video> needs no
@@ -158,7 +174,9 @@ async function applySubtitles() {
 }
 
 langSelect.addEventListener('change', () => {
-  savePref(LANG_KEY, langSelect.value);
+  const lang = langSelect.value;
+  savePref(LANG_KEY, lang);
+  saveRemoteLang({ lang });
   applyAudio();
   applySubtitles();
 });
@@ -168,10 +186,15 @@ video.textTracks?.addEventListener('change', () => {
   const track = subtitlesTrack();
   if (!track) return;
   const on = track.mode === 'showing';
-  if (on !== (pref(SUBS_KEY) === '1')) savePref(SUBS_KEY, on ? '1' : '0');
+  if (on !== subtitlesWanted()) {
+    savePref(SUBS_KEY, on ? '1' : '0');
+    saveRemoteLang({ subtitlesOn: on });
+  }
 });
 function toggleCc() {
-  savePref(SUBS_KEY, pref(SUBS_KEY) === '1' ? '0' : '1');
+  const next = !subtitlesWanted();
+  savePref(SUBS_KEY, next ? '1' : '0');
+  saveRemoteLang({ subtitlesOn: next });
   showSubtitles();
 }
 // "c" like YouTube, unless the viewer is typing somewhere
@@ -719,9 +742,16 @@ async function start() {
   if(request!==navigation)return;
   user=viewer;
   try {
-    const [found, list, following] = await Promise.all([loadDrama(id), loadEpisodes(id), followButton(id)]);
+    const [found, list, following, mediaPref] = await Promise.all([
+      loadDrama(id),
+      loadEpisodes(id),
+      followButton(id),
+      user && !user.is_anonymous ? rpc('get_my_media_language').catch(() => null) : Promise.resolve(null),
+    ]);
     const seasonList = found ? await loadSeasons(found.seasonGroup).catch(() => []) : [];
     if(request!==navigation)return;
+    if (mediaPref?.lang) savePref(LANG_KEY, mediaPref.lang);
+    if (typeof mediaPref?.subtitles_on === 'boolean') savePref(SUBS_KEY, mediaPref.subtitles_on ? '1' : '0');
     drama=found; episodes=list; follow=following; seasons=seasonList;
   } catch {
     if(request!==navigation)return;

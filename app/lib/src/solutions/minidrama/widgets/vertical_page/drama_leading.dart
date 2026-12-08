@@ -21,6 +21,7 @@ class DramaLeading extends StatelessWidget {
         'order': videoController.videoMeta.order,
         'dramaMeta': videoController.dramaMeta,
         'currentTime': videoController.position.inSeconds,
+        'handoff': videoController,
       });
     }
 

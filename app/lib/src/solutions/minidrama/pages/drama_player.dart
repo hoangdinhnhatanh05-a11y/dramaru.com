@@ -16,6 +16,7 @@ import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/drama_player/vertic
 import 'package:phim_ngan_ai/src/solutions/minidrama/widgets/series_modal/series_pay_modal.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/service/drama_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/player_controller.dart';
+import 'package:phim_ngan_ai/src/solutions/minidrama/video_sdk/video_controller.dart';
 import 'package:phim_ngan_ai/src/widgets/age_badge.dart';
 import 'package:phim_ngan_ai/src/widgets/vip_access_sheet.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -40,6 +41,8 @@ class DramaPlayerView extends StatefulWidget {
 class _DramaPlayerViewState extends State<DramaPlayerView> {
   // replaced together with dramaService when another season is opened
   late PlayerController playerController;
+
+  VideoController? _handoff;
 
   late int defaultOrder = 1;
 
@@ -92,8 +95,24 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       startTime = double.tryParse('${dramaInfo['currentTime'] ?? 0}') ?? 0;
       _resume = dramaInfo['resume'] == true;
       playerController = _newPlayerController();
+      final handoff = dramaInfo['handoff'];
+      if (handoff is VideoController &&
+          !_resume &&
+          handoff.dramaMeta?.dramaId == dramaMeta.dramaId &&
+          handoff.videoMeta.order == defaultOrder) {
+        final lender = handoff.owner;
+        if (lender is PlayerController &&
+            lender != playerController &&
+            lender.lend(handoff)) {
+          playerController.adopt(handoff);
+          _handoff = handoff;
+        }
+      }
       dramaService = DramaService(dramaId: dramaMeta.dramaId!);
       _configured = true;
+      if (_handoff != null && mounted) {
+        setState(() {});
+      }
     });
     initFuture = _init();
     account.identity.addListener(_onAccountChanged);
@@ -133,6 +152,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
       _playbackFinished = false;
       _savedOrder = null;
       _savedSeconds = -1;
+      _handoff = null;
       playerController = _newPlayerController();
       dramaService = DramaService(dramaId: dramaMeta.dramaId!);
       initFuture = _init();
@@ -264,6 +284,7 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
         seasons = const [];
         _savedOrder = null;
         _savedSeconds = -1;
+        _handoff = null;
         playerController = _newPlayerController();
         dramaService = DramaService(dramaId: season.dramaId!);
         initFuture = _init();
@@ -664,6 +685,12 @@ class _DramaPlayerViewState extends State<DramaPlayerView> {
             onOpenDrama: _openDrama,
             onFinished: _onFinished,
             onPlaybackResumed: () => _playbackFinished = false,
+          );
+        }
+        if (_handoff != null && _handoff!.didVideoReady) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [_handoff!.getPlayView()],
           );
         }
         return const Center(

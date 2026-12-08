@@ -40,35 +40,29 @@ class VerticalVideoPage extends StatefulWidget {
 }
 
 class _VerticalVideoPageState extends State<VerticalVideoPage>
-    with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  bool _isLikeLocally = false;
-
-  int _likeCount = 0;
-
+    with TickerProviderStateMixin {
   AnimType? _animType;
 
   @override
   void initState() {
     super.initState();
-    _likeCount = widget.videoController.videoMeta.like ?? 0;
+    widget.videoController.likeCount ??=
+        widget.videoController.videoMeta.like ?? 0;
   }
 
   Future<void> _like() async {
+    final controller = widget.videoController;
     setState(() {
-      _animType = _isLikeLocally ? AnimType.like : AnimType.unlike;
+      _animType = controller.likedLocally ? AnimType.like : AnimType.unlike;
     });
     await Future.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
     setState(() {
       _animType = null;
-      _isLikeLocally = !_isLikeLocally;
-      if (_isLikeLocally) {
-        _likeCount++;
-      } else {
-        _likeCount--;
-      }
+      controller.likedLocally = !controller.likedLocally;
+      final current = controller.likeCount ?? controller.videoMeta.like ?? 0;
+      controller.likeCount =
+          controller.likedLocally ? current + 1 : current - 1;
     });
   }
 
@@ -82,7 +76,7 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
           fit: StackFit.expand,
           children: [
             videoController.getPlayView(),
-            if (!videoController.didVideoReady)
+            if (!videoController.didRenderFrame)
               CoverImage(videoController.videoMeta.coverUrl,
                   fit: BoxFit.contain),
             GestureDetector(
@@ -103,7 +97,6 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final videoMeta = widget.videoController.videoMeta;
     final videoController = widget.videoController;
     return ListenableBuilder(
@@ -224,7 +217,7 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
                                       _like();
                                     },
                                     child: Image.asset(
-                                      _isLikeLocally
+                                      videoController.likedLocally
                                           ? 'assets/minidrama/common/like.png'
                                           : 'assets/minidrama/common/unlike.png',
                                       height: 44.w,
@@ -244,7 +237,10 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                context.l10n.compactCount(_likeCount),
+                                context.l10n.compactCount(
+                                    videoController.likeCount ??
+                                        videoMeta.like ??
+                                        0),
                                 maxLines: 1,
                                 style: TextStyle(
                                     fontSize: 14.w,
@@ -264,7 +260,7 @@ class _VerticalVideoPageState extends State<VerticalVideoPage>
   _verticalVideo(VideoController videoController) {
     return Stack(children: [
       videoController.getPlayView(),
-      if (videoController.didVideoReady == false)
+      if (!videoController.didRenderFrame)
         SizedBox.expand(
           child: CoverImage(videoController.videoMeta.coverUrl),
         )

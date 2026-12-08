@@ -22,10 +22,11 @@ class _VideoControlState extends State<VideoControl> {
   Widget build(BuildContext context) {
     return SizedBox.expand(
         child: ListenableBuilder(
-            listenable: widget.videoController,
+            listenable: Listenable.merge(
+                [widget.videoController, widget.videoController.progress]),
             builder: (context, child) {
-              final max = widget.videoController.duration.inMilliseconds
-                  .toDouble();
+              final max =
+                  widget.videoController.duration.inMilliseconds.toDouble();
               double clamp(double v) => v.clamp(0, max).toDouble();
               return Stack(
                 children: [

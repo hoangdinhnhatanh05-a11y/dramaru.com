@@ -36,6 +36,7 @@ class _RecommendBarState extends State<RecommendBar> {
       'order': order,
       'dramaMeta': widget.videoController.dramaMeta,
       'currentTime': widget.videoController.position.inSeconds,
+      'handoff': widget.videoController,
     });
   }
 
