@@ -57,6 +57,7 @@ cd app && flutter run --dart-define-from-file=env/local.json
 - iOS simulator builds must stay code-signed. `--no-codesign` breaks Keychain (`-34018`, white screen).
 - Bump the version in `pubspec.yaml` (`1.1.0+11` format) as its own `chore(app)` commit.
 - Video feed: `VideoController` notifies listeners only on coarse state changes; per-tick UI (slider, captions, age mark) listens to `controller.progress`. Preloading is driven by `PlayerController.focusOn` (current first, then next), not by `itemBuilder`. Feed audit and roadmap: `docs/video-feed-feasibility.md`.
+- Feed → series: the feed lends its buffered `VideoController` to the series player (`PlayerController.lend` / `adopt` / `takeBack`); a lent controller must never be paused, released or disposed by its owner.
 
 ## Deploy (production)
 - On the VM: `backup.sh --local-only` → `git pull --ff-only` → `docker compose up -d` → `scripts/apply-migrations.sh` → `scripts/deploy-functions.sh`. Full steps are in `deploy/dramaru.com.md`.
