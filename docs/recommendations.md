@@ -10,7 +10,8 @@ Web giữ danh sách chung, nhưng tiến độ xem web vẫn có thể phục v
 | Bảng | Khóa / dữ liệu | Mục đích |
 |---|---|---|
 | `episode_views` | `(user_id, episode_id)`, drama, vị trí tối đa, completed, first/last_at, last_play_counted_on | Tiến độ từng tập, hoàn tất, chống cộng lại lượt xem |
-| `feed_signals` | `(user_id, drama_id)`, tổng shown/skip/open, mốc gần nhất, previous_skip_at | Chỉ tổng hợp; hai mốc skip đủ kiểm tra chính xác ≥2 lần trong 14 ngày |
+| `feed_signals` | `(user_id, drama_id)`, tổng shown/skip/open, mốc gần nhất, `previous_skip_at`, `hidden_at` | Chỉ tổng hợp; hai mốc skip kiểm tra ≥2 lần trong `skip_window_days`, `hidden_at` lưu «Не интересно» |
+| `reco_impressions` | `id`, `user_id`, `drama_id`, `surface`, `position`, `slot`, `request_id`, `algo`, `created_at` | Log hiển thị của `get_personal_feed` và `get_for_you` (chỉ tài khoản đã đăng ký + còn đồng ý); không cấp quyền đọc cho client |
 | `user_genre_prefs` | `(user_id, tag)`, created_at | Tối đa 5 tag chuẩn hóa, mỗi tag ≤40 ký tự |
 | `drama_daily_plays` | `(drama_id, day)` với ngày UTC, plays | Độ hot; không có user_id |
 | `profiles.reco_onboarded_at` | Một timestamp trong hồ sơ | Chỉ hiện màn làm quen một lần cho mỗi tài khoản, kể cả bấm bỏ qua |
@@ -195,6 +196,14 @@ Migration: `20261203000300_reco_cowatch_diversity.sql`. Ý tưởng: SAR của M
 - Văn bản luật: mục 2 (hai nguồn tổng hợp mới), 4 (công thức), 5 (đa dạng, khám phá, phim liên
   quan), 6 (rút đồng ý); Политика конфиденциальности mục 1.
 
+- **Phản hồi tiêu cực, tín hiệu sâu hơn và log hiển thị** (`20261208000100_reco_feedback_impressions.sql`, xem chi tiết đánh giá ở `docs/recommendations-research.md`):
+  - **Biên cấu hình riêng cho `reco_weights`:** chuyển từ kẹp chung `0..10` sang biên riêng theo từng khoá (`explore_days`: `1..365`, `affinity_half_life_days`: `1..365`, `skip_window_days`: `1..90`, `hide_days`: `1..3650`, `abandon_days`: `1..3650`, `impression_retention_days`: `1..3650`, `random_every`: `0..100`, `outside_every`: `0..50`).
+  - **«Не интересно» (`hide`):** `record_feed_signals` nhận thêm `kind = 'hide'`, ghi `feed_signals.hidden_at = now()` mà không đổi các bộ đếm. Trong `hide_days` (mặc định `180`), phim bị loại khỏi mọi danh sách dùng `_reco_candidates`, bị trừ `hide` (`3`) điểm thẻ và đóng góp âm vào hạng `cowatch` (chuẩn hoá theo `max(abs(cw))`). App hiện nút `Icons.not_interested` trên feed cho tài khoản đã đăng ký còn bật gợi ý.
+  - **Phân rã skip & bỏ dở:** thay cờ `ever_skipped` vĩnh viễn bằng `recent_skip` (`last_skip_at` trong `skip_window_days`, mặc định `14` ngày); cờ `watching` từ `watch_history` chỉ loại khỏi «Для вас» khi `updated_at` trong `abandon_days` (mặc định `60` ngày).
+  - **Tín hiệu tương tác và cold-start:** ngưỡng tập 1 chuẩn hoá theo độ dài `least(30, 0.5 * duration_seconds)`; bổ sung điểm `continued` (`+1` khi đã xem tập > 1) và `unlocked` (`+2` khi đã mở khoá tập trong `unlocks`). Chế độ cá nhân chỉ bật khi có chọn thể loại hoặc ≥ 2 phim có tương tác thật (`first_seconds >= 30`, `completed_count > 0`, yêu thích, mở khoá, hoặc `skip`/`open`/`hide`), tránh chuyển chế độ sớm sau 2 preview 5–6 giây.
+  - **Sửa lỗi `explore_every`, tối ưu `_reco_explore`, slot ngẫu nhiên:** điều kiện khám phá đổi thành `j >= least(3, v_every) and (j - least(3, v_every)) % v_every = 0` nên `explore_every` = `1, 2, 3, 5` đều hoạt động. Thêm index `feed_signals_drama_idx(drama_id) include (shown_count, open_count)` và `materialize` `_reco_weights()` trong `_reco_explore()`. Bổ sung slot ngẫu nhiên đồng đều ở vị trí chia hết cho `random_every` (mặc định `20`, `slot = 'random'`) khi không trùng slot khám phá.
+  - **Log hiển thị `reco_impressions`:** `get_personal_feed` và `get_for_you` ghi vị trí, bề mặt, `slot` (`rank`/`explore`/`random`/`outside`), `request_id` và `algo = 'reco-v3'` cho tài khoản đăng ký còn bật đồng ý (bỏ qua khách ẩn danh và người đã rút đồng ý). Trigger trên `consents` tự xoá `reco_impressions` khi rút `recommendations` hoặc `pd_processing`. `prune_reco_impressions()` (chỉ `service_role`, gọi từ `deploy/scripts/refresh-reco.sh`) dọn bản ghi cũ hơn `impression_retention_days` (mặc định `90` ngày).
+
 ## Chỉnh trọng số
 
 Chỉ vận hành trên đúng DB đã được cho phép. Ví dụ local:
@@ -211,16 +220,17 @@ Khóa mặc định:
 {"affinity":0.50,"cowatch":0.20,"hot7d":0.25,"freshness":0.15,"random":0.10,
  "general_hot7d":0.60,"general_freshness":0.25,"general_editorial":0.15,
  "finished":3,"favorite":3,"three_completed":2,"first_episode":0.5,
- "skip":1,"open":1,"genre":2,"next_season":1,
+ "continued":1,"unlocked":2,"skip":1,"open":1,"hide":3,"genre":2,"next_season":1,
  "diversity_decay":0.7,"diversity_floor":0.3,"diversity_window":5,
- "explore_every":5,"explore_days":14}
+ "explore_every":5,"explore_days":14,"random_every":20,"outside_every":5,
+ "affinity_half_life_days":30,"skip_window_days":14,"hide_days":180,
+ "abandon_days":60,"impression_retention_days":90}
 ```
 
-Migration review chỉ bổ sung `open:1` nếu reco_weights chưa có khóa open; giữ nguyên cấu hình đã chỉnh.
-Điểm open cũng nhân decay 30 ngày như các điểm hành vi khác.
-Khóa thiếu/sai kiểu dùng mặc định; số bị chặn 0..10. Không tự chia lại tổng trọng số.
-Khuyến nghị giữ tổng trọng số công thức ở 1. Chu kỳ 30 ngày, hot7d, cửa sổ skip14 và các
-ngưỡng xem là cố định trong SQL, không phải key config. Cập nhật quy tắc pháp lý cùng lúc
+Migration review bổ sung `open:1`, migration `20261208000100` bổ sung 10 khoá mới và biên riêng cho từng khoá (giữ nguyên cấu hình đã chỉnh).
+Điểm open, continued, unlocked và hide đều nhân phân rã theo `affinity_half_life_days` (mặc định 30 ngày).
+Khóa thiếu/sai kiểu dùng mặc định; mỗi khoá bị chặn trong biên riêng của mình. Không tự chia lại tổng trọng số.
+Khuyến nghị giữ tổng trọng số công thức ở 1. Cập nhật quy tắc pháp lý cùng lúc
 với thay đổi trọng số, giữ banner dự thảo và chờ luật sư duyệt trước phát hành.
 
 ## Rủi ro còn lại

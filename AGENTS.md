@@ -31,7 +31,7 @@ cd app && flutter run --dart-define-from-file=env/local.json
 ## Tests
 - Web: `cd web && npm test` runs Node `--test` with Linkedom DOM. For one file: `node --experimental-vm-modules --test tests/watch.test.mjs`. `tests/e2e.mjs` needs Playwright installed outside the repo (see the file header).
 - App: `cd app && flutter analyze && flutter test` (one file: `flutter test test/feed_service_test.dart`). Integration tests need a simulator, the local backend and `--dart-define=TEST_SERVICE_ROLE_KEY=...` (see `README.md`).
-- Backend `.mjs` and `.sql` tests run against the local Docker DB container `supabase_db_phim-ngan-ai` through `docker exec ... psql`. They never take a remote URL. Use `npm run test:reco|test:related|test:ranking|test:payments|...` from `backend/package.json`.
+- Backend `.mjs` and `.sql` tests run against the local Docker DB container `supabase_db_phim-ngan-ai` through `docker exec ... psql`. They never take a remote URL. Use `npm run test:reco|test:reco-feedback|test:related|test:ranking|test:payments|...` and `npm run eval:reco` from `backend/package.json`.
 - `.sql` tests without an npm script assume a transaction that is rolled back. Some files include their own `begin;`; for those that don't, run:
   `docker exec -i supabase_db_phim-ngan-ai psql -U postgres -v ON_ERROR_STOP=1 -c 'begin' -f - -c 'rollback' < tests/<name>.sql`
 - `test:payments` also needs Deno. Deploy workers: `npm test` in `deploy/push` or `deploy/media-sync`; `deploy/tests/` holds Python tests.

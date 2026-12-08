@@ -121,11 +121,11 @@ Phục vụ (RPC):
 
 | Ưu tiên | Hạng mục | Cơ sở tham khảo | Trạng thái |
 |---|---|---|---|
-| **P0** | Sửa lỗi `explore_every` (1, 2, 3, 5 hoạt động đúng). Thêm index `feed_signals(drama_id) include (shown_count, open_count)`. Đưa các hằng số hardcode (`affinity_half_life_days`, `skip_window_days`, `outside_every`, `hide_days`, `abandon_days`, `impression_retention_days`) vào `app_settings.reco_weights` với biên hợp lệ cho từng khoá. | — | Đang triển khai |
-| **P0** | Tạo bảng `reco_impressions(user_id, drama_id, surface, position, slot, request_id, algo, created_at)` ghi từ `get_personal_feed` và `get_for_you`, có kiểm tra đồng ý, tự xoá khi rút đồng ý và hàm dọn định kỳ `prune_reco_impressions()`. | YouTube 2019, Joachims 2017 | Đang triển khai |
-| **P1** | Thêm tín hiệu «Не интересно» (`hide` trên `feed_signals.hidden_at`, nút trên feed app): ẩn phim trong `hide_days`, giảm điểm thẻ và co-watch lân cận. Thay `ever_skipped` vĩnh viễn bằng `recent_skip` theo `skip_window_days` và giới hạn loại trừ phim bỏ dở bằng `abandon_days`. | YouTube 2021, TikTok | Đang triển khai |
-| **P1** | Chuẩn hoá ngưỡng tập 1 theo độ dài (`least(30, 0.5 * duration)`), bổ sung điểm xem tiếp tập > 1 (`continued`) và mở khoá tập (`unlocked`), sửa lỗi chuyển chế độ cold-start sau 2 preview 5 s. | D2Q, Netflix | Đang triển khai |
-| **P1** | Thêm slot ngẫu nhiên có log (`random_every`, mặc định 1/20, `slot='random'`) để khám phá phim long-tail và tạo dữ liệu không thiên lệch. | KuaiRand, LinUCB | Đang triển khai |
+| **P0** | Sửa lỗi `explore_every` (1, 2, 3, 5 hoạt động đúng). Thêm index `feed_signals(drama_id) include (shown_count, open_count)` và tối ưu `_reco_explore` (materialize `_reco_weights()` + Index-Only Scan). Đưa các hằng số hardcode (`affinity_half_life_days`, `skip_window_days`, `outside_every`, `hide_days`, `abandon_days`, `impression_retention_days`) vào `app_settings.reco_weights` với biên hợp lệ cho từng khoá. | — | ✅ Đã triển khai |
+| **P0** | Tạo bảng `reco_impressions(user_id, drama_id, surface, position, slot, request_id, algo, created_at)` ghi từ `get_personal_feed` và `get_for_you`, có kiểm tra đồng ý, tự xoá khi rút đồng ý và hàm dọn định kỳ `prune_reco_impressions()`. | YouTube 2019, Joachims 2017 | ✅ Đã triển khai |
+| **P1** | Thêm tín hiệu «Не интересно» (`hide` trên `feed_signals.hidden_at`, nút trên feed app): ẩn phim trong `hide_days`, giảm điểm thẻ và co-watch lân cận. Thay `ever_skipped` vĩnh viễn bằng `recent_skip` theo `skip_window_days` và giới hạn loại trừ phim bỏ dở bằng `abandon_days`. | YouTube 2021, TikTok | ✅ Đã triển khai |
+| **P1** | Chuẩn hoá ngưỡng tập 1 theo độ dài (`least(30, 0.5 * duration)`), bổ sung điểm xem tiếp tập > 1 (`continued`) và mở khoá tập (`unlocked`), sửa lỗi chuyển chế độ cold-start sau 2 preview 5 s. | D2Q, Netflix | ✅ Đã triển khai |
+| **P1** | Thêm slot ngẫu nhiên có log (`random_every`, mặc định 1/20, `slot='random'`) để khám phá phim long-tail và tạo dữ liệu không thiên lệch. | KuaiRand, LinUCB | ✅ Đã triển khai |
 | **P2** | Khung A/B test theo hash `user_id` ghi `variant` vào impression; đa dạng hoá thứ tự cho khách theo seed; ghi impression cho catalog / related; đánh giá offline định kỳ trên toàn catalog. | Kohavi 2020, Krichene & Rendle 2020 | Chờ đợt sau |
 | **P3** | Embedding nội dung bằng `pgvector` (model chạy nội bộ tuân thủ 152-ФЗ) và/hoặc Implicit ALS huấn luyện offline; giới hạn tốc độ `record_feed_signals` và siết kiểm tra 18+ phía server. | Hu 2008, pgvector | Chờ đợt sau |
 
@@ -133,4 +133,60 @@ Phục vụ (RPC):
 
 ## 7. Kết quả triển khai và đánh giá
 
-*(Đang hoàn thiện — sẽ cập nhật sau khi chạy mô phỏng offline trước/sau trên local Supabase và hoàn tất các kiểm thử P0/P1.)*
+### 7.1. Những gì đã triển khai (P0 + P1 thực tế)
+
+- **Backend SQL** (`backend/supabase/migrations/20261208000100_reco_feedback_impressions.sql`, `deploy/scripts/refresh-reco.sh`):
+  - `_reco_weights()` dùng bảng biên riêng `(key, default, lo, hi)` thay cho kẹp chung `0..10` (khắc phục luôn việc `explore_days = 14` từng bị kẹp về `10`), bổ sung 10 khoá mới (`hide`, `continued`, `unlocked`, `random_every`, `outside_every`, `affinity_half_life_days`, `skip_window_days`, `hide_days`, `abandon_days`, `impression_retention_days`).
+  - Index phủ `feed_signals_drama_idx(drama_id) include (shown_count, open_count)` và tối ưu `_reco_explore()` (`with w as materialized (...)` + `count(*) filter (...)` để dùng Index-Only Scan).
+  - Cột `feed_signals.hidden_at` và loại sự kiện `'hide'` trong `record_feed_signals`: ẩn phim trong `hide_days` trên mọi danh sách dùng `_reco_candidates`, trừ điểm thẻ và cho phép co-watch đóng góp âm (chuẩn hoá theo `max(abs(cw))`).
+  - Thay `ever_skipped` vĩnh viễn bằng `recent_skip` theo `skip_window_days`; giới hạn loại trừ phim bỏ dở theo `abandon_days`.
+  - Sửa ngưỡng tập 1 theo độ dài (`least(30, 0.5 * duration)`), thêm điểm `continued` (qua CTE `later_ep` tránh subquery tương quan) và `unlocked`, sửa lỗi chuyển chế độ cold-start sau 2 preview 5–6 s.
+  - Sửa lỗi `explore_every` (`j >= v_off and (j - v_off) % v_every = 0`) và thêm slot ngẫu nhiên đồng đều (`random_every`, `slot = 'random'`).
+  - Bảng `public.reco_impressions` (kèm trigger `registered_account_only`, trigger tự xoá khi rút đồng ý `recommendations`/`pd_processing`, và `prune_reco_impressions()` chạy trong `deploy/scripts/refresh-reco.sh`), ghi nhận tự động trong `get_personal_feed` và `get_for_you` (đã xác nhận mọi lời gọi client đều dùng POST).
+- **Flutter app** (`feed_signal_service.dart`, `feed.dart`, `vertical_video_page.dart`, `app_ru.arb`, `app_localizations*.dart`):
+  - Thêm nút «Не интересно» (`Key('feed-not-interested')`) trên feed cho tài khoản đã đăng ký còn bật đồng ý gợi ý; bấm nút sẽ phát `hide` một lần (chặn `skip`), flush ngay, hiện thông báo «Покажем меньше похожего» và chuyển sang phim kế tiếp.
+- **Kiểm thử & mô phỏng** (`backend/tests/reco-feedback.sql`/`.mjs`, `backend/tests/reco-eval.sql`/`.mjs`, `app/test/recommendations_test.dart`):
+  - Không phải sửa bất kỳ assertion nào của bộ test cũ (`test:reco`, `test:related`, 12 test `.sql` độc lập và `test:reco-feedback` đều PASS sau `npx supabase db reset`).
+  - Lưu ý môi trường: `npm run test:ranking` chạy qua toàn bộ assertion nghiệp vụ (dòng 1–289) nhưng lỗi ở dòng cuối 292 (`load 'safeupdate';` → `ERROR: access to library "safeupdate" is not allowed`) trên ảnh `supabase/postgres:17.11.0.004` dưới quyền `-U postgres` **cả trước và sau** nâng cấp (lỗi môi trường có sẵn, không do thay đổi).
+  - Flutter: `164/164` unit/widget test PASS, `flutter analyze --no-pub` không có cảnh báo mới ngoài `deprecated_member_use` cũ. Chưa thử trên điện thoại thật vì app trên máy trỏ tới production (chưa deploy migration nên server production sẽ bỏ qua `'hide'`).
+
+### 7.2. Phương pháp mô phỏng offline và giới hạn
+
+- **Mô phỏng (`npm run eval:reco`):** chạy trong một transaction `begin; … rollback;` trên local Docker DB (`vacuum analyze` trước mỗi lượt để tránh nhiễu dead tuples). Thế giới giả lập gồm `400` phim (`12` thể loại Nga, phân bố lệch, `10%` phim mới ≤ 14 ngày, `quality = random()^2`), `300` user đăng ký (`2` thể loại ưa thích, `30%` có onboarding), hàm `p_like(u, d)` và `likes`/`hides` tất định theo hash ID.
+- **Quy trình:** warm-up `8` phim/user → `4` vòng `get_personal_feed(served, 10)` cho `120` user (refresh co-watch & rank stats sau mỗi vòng) → `session2` (`get_personal_feed('{}', 20)`) → `get_for_you(20)` → `seen_only` (loại toàn bộ phim chưa từng thấy để kiểm tra tỷ lệ phim đã ẩn xuất hiện lại khi cạn catalog) → bài đo độ trễ quy mô lớn (`+4.000` user, `+120.000` dòng `feed_signals`).
+- **Giới hạn:** đây là người dùng giả lập với nhãn thích nhị phân tất định trên một catalog tổng hợp duy nhất — không thay thế được A/B test trên người dùng thật (retention, tỷ lệ xem tiếp tập sau, chuyển đổi ВИП).
+
+### 7.3. Bảng so sánh A/B sạch (trước vs. sau)
+
+Mỗi cấu hình chạy `2` lượt sau `npx supabase db reset` + `vacuum analyze`; cả Baseline (A1 == A2) và v3 (B1 == B2) đều khớp tuyệt đối trên mọi chỉ số phi độ trễ (`DETERMINISM: PASS`). Độ trễ là trung bình của 2 lượt.
+
+| Chỉ số | Baseline (A) | v3 (`random_every=20`) | v3 (`random_every=0`) | Thay đổi (v3 vs. Base) |
+|---|---:|---:|---:|---|
+| `feed_precision` (4 vòng) | `0.3431` | **`0.3494`** | `0.3494` | **`+0.0063` (+1,8%)** |
+| `feed_precision` theo vòng (R1 / R2 / R3 / R4) | `0.3375 / 0.3533 / 0.3392 / 0.3425` | `0.3375 / 0.3550 / 0.3625 / 0.3425` | giống v3 | R3 `+0.0233` |
+| `feed_mean_p_like` | `0.3551` | `0.3536` | `0.3536` | `-0.0015` (trung tính) |
+| `session2_precision` (`limit=20`) | `0.3471` | `0.3329` | `0.3300` | `-0.0142` (-4,1%) |
+| `foryou_precision` (`limit=20`) | `0.3450` | `0.3433` | `0.3342` | `-0.0017` (trung tính) |
+| `seen_only_precision` (cạn catalog) | `0.4642` | **`0.4979`** | `0.4883` | **`+0.0337` (+7,3%)** |
+| `seen_only_hidden_count` (tỷ lệ) | **`203` (`8,46%`)** | **`0` (`0,00%`)** | **`0` (`0,00%`)** | **`-100%` (triệt tiêu)** |
+| `ild` (số thể loại chính khác nhau / 10) | `7.6083` | `7.5250` | `7.5250` | `-0.0833` |
+| `coverage` (phim khác nhau / 400) | `0.5225` | `0.5075` | `0.5075` | `-0.0150` |
+| `longtail_share` (ngoài top 20% lượt xem) | `0.6281` | `0.6129` | `0.6129` | `-0.0152` |
+| `fresh_share` (`age <= 14 ngày`) | `0.6510` | `0.6642` | `0.6642` | `+0.0132` |
+| `feed_ms` p50 / p95 | `180.12 / 226.01 ms` | **`33.77 / 41.24 ms`** | `32.30 / 37.13 ms` | **`0.19×` (nhanh hơn 5,3×)** |
+| `foryou_ms` p50 / p95 | `157.67 / 192.91 ms` | **`39.08 / 44.75 ms`** | `35.44 / 39.42 ms` | **`0.25×` (nhanh hơn 4,0×)** |
+| `scale_feed_ms` (120k signals) p50 / p95 | `181.45 / 207.92 ms` | **`45.94 / 54.52 ms`** | `55.01 / 62.75 ms` | **`0.25×` (nhanh hơn 4,0×)** |
+| `scale_foryou_ms` (120k signals) p50 / p95 | `181.36 / 216.49 ms` | **`46.08 / 51.02 ms`** | `54.89 / 64.97 ms` | **`0.25×` (nhanh hơn 3,9×)** |
+
+**Nhận xét trung thực:**
+1. **Cải thiện rõ nhất — hiệu năng và xử lý phim ẩn:**
+   - Phát hiện điểm nghẽn thực sự trong `_reco_explore()` qua `EXPLAIN (ANALYZE, BUFFERS)`: bản gốc để Postgres inline `with w as (select public._reco_weights() w)`, khiến `_reco_weights()` bị gọi 400 lần mỗi request (`174,7 ms`, `30.241` buffer hits). Sau khi `materialize` CTE `w` và đổi sang `count(*) filter (...)` để tận dụng Index-Only Scan trên `feed_signals_drama_idx`, `_reco_explore()` giảm còn `2,25 ms` (nhanh hơn **78×**), kéo độ trễ toàn bộ `get_personal_feed` / `get_for_you` giảm **4–5×** cả ở chế độ thường lẫn ở quy mô `120k` `feed_signals` (và benchmark `1.000` phim trong `test:reco` giảm từ `461 ms` xuống `99 ms`) dù đã thêm ghi bảng `reco_impressions`.
+   - Khi người dùng xem gần hết catalog (`seen_only`), phim đã bấm «Не интересно» giảm từ **`203` lần (`8,46%`) xuống `0`** và precision của lượt xem lại tăng `+7,3%` (`0.4642` → `0.4979`).
+2. **Chất lượng xếp hạng trên mô phỏng tổng hợp gần như trung tính (hơi tích cực):**
+   - `feed_precision` tăng nhẹ `+1,8%` (`0.3431` → `0.3494`), `foryou_precision` gần như giữ nguyên (`0.3450` → `0.3433`), trong khi `session2_precision` giảm nhẹ `-1,42 điểm %` (`0.3471` → `0.3329`) và `coverage` giảm nhẹ (`0.5225` → `0.5075`). Nguyên nhân chính: sửa kẹp biên giúp `explore_days = 14` hoạt động đúng (thay vì bị kẹp ở `10`), làm `fresh_share` tăng nhẹ (`0.6510` → `0.6642`), và trong thế giới giả lập phim mới có chất lượng trung bình thấp hơn phim đã nổi qua warm-up.
+   - Ablation `random_every = 0`: giữ `random_every = 20` **không làm tụt precision** trên trang 20 mục (`session2`: `0.3329` vs `0.3300`; `foryou`: `0.3433` vs `0.3342`; `seen_only`: `0.4979` vs `0.4883`), nên có thể giữ mặc định `20` để thu thập log ngẫu nhiên không thiên lệch (KuaiRand/LinUCB).
+
+### 7.4. Phần còn lại (P2 / P3 và quy trình lên production)
+
+- **P2 / P3:** khung A/B theo hash `user_id` ghi `variant` vào `reco_impressions`; đa dạng hoá thứ tự cho khách theo seed phiên; ghi impression cho catalog / phim liên quan; giới hạn tốc độ `record_feed_signals`; kiểm tra 18+ phía server theo nền tảng; embedding nội dung nội bộ (`pgvector` + model chạy trong hạ tầng Nga theo 152-ФЗ) hoặc Implicit ALS huấn luyện offline khi lượng tương tác đủ lớn.
+- **Thứ tự deploy lên production (khi sẵn sàng):** chạy `deploy/scripts/apply-migrations.sh` (áp `20261208000100_reco_feedback_impressions.sql`) → kiểm tra `deploy/scripts/refresh-reco.sh` (đã thêm `prune_reco_impressions()`) → phát hành bản Flutter app có nút «Не интересно» (các bản app cũ vẫn tương thích hoàn toàn vì RPC giữ nguyên signature và JSON trả về).
