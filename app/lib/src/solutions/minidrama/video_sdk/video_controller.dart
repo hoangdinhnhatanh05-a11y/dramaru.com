@@ -5,6 +5,7 @@ import 'package:phim_ngan_ai/src/service/media_language_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
@@ -700,6 +701,51 @@ class VideoController extends ChangeNotifier {
     }
   }
 
+  /// Computes the subtitle vertical center offset from the bottom of [boxSize]
+  /// and whether compact styling should be used (landscape video in portrait).
+  @visibleForTesting
+  static ({double bottomCenter, bool compact}) subtitleLayout({
+    required Size boxSize,
+    required Size videoSize,
+    required bool isVertical,
+  }) {
+    final boxW = boxSize.width;
+    final boxH = boxSize.height;
+    if (boxW <= 0 || boxH <= 0) {
+      return (bottomCenter: 0, compact: false);
+    }
+    final vidW =
+        videoSize.width > 0 ? videoSize.width : (isVertical ? 9.0 : 16.0);
+    final vidH =
+        videoSize.height > 0 ? videoSize.height : (isVertical ? 16.0 : 9.0);
+
+    if (isVertical) {
+      // Matches BoxFit.cover: video fills boxSize, cropping equally top/bottom if taller.
+      final scale = math.max(boxW / vidW, boxH / vidH);
+      final renderedH = vidH * scale;
+      final cropBottom = (renderedH - boxH) / 2.0;
+      final raw = renderedH * 0.25 - cropBottom;
+      final minBottom = math.min(110.0, boxH * 0.5);
+      final maxBottom = math.max(minBottom, boxH - 48.0);
+      return (
+        bottomCenter: raw.clamp(minBottom, maxBottom).toDouble(),
+        compact: false,
+      );
+    } else {
+      // Matches BoxFit.contain: full frame visible, with optional top/bottom letterbox.
+      final scale = math.min(boxW / vidW, boxH / vidH);
+      final renderedH = vidH * scale;
+      final letterboxBottom = math.max(0.0, (boxH - renderedH) / 2.0);
+      final raw = letterboxBottom + renderedH * 0.12;
+      final minBottom = math.min(letterboxBottom + 14.0, boxH * 0.5);
+      final maxBottom = math.max(minBottom, letterboxBottom + renderedH - 20.0);
+      return (
+        bottomCenter: raw.clamp(minBottom, maxBottom).toDouble(),
+        compact: renderedH < 360.0,
+      );
+    }
+  }
+
   @override
   void dispose() {
     pause();
@@ -746,27 +792,46 @@ class _PlayView extends StatelessWidget {
             ),
           ),
         );
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            video,
-            // above the progress bar and the episode caption of the overlay
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 150,
-              child: IgnorePointer(
-                child: ListenableBuilder(
-                  listenable: controller.progress,
-                  builder: (context, _) {
-                    final caption = controller.captionText;
-                    if (caption.isEmpty) return const SizedBox.shrink();
-                    return _Subtitle(text: caption);
-                  },
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final subLayout = VideoController.subtitleLayout(
+              boxSize: constraints.biggest,
+              videoSize: size,
+              isVertical: controller.isVertical,
+            );
+            return Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                video,
+                // Centered vertically over the default subtitle band of the
+                // rendered video frame (25% from bottom for 9:16 portrait,
+                // 12% from bottom for 16:9 landscape).
+                Positioned(
+                  key: const Key('video-subtitle-anchor'),
+                  left: subLayout.compact ? 12 : 16,
+                  right: subLayout.compact ? 12 : 16,
+                  bottom: subLayout.bottomCenter,
+                  child: FractionalTranslation(
+                    translation: const Offset(0, 0.5),
+                    child: IgnorePointer(
+                      child: ListenableBuilder(
+                        listenable: controller.progress,
+                        builder: (context, _) {
+                          final caption = controller.captionText;
+                          if (caption.isEmpty) return const SizedBox.shrink();
+                          return _Subtitle(
+                            text: caption,
+                            compact: subLayout.compact,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
@@ -774,9 +839,10 @@ class _PlayView extends StatelessWidget {
 }
 
 class _Subtitle extends StatelessWidget {
-  const _Subtitle({required this.text});
+  const _Subtitle({required this.text, this.compact = false});
 
   final String text;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -787,14 +853,17 @@ class _Subtitle extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 6 : 8,
+            vertical: compact ? 2 : 3,
+          ),
           child: Text(
             // WebVTT may carry simple tags (<i>…</i>); show the words only
             text.replaceAll(RegExp(r'<[^>]+>'), ''),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.white,
-              fontSize: 16,
+              fontSize: compact ? 13.5 : 16,
               height: 1.3,
               fontWeight: FontWeight.w500,
             ),

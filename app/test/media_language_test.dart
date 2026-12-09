@@ -231,4 +231,56 @@ void main() {
     expect(mediaLanguage.audioLang, 'original');
     expect(mediaLanguage.subtitleLang, 'en');
   });
+
+  group('VideoController.subtitleLayout', () {
+    test('aligns vertical 9:16 video at 25% of rendered height and accounts for cover crop',
+        () {
+      final phone = VideoController.subtitleLayout(
+        boxSize: const Size(393, 773),
+        videoSize: const Size(1080, 1920),
+        isVertical: true,
+      );
+      expect(phone.bottomCenter, closeTo(193.25, 0.01));
+      expect(phone.compact, isFalse);
+
+      // Wider/shorter container where BoxFit.cover crops 30 dp off top and bottom
+      final cropped = VideoController.subtitleLayout(
+        boxSize: const Size(360, 580),
+        videoSize: const Size(1080, 1920),
+        isVertical: true,
+      );
+      expect(cropped.bottomCenter, closeTo(130.0, 0.01));
+      expect(cropped.compact, isFalse);
+    });
+
+    test('aligns horizontal 16:9 video at 12% of rendered height in portrait and landscape',
+        () {
+      // Landscape 16:9 inside AspectRatio(16/9) in portrait mode
+      final portraitBox = VideoController.subtitleLayout(
+        boxSize: const Size(393, 221.0625),
+        videoSize: const Size(1920, 1080),
+        isVertical: false,
+      );
+      expect(portraitBox.bottomCenter, closeTo(26.5275, 0.01));
+      expect(portraitBox.compact, isTrue);
+
+      // Landscape 16:9 inside full-screen portrait box (e.g. handoff)
+      final letterboxed = VideoController.subtitleLayout(
+        boxSize: const Size(393, 773),
+        videoSize: const Size(1920, 1080),
+        isVertical: false,
+      );
+      expect(letterboxed.bottomCenter, closeTo(302.49625, 0.01));
+      expect(letterboxed.compact, isTrue);
+
+      // Landscape 16:9 in a tall/fullscreen landscape viewport uses full font size
+      final fullscreenLandscape = VideoController.subtitleLayout(
+        boxSize: const Size(844, 390),
+        videoSize: const Size(1920, 1080),
+        isVertical: false,
+      );
+      expect(fullscreenLandscape.bottomCenter, closeTo(46.8, 0.01));
+      expect(fullscreenLandscape.compact, isFalse);
+    });
+  });
 }
