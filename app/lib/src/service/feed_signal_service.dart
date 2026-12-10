@@ -16,7 +16,7 @@ class FeedSignalBuffer {
     if (_owner != owner() || !enabled()) clear();
     _owner = owner();
     if (_owner == null || !enabled()) return;
-    if (!const ['shown', 'skip', 'open'].contains(kind)) return;
+    if (!const ['shown', 'skip', 'open', 'hide'].contains(kind)) return;
     if (_events.length < 50) _events.add({'drama_id': dramaId, 'kind': kind});
     _timer ??= Timer.periodic(const Duration(seconds: 10), (_) => flush());
     if (_events.length == 50) unawaited(flush());
@@ -72,6 +72,12 @@ class FeedExposure {
       _opened = true;
       emit(dramaId, 'open');
     }
+  }
+
+  void hide() {
+    if (_left) return;
+    _left = true;
+    emit(dramaId, 'hide');
   }
 
   void leave({required bool swiped}) {

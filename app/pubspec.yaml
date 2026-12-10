@@ -49,6 +49,11 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   video_player_platform_interface: ^6.9.0
 
+dependency_overrides:
+  # Android player with DramaRU disk cache + buffer tuning, see packages/video_player_android/PATCHES.md
+  video_player_android:
+    path: packages/video_player_android
+
 flutter:
   uses-material-design: true
 

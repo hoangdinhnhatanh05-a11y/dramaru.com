@@ -2,6 +2,7 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/pages/consent_page.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/playback_scope.dart';
+import 'package:phim_ngan_ai/src/service/playback_settings_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:phim_ngan_ai/src/service/consent_service.dart';
 import 'package:phim_ngan_ai/src/service/feed_signal_service.dart';
@@ -161,6 +162,31 @@ class _FeedViewState extends State<FeedView> {
     }
   }
 
+  void _notInterested(VideoController controller) {
+    final id = controller.dramaMeta?.dramaId;
+    if (id == null || id.isEmpty) return;
+    if (_exposure?.dramaId == id) {
+      _exposure!.hide();
+    } else {
+      _signals.add(id, 'hide');
+    }
+    unawaited(_signals.flush());
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.l10n.feedNotInterestedDone)),
+        );
+    }
+    if (_index + 1 < _playerController.videoCount &&
+        _pageController.hasClients) {
+      unawaited(_pageController.nextPage(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      ));
+    }
+  }
+
   void _onRecommendationsChanged() {
     if (!mounted) return;
     _saveFeedProgress(force: true);
@@ -224,6 +250,7 @@ class _FeedViewState extends State<FeedView> {
     _playerController = PlayerController(
         canPlay: () => mounted && _playback.allowed,
         onReturned: (c) {
+          _configureFeedController(c);
           if (mounted &&
               _playback.allowed &&
               _playerController.getCurrentVideoController() == c) {
@@ -233,6 +260,7 @@ class _FeedViewState extends State<FeedView> {
     widget.activeListenable?.addListener(_syncTab);
     _syncTab();
     consent.recommendationChanges.addListener(_onRecommendationsChanged);
+    playbackSettings.addListener(_configureAllFeedControllers);
     _exposureTimer = Timer.periodic(
         const Duration(milliseconds: 250), (_) => _tickExposure());
 
@@ -276,6 +304,7 @@ class _FeedViewState extends State<FeedView> {
     _exposure?.leave(swiped: false);
     _exposureTimer?.cancel();
     consent.recommendationChanges.removeListener(_onRecommendationsChanged);
+    playbackSettings.removeListener(_configureAllFeedControllers);
     unawaited(_signals.flush().whenComplete(_signals.dispose));
     super.dispose();
     _connectivity?.cancel();
@@ -290,7 +319,7 @@ class _FeedViewState extends State<FeedView> {
     try {
       await consent.flush();
       if (!mounted || revision != _requestRevision) return;
-      res = await _feedService.loadFeed();
+      res = await _feedService.loadFeed(minItems: 1);
     } catch (e) {
       _logger.w('[feed page]: first load failed: $e');
       res = RequestStatus.FAILED;
@@ -301,6 +330,10 @@ class _FeedViewState extends State<FeedView> {
     if (res == RequestStatus.SUCCESS) {
       _loadStatus = LoadStatus.SUCCESS;
       _replaceVideos();
+      if (_feedService.feedCount < DEFAULT_FEED_PAGE_SIZE &&
+          _feedService.hasMore) {
+        unawaited(loadMore());
+      }
     } else {
       if (_feedService.feedCount == 0) _loadStatus = LoadStatus.FAILED;
     }
@@ -343,17 +376,56 @@ class _FeedViewState extends State<FeedView> {
     setState(() {});
   }
 
+  void _configureAllFeedControllers() {
+    for (var i = 0; i < _playerController.videoCount; i++) {
+      final c = _playerController.getVideoControllerByIndex(i);
+      if (c != null) _configureFeedController(c);
+    }
+  }
+
+  void _configureFeedController(VideoController c) {
+    final total = c.dramaMeta?.dramaLength ?? 0;
+    final order = c.videoMeta.order ?? 1;
+    final hasNextEpisode = total == 0 || total > order;
+    unawaited(c.setLooping(playbackSettings.replayOnEnd || !hasNextEpisode));
+    c.onCompleted = () => _onFeedEpisodeCompleted(c);
+  }
+
+  void _onFeedEpisodeCompleted(VideoController c) {
+    if (!mounted ||
+        !_playback.allowed ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    if (_playerController.getCurrentVideoController() != c) return;
+    final total = c.dramaMeta?.dramaLength ?? 0;
+    final order = c.videoMeta.order ?? 1;
+    final hasNextEpisode = total == 0 || total > order;
+    if (playbackSettings.replayOnEnd || !hasNextEpisode) {
+      unawaited(c.seekTo(Duration.zero).then((_) => c.play()));
+      return;
+    }
+    c.markFeedOpen();
+    c.pause();
+    unawaited(c.seekTo(Duration.zero));
+    Navigator.pushNamed(context, '/drama_player', arguments: {
+      'order': order + 1,
+      'dramaMeta': c.dramaMeta,
+      'autoAdvancePrompt': true,
+    });
+  }
+
   void _replaceVideos() {
     _tracked?.onFeedOpen = null;
     _tracked?.onFeedFirstCompleted = null;
     _tracked = null;
     _playerController.dispose();
     _playerController.addVideos(_feedService.getFeedList());
+    _configureAllFeedControllers();
     if (_playerController.videoCount > 0) {
       _index = 0;
       _playerController.setCurVideoVidByIndex(0);
       _resumePlayback();
-      _playerController.focusOn(0);
       _precacheCovers(0, 2);
     }
     // New controllers must get new page state (including episode-list state)
@@ -387,6 +459,9 @@ class _FeedViewState extends State<FeedView> {
       _loadingMore = false;
       final feedList = _feedService.getFeedList();
       _playerController.addVideos(feedList);
+      _configureAllFeedControllers();
+      _playerController.focusOn(_index);
+      _precacheCovers(_index + 1, _index + 2);
     } else {
       Fluttertoast.showToast(
         msg: failed,
@@ -463,7 +538,11 @@ class _FeedViewState extends State<FeedView> {
                           _playerController.getVideoControllerByIndex(idx)!;
                       return VerticalVideoPage(
                           key: ObjectKey(controller),
-                          videoController: controller);
+                          videoController: controller,
+                          onNotInterested: account.isRegistered &&
+                                  consent.recommendationsEnabled.value
+                              ? () => _notInterested(controller)
+                              : null);
                     }),
                 Positioned(
                     top: MediaQuery.paddingOf(context).top + 8,

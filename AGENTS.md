@@ -31,7 +31,7 @@ cd app && flutter run --dart-define-from-file=env/local.json
 ## Tests
 - Web: `cd web && npm test` runs Node `--test` with Linkedom DOM. For one file: `node --experimental-vm-modules --test tests/watch.test.mjs`. `tests/e2e.mjs` needs Playwright installed outside the repo (see the file header).
 - App: `cd app && flutter analyze && flutter test` (one file: `flutter test test/feed_service_test.dart`). Integration tests need a simulator, the local backend and `--dart-define=TEST_SERVICE_ROLE_KEY=...` (see `README.md`).
-- Backend `.mjs` and `.sql` tests run against the local Docker DB container `supabase_db_phim-ngan-ai` through `docker exec ... psql`. They never take a remote URL. Use `npm run test:reco|test:related|test:ranking|test:payments|...` from `backend/package.json`.
+- Backend `.mjs` and `.sql` tests run against the local Docker DB container `supabase_db_phim-ngan-ai` through `docker exec ... psql`. They never take a remote URL. Use `npm run test:reco|test:reco-feedback|test:related|test:ranking|test:payments|...` and `npm run eval:reco` from `backend/package.json`.
 - `.sql` tests without an npm script assume a transaction that is rolled back. Some files include their own `begin;`; for those that don't, run:
   `docker exec -i supabase_db_phim-ngan-ai psql -U postgres -v ON_ERROR_STOP=1 -c 'begin' -f - -c 'rollback' < tests/<name>.sql`
 - `test:payments` also needs Deno. Deploy workers: `npm test` in `deploy/push` or `deploy/media-sync`; `deploy/tests/` holds Python tests.
@@ -49,6 +49,7 @@ cd app && flutter run --dart-define-from-file=env/local.json
 - 152-ФЗ: neither the app nor the web may call foreign hosts at runtime, and no third-party CDNs. JS libraries are copied into `dist`. All URLs come from `SITE_URL`/`SUPABASE_URL`.
 - 168-ФЗ: user-facing Russian copy uses Cyrillic words («ВИП», «почта»), not Latin.
 - Web XSS policy: insert data with `textContent`, never `innerHTML`. Strict CSP with no inline scripts.
+- Subtitles are always on (no off switch in app or web); viewers choose the subtitle language separately from the dub language (`profiles.subtitle_lang`, `set_my_media_language(p_lang, p_subtitle_lang)`).
 - Never put the `service_role`/`sb_secret_` key, T-Kassa password or SMTP credentials in `web/config*.json` or `app/env/*.json`. `web/build.mjs` rejects them and scans its output for them.
 
 ## App specifics
@@ -58,6 +59,7 @@ cd app && flutter run --dart-define-from-file=env/local.json
 - Bump the version in `pubspec.yaml` (`1.1.0+11` format) as its own `chore(app)` commit.
 - Video feed: `VideoController` notifies listeners only on coarse state changes; per-tick UI (slider, captions, age mark) listens to `controller.progress`. Preloading is driven by `PlayerController.focusOn` (current first, then next), not by `itemBuilder`. Feed audit and roadmap: `docs/video-feed-feasibility.md`.
 - Feed → series: the feed lends its buffered `VideoController` to the series player (`PlayerController.lend` / `adopt` / `takeBack`); a lent controller must never be paused, released or disposed by its owner.
+- Android playback uses the vendored `app/packages/video_player_android` (upstream 2.12.2 + Media3 disk cache keyed without the CDN signature and a standby-capped `LoadControl`; see `app/packages/video_player_android/PATCHES.md`). `.m3u8` playlists are never disk-cached. When bumping `video_player`, re-copy upstream, re-apply the patch, and run `cd app/android && ./gradlew :video_player_android:testDebugUnitTest --tests 'io.flutter.plugins.videoplayer.DramaruCachePolicyTest'`.
 
 ## Deploy (production)
 - On the VM: `backup.sh --local-only` → `git pull --ff-only` → `docker compose up -d` → `scripts/apply-migrations.sh` → `scripts/deploy-functions.sh`. Full steps are in `deploy/dramaru.com.md`.

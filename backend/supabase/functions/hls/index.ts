@@ -22,14 +22,27 @@ const admin = createClient(
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FILE = /^(?:master|video|audio-[a-z0-9_-]{1,24})\.m3u8$|^sub-[a-z0-9_-]{1,24}\.vtt$/;
 const SIG = /^[A-Za-z0-9_-]{20,64}$/;
+const LANG = /^[a-z0-9_-]{1,24}$/i;
 
-const reply = (status: number, body: string | null, type = 'text/plain; charset=utf-8') =>
+const MAX_CACHE = 256;
+const cache = new Map<string, { body: string; type: string; expiresAtMs: number }>();
+
+const cacheControlFor = (exp: number) => {
+  const ttl = Math.max(0, Math.min(300, exp - Math.floor(Date.now() / 1000) - 30));
+  return ttl > 0 ? `private, max-age=${ttl}` : 'private, no-store';
+};
+
+const reply = (
+  status: number,
+  body: string | null,
+  type = 'text/plain; charset=utf-8',
+  cacheControl = 'private, no-store',
+) =>
   new Response(body, {
     status,
     headers: {
       'Content-Type': type,
-      // playlist chứa link đã ký, sống theo exp: không để proxy/CDN giữ lại
-      'Cache-Control': 'private, no-store',
+      'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
     },
   });
@@ -44,17 +57,32 @@ Deno.serve(withEdgeTelemetry('hls', admin, async (req) => {
   const [episode, file] = at >= 0 ? parts.slice(at + 1, at + 3) : [];
   const exp = Number(url.searchParams.get('exp'));
   const sig = url.searchParams.get('sig') ?? '';
+  const rawLang = url.searchParams.get('lang');
+  const lang = rawLang && LANG.test(rawLang) ? rawLang.toLowerCase() : null;
 
   if (!episode || !file || parts.length !== at + 3 || !UUID.test(episode) || !FILE.test(file)) {
     return reply(404, 'NOT_FOUND');
   }
   if (!Number.isSafeInteger(exp) || !SIG.test(sig)) return reply(403, 'FORBIDDEN');
 
+  const cacheKey = `${episode}/${file}?exp=${exp}&sig=${sig}&lang=${lang ?? ''}`;
+  const now = Date.now();
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    if (cached.expiresAtMs > now) {
+      cache.delete(cacheKey);
+      cache.set(cacheKey, cached);
+      return reply(200, req.method === 'HEAD' ? null : cached.body, cached.type, cacheControlFor(exp));
+    }
+    cache.delete(cacheKey);
+  }
+
   const { data, error } = await admin.rpc('hls_playlist', {
     p_episode: episode,
     p_file: file,
     p_exp: exp,
     p_sig: sig,
+    p_lang: lang,
   });
   if (error) {
     if (String(error.message).includes('HLS_FORBIDDEN')) return reply(403, 'FORBIDDEN');
@@ -64,5 +92,13 @@ Deno.serve(withEdgeTelemetry('hls', admin, async (req) => {
   if (typeof data !== 'string') return reply(404, 'NOT_FOUND');
 
   const type = file.endsWith('.vtt') ? 'text/vtt; charset=utf-8' : 'application/vnd.apple.mpegurl';
-  return reply(200, req.method === 'HEAD' ? null : data, type);
+  const expiresAtMs = Math.min(exp * 1000 - 5_000, Date.now() + 60_000);
+  if (expiresAtMs > Date.now()) {
+    if (cache.size >= MAX_CACHE) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
+    cache.set(cacheKey, { body: data, type, expiresAtMs });
+  }
+  return reply(200, req.method === 'HEAD' ? null : data, type, cacheControlFor(exp));
 }));

@@ -32,6 +32,29 @@ void main() {
     expect(events.where((e) => e.startsWith('background')), isEmpty);
   });
 
+  test('hide emits once, suppresses skip, and is accepted by buffer', () async {
+    final events = <String>[];
+    final exp = FeedExposure('h1', (id, kind) => events.add('$id:$kind'));
+    exp.tick(const Duration(seconds: 1), const Duration(milliseconds: 500));
+    exp.hide();
+    exp.hide();
+    exp.leave(swiped: true);
+    expect(events, ['h1:shown', 'h1:hide']);
+
+    final batches = <List<Map<String, String>>>[];
+    final buffer = FeedSignalBuffer(
+        send: (e) async => batches.add(e),
+        owner: () => 'u1',
+        enabled: () => true);
+    buffer.add('h1', 'hide');
+    buffer.add('h1', 'bogus');
+    await buffer.flush();
+    expect(batches.single, [
+      {'drama_id': 'h1', 'kind': 'hide'}
+    ]);
+    buffer.dispose();
+  });
+
   testWidgets(
       'buffer flushes at 50, after 10s and on background; failures drop',
       (tester) async {

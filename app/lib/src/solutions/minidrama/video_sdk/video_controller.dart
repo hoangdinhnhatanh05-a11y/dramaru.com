@@ -5,6 +5,7 @@ import 'package:phim_ngan_ai/src/service/media_language_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/utils/request.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
@@ -63,6 +64,8 @@ class VideoController extends ChangeNotifier {
   bool _didVideoReady = false;
 
   bool _didRenderFrame = false;
+
+  bool _frameCallbackScheduled = false;
 
   final _Ticker _progress = _Ticker();
   Listenable get progress => _progress;
@@ -240,7 +243,21 @@ class VideoController extends ChangeNotifier {
     return _initFuture ??= _create();
   }
 
+  @visibleForTesting
+  static String sourceWithPreferredLang(String raw, [String? lang]) {
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !uri.path.endsWith('/master.m3u8')) return raw;
+    return uri.replace(queryParameters: {
+      ...uri.queryParameters,
+      'lang': lang ?? mediaLanguage.audioLang,
+    }).toString();
+  }
+
+  String _sourceWithPreferredLang(String raw) =>
+      sourceWithPreferredLang(raw, mediaLanguage.audioLang);
+
   Future<void> _create() async {
+    _frameCallbackScheduled = false;
     final releases = _releases;
     if (_sourceExpired && _mayRenew) {
       try {
@@ -255,7 +272,8 @@ class VideoController extends ChangeNotifier {
         return;
       }
     }
-    final player = VideoPlayerController.networkUrl(Uri.parse(source!));
+    final player = VideoPlayerController.networkUrl(
+        Uri.parse(_sourceWithPreferredLang(source!)));
     _player = player;
     player.addListener(_onPlayerValue);
     try {
@@ -264,7 +282,9 @@ class VideoController extends ChangeNotifier {
         return;
       }
       await player.setLooping(_looping);
-      await player.setPlaybackSpeed(speed.speed);
+      if (speed.speed != 1.0) {
+        await player.setPlaybackSpeed(speed.speed);
+      }
       if (_player != player) return;
       if (_resumeAt > Duration.zero) {
         await player.seekTo(_resumeAt);
@@ -391,6 +411,21 @@ class VideoController extends ChangeNotifier {
       position = value.position;
       if (!_didRenderFrame && value.position > Duration.zero) {
         _didRenderFrame = true;
+      } else if (!_didRenderFrame &&
+          !_frameCallbackScheduled &&
+          value.isPlaying &&
+          !value.isBuffering &&
+          value.size.width > 0) {
+        _frameCallbackScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _frameCallbackScheduled = false;
+          if (!_disposed &&
+              (_player?.value.isInitialized ?? false) &&
+              !_didRenderFrame) {
+            _didRenderFrame = true;
+            _notify();
+          }
+        });
       }
     }
     if (!_feedCompleted &&
@@ -440,12 +475,18 @@ class VideoController extends ChangeNotifier {
   /// The language being played: the viewer's choice if the episode has it.
   MediaTrack? get currentTrack => mediaLanguage.pick(audioTracks);
 
-  /// Whether the current language has subtitles (once the episode is unlocked).
-  bool get hasSubtitles {
-    final lang = currentTrack?.lang;
-    return lang != null &&
-        videoMeta.subtitles.any((s) => s.lang == lang && s.url != null);
-  }
+  /// Available WebVTT subtitles for this episode.
+  List<MediaTrack> get subtitleTracks => [
+        for (final s in videoMeta.subtitles)
+          if (s.url != null) s,
+      ];
+
+  /// The subtitle track currently chosen for this episode.
+  MediaTrack? get currentSubtitle =>
+      mediaLanguage.pickSubtitle(subtitleTracks, audio: currentTrack);
+
+  /// Whether this episode has any subtitles (once the episode is unlocked).
+  bool get hasSubtitles => subtitleTracks.isNotEmpty;
 
   /// Subtitle text to show now ('' when none).
   String get captionText {
@@ -472,7 +513,11 @@ class VideoController extends ChangeNotifier {
   Future<void> _applyLanguage(VideoPlayerController player) async {
     final revision = ++_langRevision;
     final track = currentTrack;
-    if (track != null && audioTracks.length > 1) {
+    if (audioTracks.length <= 1) {
+      unawaited(_applySubtitles(player, track, revision));
+      return;
+    }
+    if (track != null) {
       try {
         if (player.isAudioTrackSupportAvailable()) {
           final options = await player.getAudioTracks();
@@ -500,18 +545,7 @@ class VideoController extends ChangeNotifier {
 
   Future<void> _applySubtitles(
       VideoPlayerController player, MediaTrack? track, int revision) async {
-    MediaTrack? sub;
-    if (mediaLanguage.subtitlesOn) {
-      final want = mediaLanguage.audioLang;
-      for (final s in videoMeta.subtitles) {
-        if (s.lang == want && s.url != null) sub ??= s;
-      }
-      if (sub == null && track != null) {
-        for (final s in videoMeta.subtitles) {
-          if (s.lang == track.lang && s.url != null) sub ??= s;
-        }
-      }
-    }
+    final sub = mediaLanguage.pickSubtitle(subtitleTracks, audio: track);
     if (sub?.lang == _captionsLang) return;
     try {
       if (sub == null) {
@@ -521,7 +555,7 @@ class VideoController extends ChangeNotifier {
         final key = '${videoMeta.vid}:${sub.lang}';
         final text = _vttCache[key] ?? await _downloadVtt(sub.url!);
         if (_player != player || revision != _langRevision) return;
-        if (_vttCache.length > 40) _vttCache.remove(_vttCache.keys.first);
+        if (_vttCache.length > 80) _vttCache.remove(_vttCache.keys.first);
         _vttCache[key] = text;
         await player
             .setClosedCaptionFile(Future.value(WebVTTCaptionFile(text)));
@@ -568,6 +602,7 @@ class VideoController extends ChangeNotifier {
     _didStartToPlay = false;
     _didVideoReady = false;
     _didRenderFrame = false;
+    _frameCallbackScheduled = false;
     _coarseState = null;
     _playStatus = null;
     _loadStatus = null;
@@ -609,6 +644,9 @@ class VideoController extends ChangeNotifier {
       }
     }
   }
+
+  Future<void> seekTo(Duration target) =>
+      seekToTimeMs(target.inMilliseconds.toDouble());
 
   Future<void> seekToTimeMs(double time) async {
     if (_disposed || !time.isFinite) return;
@@ -663,6 +701,51 @@ class VideoController extends ChangeNotifier {
     }
   }
 
+  /// Computes the subtitle vertical center offset from the bottom of [boxSize]
+  /// and whether compact styling should be used (landscape video in portrait).
+  @visibleForTesting
+  static ({double bottomCenter, bool compact}) subtitleLayout({
+    required Size boxSize,
+    required Size videoSize,
+    required bool isVertical,
+  }) {
+    final boxW = boxSize.width;
+    final boxH = boxSize.height;
+    if (boxW <= 0 || boxH <= 0) {
+      return (bottomCenter: 0, compact: false);
+    }
+    final vidW =
+        videoSize.width > 0 ? videoSize.width : (isVertical ? 9.0 : 16.0);
+    final vidH =
+        videoSize.height > 0 ? videoSize.height : (isVertical ? 16.0 : 9.0);
+
+    if (isVertical) {
+      // Matches BoxFit.cover: video fills boxSize, cropping equally top/bottom if taller.
+      final scale = math.max(boxW / vidW, boxH / vidH);
+      final renderedH = vidH * scale;
+      final cropBottom = (renderedH - boxH) / 2.0;
+      final raw = renderedH * 0.25 - cropBottom;
+      final minBottom = math.min(110.0, boxH * 0.5);
+      final maxBottom = math.max(minBottom, boxH - 48.0);
+      return (
+        bottomCenter: raw.clamp(minBottom, maxBottom).toDouble(),
+        compact: false,
+      );
+    } else {
+      // Matches BoxFit.contain: full frame visible, with optional top/bottom letterbox.
+      final scale = math.min(boxW / vidW, boxH / vidH);
+      final renderedH = vidH * scale;
+      final letterboxBottom = math.max(0.0, (boxH - renderedH) / 2.0);
+      final raw = letterboxBottom + renderedH * 0.12;
+      final minBottom = math.min(letterboxBottom + 14.0, boxH * 0.5);
+      final maxBottom = math.max(minBottom, letterboxBottom + renderedH - 20.0);
+      return (
+        bottomCenter: raw.clamp(minBottom, maxBottom).toDouble(),
+        compact: renderedH < 360.0,
+      );
+    }
+  }
+
   @override
   void dispose() {
     pause();
@@ -709,27 +792,46 @@ class _PlayView extends StatelessWidget {
             ),
           ),
         );
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            video,
-            // above the progress bar and the episode caption of the overlay
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 150,
-              child: IgnorePointer(
-                child: ListenableBuilder(
-                  listenable: controller.progress,
-                  builder: (context, _) {
-                    final caption = controller.captionText;
-                    if (caption.isEmpty) return const SizedBox.shrink();
-                    return _Subtitle(text: caption);
-                  },
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final subLayout = VideoController.subtitleLayout(
+              boxSize: constraints.biggest,
+              videoSize: size,
+              isVertical: controller.isVertical,
+            );
+            return Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                video,
+                // Centered vertically over the default subtitle band of the
+                // rendered video frame (25% from bottom for 9:16 portrait,
+                // 12% from bottom for 16:9 landscape).
+                Positioned(
+                  key: const Key('video-subtitle-anchor'),
+                  left: subLayout.compact ? 12 : 16,
+                  right: subLayout.compact ? 12 : 16,
+                  bottom: subLayout.bottomCenter,
+                  child: FractionalTranslation(
+                    translation: const Offset(0, 0.5),
+                    child: IgnorePointer(
+                      child: ListenableBuilder(
+                        listenable: controller.progress,
+                        builder: (context, _) {
+                          final caption = controller.captionText;
+                          if (caption.isEmpty) return const SizedBox.shrink();
+                          return _Subtitle(
+                            text: caption,
+                            compact: subLayout.compact,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
@@ -737,9 +839,10 @@ class _PlayView extends StatelessWidget {
 }
 
 class _Subtitle extends StatelessWidget {
-  const _Subtitle({required this.text});
+  const _Subtitle({required this.text, this.compact = false});
 
   final String text;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -750,14 +853,17 @@ class _Subtitle extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 6 : 8,
+            vertical: compact ? 2 : 3,
+          ),
           child: Text(
             // WebVTT may carry simple tags (<i>…</i>); show the words only
             text.replaceAll(RegExp(r'<[^>]+>'), ''),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.white,
-              fontSize: 16,
+              fontSize: compact ? 13.5 : 16,
               height: 1.3,
               fontWeight: FontWeight.w500,
             ),

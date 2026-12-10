@@ -22,7 +22,7 @@ async function player(t, options = {}) {
   const calls = [];
   const state = { now: 0, time: 0, duration: 40, paused: true, ended: false, playCalls: 0 };
   const row = { id: ID, title: 'Тестовый сериал', tags: ['animal', 'sex'], age_rating: 16, season_group: options.seasons ? 'series' : null, season_number: 1 };
-  const episodes = [1, 2].map((order) => ({ vid: `${ID.slice(0, -1)}${order + 2}`, order, vip: false, play_url: `https://video.example.test/${order}.mp4` }));
+  const episodes = [1, 2].map((order) => ({ vid: `${ID.slice(0, -1)}${order + 2}`, order, vip: false, play_url: `https://video.example.test/${order}.mp4`, ...(options.episodeExtras ?? {}) }));
   if(options.locked) episodes[1]={...episodes[1],vip:true,play_url:null};
   const env = { user: options.guest ? null : { id: 'viewer' }, hooks: options.hooks ?? {}, progress: options.progress, episodes, related: options.related ?? [] };
   const hlsInstances = [];
@@ -497,20 +497,27 @@ test('rapid episode changes and tab switches always finish silent when hidden', 
   assert.equal(p.state.paused, true, 'even a late native play event is stopped while hidden');
 });
 
-test('account media language loads from DB and saves changes', async (t) => {
+test('account media language loads audio and subtitle preferences from DB and saves changes', async (t) => {
   const p = await player(t, {
     hls: true,
+    episodeExtras: {
+      audio_tracks: [
+        { lang: 'ru', hls_lang: 'ru', name: 'Русский', default: true },
+        { lang: 'en', hls_lang: 'en', name: 'English', default: false },
+      ],
+      subtitles: [
+        { lang: 'ru', name: 'Русский', url: 'https://api.example.test/sub-ru.vtt' },
+        { lang: 'en', name: 'English', url: 'https://api.example.test/sub-en.vtt' },
+      ],
+    },
     hooks: {
-      get_my_media_language: () => ({ data: { lang: 'en', subtitles_on: true, registered: true } }),
+      get_my_media_language: () => ({ data: { lang: 'en', subtitle_lang: 'ru', subtitles_on: true, registered: true } }),
     },
   });
-  p.env.episodes[0].audio_tracks = [
-    { lang: 'ru', hls_lang: 'ru', name: 'Русский', default: true },
-    { lang: 'en', hls_lang: 'en', name: 'English', default: false },
-  ];
   assert.ok(p.calls.some((c) => c.name === 'get_my_media_language'));
   assert.equal(p.storage.get('media_audio_lang.viewer'), 'en');
-  assert.equal(p.storage.get('media_subtitles_on.viewer'), '1');
+  assert.equal(p.storage.get('media_subtitle_lang.viewer'), 'ru');
+  assert.equal(p.storage.has('media_subtitles_on.viewer'), false);
 
   const langSelect = p.$('#audio-lang');
   Object.defineProperty(langSelect, 'value', { writable: true, value: 'ru' });
@@ -518,6 +525,53 @@ test('account media language loads from DB and saves changes', async (t) => {
   await new Promise(setImmediate);
   const saved = p.calls.find((c) => c.name === 'set_my_media_language');
   assert.equal(saved?.payload?.p_lang, 'ru');
-  assert.equal(saved?.payload?.p_subtitles_on, null);
+  assert.equal(saved?.payload?.p_subtitle_lang, null);
+  assert.equal('p_subtitles_on' in (saved?.payload ?? {}), false);
   assert.equal(p.storage.get('media_audio_lang.viewer'), 'ru');
+  assert.equal(p.storage.get('media_subtitle_lang.viewer'), 'ru');
+});
+
+test('subtitle language picker shows with 2+ subtitles, saves independently, and ignores key c', async (t) => {
+  const p = await player(t, {
+    hls: true,
+    episodeExtras: {
+      audio_tracks: [
+        { lang: 'ru', hls_lang: 'ru', name: 'Русский', default: true },
+      ],
+      subtitles: [
+        { lang: 'ru', name: 'Русский', url: 'https://api.example.test/sub-ru.vtt' },
+        { lang: 'en', name: 'English', url: 'https://api.example.test/sub-en.vtt' },
+      ],
+    },
+    hooks: {
+      get_my_media_language: () => ({ data: { lang: 'ru', subtitle_lang: 'ru', subtitles_on: true, registered: true } }),
+    },
+  });
+
+  assert.equal(p.$('#lang-tools').hidden, false);
+  assert.equal(p.$('#audio-lang-row').hidden, true);
+  assert.equal(p.$('#subtitle-lang-row').hidden, false);
+
+  const subSelect = p.$('#subtitle-lang');
+  const optionValues = [...subSelect.querySelectorAll('option')].map((o) => o.getAttribute('value'));
+  assert.deepEqual(optionValues, ['ru', 'en']);
+
+  Object.defineProperty(subSelect, 'value', { writable: true, value: 'en' });
+  subSelect.dispatchEvent(new p.video.ownerDocument.defaultView.Event('change'));
+  await new Promise(setImmediate);
+
+  const saves = p.calls.filter((c) => c.name === 'set_my_media_language');
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].payload.p_lang, null);
+  assert.equal(saves[0].payload.p_subtitle_lang, 'en');
+  assert.equal(p.storage.get('media_subtitle_lang.viewer'), 'en');
+  assert.equal(p.storage.get('media_audio_lang.viewer'), 'ru');
+
+  // Pressing "c" no longer toggles subtitles off or emits any RPC
+  const ev = new p.video.ownerDocument.defaultView.Event('keydown');
+  ev.key = 'c';
+  p.video.ownerDocument.dispatchEvent(ev);
+  await new Promise(setImmediate);
+  assert.equal(p.calls.filter((c) => c.name === 'set_my_media_language').length, 1);
+  assert.equal(p.storage.has('media_subtitles_on.viewer'), false);
 });

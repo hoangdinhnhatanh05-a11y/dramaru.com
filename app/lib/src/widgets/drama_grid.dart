@@ -36,6 +36,7 @@ class DramaCoverTile extends StatelessWidget {
             child: Stack(fit: StackFit.expand, children: [
               Image.network(dramaMeta.dramaCoverUrl ?? '',
                   fit: BoxFit.cover,
+                  cacheWidth: 360,
                   errorBuilder: (_, __, ___) => Container(color: kSurface)),
               Positioned(
                   left: 4, top: 4, child: SeasonBadge(dramaMeta: dramaMeta)),
