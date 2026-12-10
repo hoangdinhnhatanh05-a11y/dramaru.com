@@ -624,9 +624,7 @@ a.plan:hover { border-color: rgba(255, 221, 153, 0.5); color: #fff; }
 .btn.danger-bg:disabled { opacity: 0.45; }
 .admin-badge.warn { background: rgba(255, 91, 107, 0.15); color: #ffd0d5; }
 .deletion-email { overflow-wrap: anywhere; }
-.admin-mfa { max-width: 480px; }
-.admin-mfa-qr { display: block; width: 220px; height: 220px; margin: 4px 0 12px; padding: 10px; background: #fff; border-radius: var(--radius-sm); }
-.admin-mfa-secret { overflow-wrap: anywhere; user-select: all; }
+.admin-login { max-width: 480px; }
 .push-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .push-stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 4px; }
 .push-stat strong { font-size: 24px; color: #fff; }

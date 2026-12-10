@@ -1,5 +1,5 @@
 // «Push-уведомления»: subscriber stats, broadcast / drama promo composer, and campaign history.
-// Every server call goes through admin_* RPCs guarded by is_admin() (MFA aal2).
+// Every server call goes through admin_* RPCs guarded by is_admin() (admin_users).
 // All server-provided text is rendered via textContent (h()/fill()), never HTML markup.
 import { $, h, fill, show, hide, rpc } from './core.js';
 
@@ -22,7 +22,6 @@ let lastAuto = { title: '', body: '' };
 function errorText(error) {
   return ({
     FORBIDDEN: 'Нет доступа: этот аккаунт не администратор.',
-    MFA_REQUIRED: 'Нужен код из приложения-аутентификатора. Обновите страницу.',
     TITLE_REQUIRED: 'Введите заголовок уведомления.',
     TITLE_TOO_LONG: 'Заголовок длиннее 120 символов.',
     BODY_REQUIRED: 'Введите текст уведомления.',

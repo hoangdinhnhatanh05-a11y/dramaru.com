@@ -1,5 +1,5 @@
 // Live health & latency probe for the admin dashboard (/admin/).
-// Protected by the same admin + MFA (aal2) rule as is_admin() and admin-upload.
+// Protected by the same admin_users rule as is_admin() and admin-upload.
 // Measures PostgREST RPC, Postgres head query, GoTrue Auth health, and optional
 // public CDN origin reachability, then saves samples into system_metric_hourly.
 
@@ -33,16 +33,6 @@ class HttpError extends Error {
   }
 }
 
-function jwtClaims(jwt: string): Record<string, unknown> {
-  const part = jwt.split('.')[1] ?? '';
-  try {
-    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
-    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
-  } catch {
-    return {};
-  }
-}
-
 async function requireAdmin(req: Request) {
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
   if (!jwt) throw new HttpError(401, 'NOT_AUTHENTICATED');
@@ -50,7 +40,6 @@ async function requireAdmin(req: Request) {
   if (!user) throw new HttpError(401, 'NOT_AUTHENTICATED');
   const { data } = await admin.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
   if (!data) throw new HttpError(403, 'FORBIDDEN');
-  if (jwtClaims(jwt).aal !== 'aal2') throw new HttpError(403, 'MFA_REQUIRED');
   return user;
 }
 

@@ -15,7 +15,7 @@ language plpgsql as $$ begin
     if sqlerrm<>code then raise; end if;
   end;
 end $$;
--- aal2: a session that passed the authenticator-app code (migration 20261112000100)
+-- aal is irrelevant since migration 20261210000300 (password sign-in); kept for the claim shape
 create or replace function pg_temp.as_user(id uuid, aal text default 'aal2') returns void
 language plpgsql as $$ begin
   perform set_config('request.jwt.claim.sub',coalesce(id::text,''),true);
@@ -50,10 +50,9 @@ begin
   perform pg_temp.expect_error(format('select public.admin_cancel_account_deletion(%L)',gen_random_uuid()),'FORBIDDEN');
   perform pg_temp.expect_error(format('select public.admin_process_account_deletion(%L,%L)',gen_random_uuid(),'x'),'FORBIDDEN');
 
-  -- an admin whose session has not passed the second step is refused too
+  -- password sign-in (aal1) is enough for an admin (migration 20261210000300)
   perform pg_temp.as_user(admin,'aal1');
-  perform pg_temp.expect_error('select public.admin_get_app_config()','FORBIDDEN');
-  perform pg_temp.expect_error(format('select public.admin_process_account_deletion(%L,%L)',gen_random_uuid(),'x'),'FORBIDDEN');
+  perform public.admin_get_app_config();
 
   -- app config: builds per platform, the other platform untouched
   perform pg_temp.as_user(admin);

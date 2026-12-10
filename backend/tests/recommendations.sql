@@ -200,7 +200,7 @@ begin
 end $$;
 -- Chuẩn hóa khoảng trắng Unicode/ASCII trước khi dedup; kiểm tra đường ghi admin.
 insert into public.admin_users(user_id) select id from reco_ids where name='user';
--- admin functions need a session that passed the authenticator-app code (aal2)
+-- admin functions need an account in admin_users
 select set_config('request.jwt.claims',json_build_object('sub',(select id from reco_ids where name='user'),'aal','aal2')::text,true);
 do $$ declare d uuid; begin
   d:=public.admin_upsert_drama(p_title=>'[TEST tags]',p_is_published=>false,

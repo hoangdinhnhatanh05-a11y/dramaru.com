@@ -365,7 +365,7 @@ test('dashboard: shows Vietnamese error on FORBIDDEN and handles failed live pro
     admin_dashboard_dramas: () => { throw new Error('FORBIDDEN'); },
     admin_dashboard_system: () => { throw new Error('FORBIDDEN'); },
   }, {
-    invoke: () => { throw Object.assign(new Error('MFA_REQUIRED'), { status: 403 }); },
+    invoke: () => { throw Object.assign(new Error('FORBIDDEN'), { status: 403 }); },
   });
   p.exports.initDashboard();
   await p.exports.loadDashboard();
@@ -374,7 +374,7 @@ test('dashboard: shows Vietnamese error on FORBIDDEN and handles failed live pro
 
   await p.exports.runLiveProbe({ reloadSystem: false });
   assert.equal(p.$('#dash-probe-error').hidden, false);
-  assert.match(p.$('#dash-probe-error').textContent, /2FA/);
+  assert.match(p.$('#dash-probe-error').textContent, /không có quyền chạy admin-health/);
 });
 
 test('dashboard helpers: watch duration, delta, and CSV formula-injection neutralization', async () => {

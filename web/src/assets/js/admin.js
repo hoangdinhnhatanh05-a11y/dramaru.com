@@ -7,14 +7,14 @@
 // - данные с сервера попадают на страницу только через textContent (h()/fill());
 // - сервер сам решает, кто админ и что можно сохранить; страница только показывает.
 
-import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, loginUrl, NETWORK_TEXT, initHeader } from './core.js';
+import { $, h, fill, show, hide, rpc, callFunction, verifiedUser, NETWORK_TEXT, initHeader } from './core.js';
 
 import { initDashboard, loadDashboard, setDashboardActive } from './admin-dashboard.js';
 import { initReports, loadReports } from './admin-reports.js';
 import { initAppConfig, loadAppConfig } from './admin-app-config.js';
 import { initDeletions, loadDeletions } from './admin-deletions.js';
 import { initPush, loadPush } from './admin-push.js';
-import { adminGate } from './admin-mfa.js';
+import { adminLogin, isAdminSession } from './admin-login.js';
 
 const MAX_BYTES = 5 * 1024 ** 3;
 
@@ -22,7 +22,6 @@ const errorText = (e) => {
   const code = typeof e === 'string' ? e : e?.code ?? e?.message;
   const texts = {
     FORBIDDEN: 'Нет доступа: этот аккаунт не администратор.',
-    MFA_REQUIRED: 'Нужен код из приложения-аутентификатора. Обновите страницу.',
     NOT_AUTHENTICATED: 'Войдите снова.',
     TITLE_REQUIRED: 'Введите название.',
     DRAMA_NOT_FOUND: 'Сериал не найден.',
@@ -46,12 +45,14 @@ const fmtDuration = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 6
 let dramas = [];
 
 async function init() {
+  // sign-in: username + password of an admin account (admin-login.js)
   const user = await verifiedUser();
-  if (!user) return denied('Войдите с почтой администратора, чтобы управлять сериалами.');
-  // second step: the code of an authenticator app (admin functions need an aal2 session)
-  hide($('#admin-loading'));
-  if (await adminGate() === 'not_admin') return denied('Этот аккаунт не администратор.');
-  show($('#admin-loading'));
+  const reason = !user ? null : await isAdminSession() ? '' : 'Этот аккаунт не администратор. Войдите под логином администратора.';
+  if (reason !== '') {
+    hide($('#admin-loading'));
+    await adminLogin(reason);
+    show($('#admin-loading'));
+  }
   try {
     dramas = await rpc('admin_list_dramas');
   } catch (e) {
@@ -70,9 +71,7 @@ async function init() {
 
 function denied(text) {
   hide($('#admin-loading'));
-  $('#denied-text').textContent = text;
-  $('#denied-login').href = loginUrl('/admin/');
-  show($('#admin-denied'));
+  show($('#admin-error'), text);
 }
 
 // ---------------------------------------------------------------- вкладки

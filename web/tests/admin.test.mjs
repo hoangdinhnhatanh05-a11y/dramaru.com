@@ -22,15 +22,15 @@ const config = (over = {}) => ({
   ...over,
 });
 
-async function admin(moduleName, handlers, { confirmAnswer = true, mfa = {} } = {}) {
+async function admin(moduleName, handlers, { confirmAnswer = true, auth = {} } = {}) {
   const { window, document } = parseHTML(`<html><body>${readFileSync(path.join(WEB, 'src/pages/admin.html'), 'utf8')}</body></html>`);
   const calls = [];
   const confirms = [];
   window.SITE_CONFIG = { SUPABASE_URL: 'http://localhost', SUPABASE_ANON_KEY: 'test' };
-  const mfaCall = (name) => async (params) => {
-    calls.push({ name: `mfa.${name}`, params });
+  const authCall = (name) => async (params) => {
+    calls.push({ name: `auth.${name}`, params });
     try {
-      return { data: await mfa[name](params), error: null };
+      return { data: await auth[name]?.(params) ?? {}, error: null };
     } catch (error) {
       return { data: null, error: { message: error.message, code: error.code ?? error.message } };
     }
@@ -38,7 +38,8 @@ async function admin(moduleName, handlers, { confirmAnswer = true, mfa = {} } = 
   window.supabase = { createClient: () => ({
     auth: {
       getSession: async () => ({ data: { session: null } }),
-      mfa: Object.fromEntries(['listFactors', 'enroll', 'unenroll', 'challengeAndVerify'].map((n) => [n, mfaCall(n)])),
+      signInWithPassword: authCall('signInWithPassword'),
+      signOut: authCall('signOut'),
     },
     rpc: async (name, params) => {
       calls.push({ name, params });
@@ -240,97 +241,75 @@ test('deletions: server text is shown as text, never as markup', async () => {
   assert.match(p.$('.deletion-card h3').textContent, /<img src=x/);
 });
 
-// ---------------------------------------------------------------- second sign-in step
+// ---------------------------------------------------------------- sign-in (username + password)
 
-const gate = (p) => p.exports.adminGate();
-
-test('2FA: an aal2 admin session goes straight in; other accounts are refused', async () => {
-  let session = { admin: true, aal: 'aal2' };
-  const p = await admin('admin-mfa', { admin_session: () => session });
-  assert.equal(await gate(p), 'ready');
-  assert.equal(p.calls.some((c) => c.name.startsWith('mfa.')), false);
-  session = { admin: false, aal: 'aal2' };
-  assert.equal(await gate(p), 'not_admin');
-  assert.equal(p.$('#admin-mfa').hidden, true);
+test('login: a username maps to the internal admin address; bad input is refused', async () => {
+  const p = await admin('admin-login', {});
+  const { adminEmail } = p.exports;
+  assert.equal(adminEmail(' Admin '), 'admin@admin.dramaru.com');
+  assert.equal(adminEmail('ops.team-1'), 'ops.team-1@admin.dramaru.com');
+  assert.equal(adminEmail('old@dramaru.ru'), 'old@dramaru.ru');
+  for (const bad of ['', 'a', 'адмін', 'ad min', '-admin', 'x'.repeat(40), 'no@domain']) assert.equal(adminEmail(bad), null, bad);
 });
 
-test('2FA: a server without the migration does not ask for a code', async () => {
-  const p = await admin('admin-mfa', {
-    admin_session: () => { throw Object.assign(new Error('Could not find the function'), { code: 'PGRST202' }); },
-  });
-  assert.equal(await gate(p), 'ready');
-});
-
-test('2FA: an enrolled admin enters the code; a wrong code is explained', async () => {
+test('login: wrong password is explained; an admin signs in with username + password', async () => {
   let accept = false;
-  const p = await admin('admin-mfa', { admin_session: () => ({ admin: true, aal: 'aal1' }) }, {
-    mfa: {
-      listFactors: () => ({ all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }], totp: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] }),
-      challengeAndVerify: () => { if (!accept) throw new Error('mfa_verification_failed'); return { access_token: 'aal2' }; },
-    },
+  const p = await admin('admin-login', { admin_session: () => ({ admin: true }) }, {
+    auth: { signInWithPassword: () => { if (!accept) throw Object.assign(new Error('Invalid login credentials'), { code: 'invalid_credentials' }); return {}; } },
   });
-  let result = null;
-  gate(p).then((r) => { result = r; });
+  let done = false;
+  p.exports.adminLogin().then(() => { done = true; });
   await tick();
-  assert.equal(p.$('#admin-mfa').hidden, false);
-  assert.equal(p.$('#mfa-enroll').hidden, true, 'no QR code once enrolled');
-  assert.match(p.$('#mfa-title').textContent, /Код из приложения/);
-  assert.equal(p.calls.some((c) => c.name === 'mfa.enroll'), false);
+  assert.equal(p.$('#admin-login').hidden, false);
 
-  p.$('#mfa-code').value = '12 34';
-  await p.submit(p.$('#mfa-form'));
-  assert.match(p.$('#mfa-error').textContent, /6 цифр/);
-  assert.equal(p.calls.some((c) => c.name === 'mfa.challengeAndVerify'), false, 'nothing sent for a short code');
+  p.$('#login-username').value = 'ad min';
+  p.$('#login-password').value = 'secret';
+  await p.submit(p.$('#login-form'));
+  assert.match(p.$('#login-error').textContent, /Введите логин/);
+  assert.equal(p.calls.some((c) => c.name === 'auth.signInWithPassword'), false, 'nothing sent for a bad username');
 
-  p.$('#mfa-code').value = '000000';
-  await p.submit(p.$('#mfa-form'));
-  assert.match(p.$('#mfa-error').textContent, /Неверный код/);
-  assert.equal(result, null);
+  p.$('#login-username').value = 'admin';
+  p.$('#login-password').value = '';
+  await p.submit(p.$('#login-form'));
+  assert.match(p.$('#login-error').textContent, /Введите пароль/);
+
+  p.$('#login-password').value = 'wrong';
+  await p.submit(p.$('#login-form'));
+  assert.match(p.$('#login-error').textContent, /Неверный логин или пароль/);
+  assert.equal(p.$('#login-password').value, '', 'password field cleared');
+  assert.equal(done, false);
 
   accept = true;
-  p.$('#mfa-code').value = '123 456';
-  await p.submit(p.$('#mfa-form'));
-  assert.deepEqual(plain(p.calls.filter((c) => c.name === 'mfa.challengeAndVerify').at(-1).params), { factorId: 'f1', code: '123456' });
-  assert.equal(result, 'ready');
-  assert.equal(p.$('#admin-mfa').hidden, true);
+  p.$('#login-password').value = 'right password';
+  await p.submit(p.$('#login-form'));
+  assert.deepEqual(plain(p.calls.filter((c) => c.name === 'auth.signInWithPassword').at(-1).params),
+    { email: 'admin@admin.dramaru.com', password: 'right password' });
+  assert.equal(done, true);
+  assert.equal(p.$('#admin-login').hidden, true);
+  assert.equal(p.$('#login-password').value, '');
 });
 
-test('2FA: the first time, a QR code to add DramaRU; an unconfirmed old one is removed', async () => {
-  const p = await admin('admin-mfa', { admin_session: () => ({ admin: true, aal: 'aal1' }) }, {
-    mfa: {
-      listFactors: () => ({ all: [{ id: 'stale', factor_type: 'totp', status: 'unverified' }], totp: [] }),
-      unenroll: () => ({ id: 'stale' }),
-      enroll: () => ({ id: 'new', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg></svg>', secret: 'JBSWY3DPEHPK3PXP', uri: 'otpauth://totp/x' } }),
-      challengeAndVerify: () => ({ access_token: 'aal2' }),
-    },
+test('login: a valid password of a non-admin account is signed out again', async () => {
+  const p = await admin('admin-login', { admin_session: () => ({ admin: false }) }, {
+    auth: { signInWithPassword: () => ({}) },
   });
-  let result = null;
-  gate(p).then((r) => { result = r; });
+  let done = false;
+  p.exports.adminLogin('Этот аккаунт не администратор.').then(() => { done = true; });
   await tick();
-  assert.deepEqual(plain(p.calls.find((c) => c.name === 'mfa.unenroll').params), { factorId: 'stale' });
-  assert.deepEqual(plain(p.calls.find((c) => c.name === 'mfa.enroll').params), { factorType: 'totp', issuer: 'DramaRU', friendlyName: 'DramaRU admin' });
-  assert.equal(p.$('#mfa-enroll').hidden, false);
-  assert.match(p.$('#mfa-qr').getAttribute('src'), /^data:image\/svg\+xml/);
-  assert.equal(p.$('#mfa-secret').textContent, 'JBSWY3DPEHPK3PXP');
-  assert.match(p.$('#mfa-title').textContent, /Защитите вход/);
-  p.$('#mfa-code').value = '654321';
-  await p.submit(p.$('#mfa-form'));
-  assert.deepEqual(plain(p.calls.find((c) => c.name === 'mfa.challengeAndVerify').params), { factorId: 'new', code: '654321' });
-  assert.equal(result, 'ready');
+  assert.match(p.$('#login-intro').textContent, /не администратор/);
+  p.$('#login-username').value = 'viewer';
+  p.$('#login-password').value = 'password1';
+  await p.submit(p.$('#login-form'));
+  assert.ok(p.calls.some((c) => c.name === 'auth.signOut'));
+  assert.match(p.$('#login-error').textContent, /не администратор/);
+  assert.equal(done, false);
 });
 
-test('2FA: Auth without TOTP enabled says what to switch on', async () => {
-  const p = await admin('admin-mfa', { admin_session: () => ({ admin: true, aal: 'aal1' }) }, {
-    mfa: {
-      listFactors: () => ({ all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }], totp: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] }),
-      challengeAndVerify: () => { throw new Error('mfa_totp_verify_not_enabled'); },
-    },
+test('login: a server without admin_session lets the admin_* calls decide', async () => {
+  const p = await admin('admin-login', {
+    admin_session: () => { throw Object.assign(new Error('Could not find the function'), { code: 'PGRST202' }); },
   });
-  gate(p);
-  await tick();
-  p.$('#mfa-code').value = '123456';
-  await p.submit(p.$('#mfa-form'));
-  assert.match(p.$('#mfa-error').textContent, /GOTRUE_MFA_TOTP_VERIFY_ENABLED/);
+  assert.equal(await p.exports.isAdminSession(), true);
 });
 
 // ---------------------------------------------------------------- push campaigns

@@ -6,7 +6,7 @@
 // - Người dùng, doanh thu T-Kassa / IAP / xu & cảnh báo vận hành.
 //
 // An toàn: mọi dữ liệu từ server chỉ đi qua textContent (h()/fill()/svgEl()), không innerHTML;
-// mọi RPC admin_dashboard_* và Edge Function admin-health đều kiểm tra is_admin() (MFA aal2).
+// mọi RPC admin_dashboard_* và Edge Function admin-health đều kiểm tra is_admin() (admin_users).
 
 import { $, h, fill, show, hide, rpc, callFunction, formatRub } from './core.js';
 import { perfNow } from './telemetry.js';
@@ -173,8 +173,7 @@ function downloadCsv(filename, headers, rows) {
 function errorText(error) {
   const code = error?.code ?? error?.message;
   return ({
-    FORBIDDEN: 'Không có quyền truy cập: tài khoản không phải quản trị viên hoặc chưa xác thực 2 bước (MFA).',
-    MFA_REQUIRED: 'Cần xác thực mã 6 số từ ứng dụng (2FA). Vui lòng tải lại trang.',
+    FORBIDDEN: 'Không có quyền truy cập: tài khoản không phải quản trị viên.',
     NOT_AUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
     DRAMA_NOT_FOUND: 'Không tìm thấy bộ phim này.',
     BAD_SORT: 'Tiêu chí sắp xếp không hợp lệ.',
@@ -546,9 +545,7 @@ export async function runLiveProbe({ reloadSystem = true } = {}) {
       badge.textContent = 'Lỗi probe';
     }
     const code = err?.code ?? err?.message;
-    const msg = code === 'MFA_REQUIRED'
-      ? 'Cần xác thực 2FA (aal2) để chạy admin-health.'
-      : code === 'FORBIDDEN'
+    const msg = code === 'FORBIDDEN'
         ? 'Tài khoản không có quyền chạy admin-health.'
         : `Không gọi được Edge Function admin-health (${code ?? 'NETWORK'}, ${formatMs(browserRttMs)}). Hãy triển khai hàm admin-health hoặc chạy npm run functions ở máy local.`;
     if (errBox) show(errBox, msg);

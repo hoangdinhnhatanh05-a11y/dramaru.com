@@ -95,13 +95,10 @@ begin
     'platform claim filter works'
   );
 
-  -- Admin RPC requires aal2 MFA.
+  -- Admin RPC: an admin signed in with a password (aal1) is allowed (migration 20261210000300).
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'aal', 'aal1')::text, true);
-  begin
-    perform public.admin_push_stats();
-    raise exception 'allowed aal1 admin';
-  exception when insufficient_privilege then null; end;
+  perform public.admin_push_stats();
 
   perform set_config('request.jwt.claims', json_build_object('sub', admin_id, 'aal', 'aal2')::text, true);
   -- Adult campaign refused for iOS-only audience, masked for all-audience and skips iOS.
@@ -142,5 +139,5 @@ begin
     'lunch prime-time slot enqueues recommendation with slot=lunch'
   );
 
-  raise notice 'PASS: mobile push tokens, 18+ masking, 4-slot daily schedule, admin MFA campaigns';
+  raise notice 'PASS: mobile push tokens, 18+ masking, 4-slot daily schedule, admin campaigns';
 end $$;

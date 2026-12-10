@@ -63,12 +63,10 @@ begin
   insert into public.episodes(drama_id, episode_number, title, video_url, duration_seconds)
     values (v_drama, 2, 'Ep 2', 'https://example.invalid/2.mp4', 100) returning id into v_ep2;
 
-  -- 3. MFA / admin authorization checks
+  -- 3. admin authorization: admin_users decides, aal does not (password sign-in, migration 20261210000300)
   perform pg_temp.as_user(v_admin, 'aal1');
-  assert pg_temp.fails_with('select public.admin_dashboard_overview(30)', 'FORBIDDEN'), 'overview blocked at aal1';
-  assert pg_temp.fails_with('select public.admin_dashboard_system(24)', 'FORBIDDEN'), 'system blocked at aal1';
-  assert pg_temp.fails_with('select public.admin_dashboard_dramas()', 'FORBIDDEN'), 'dramas blocked at aal1';
-  assert pg_temp.fails_with(format('select public.admin_dashboard_episodes(%L::uuid, 30)', v_drama), 'FORBIDDEN'), 'episodes blocked at aal1';
+  perform public.admin_dashboard_overview(30);
+  perform public.admin_dashboard_dramas();
 
   perform pg_temp.as_user(v_member, 'aal2');
   assert pg_temp.fails_with('select public.admin_dashboard_overview(30)', 'FORBIDDEN'), 'member refused at aal2';
@@ -154,4 +152,4 @@ begin
   assert (v_eps->'episodes'->0->>'retention_vs_ep1')::numeric = 100.0;
   assert pg_temp.fails_with(format('select public.admin_dashboard_episodes(%L::uuid, 30)', gen_random_uuid()), 'DRAMA_NOT_FOUND');
 end $$;
-\echo 'PASS: admin dashboard MFA, watch-time deltas, guest isolation, allowlisted latency histograms, and RPC queries verified.'
+\echo 'PASS: admin dashboard access, watch-time deltas, guest isolation, allowlisted latency histograms, and RPC queries verified.'

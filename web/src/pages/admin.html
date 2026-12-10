@@ -7,28 +7,19 @@
     <p class="muted" id="admin-loading">Загружаем…</p>
     <div class="alert error" id="admin-error" role="alert" hidden></div>
 
-    <!-- доступ: не вошли или не админ -->
-    <div id="admin-denied" hidden>
-      <div class="card">
-        <p id="denied-text"></p>
-        <a class="btn btn-primary" id="denied-login" href="/login/?next=%2Fadmin%2F">Войти</a>
-      </div>
-    </div>
-
-    <!-- второй шаг входа: код из приложения-аутентификатора -->
-    <div id="admin-mfa" hidden>
-      <form class="card admin-form admin-mfa" id="mfa-form" novalidate>
-        <h3 class="card-title" id="mfa-title">Код из приложения-аутентификатора</h3>
-        <p class="small muted" id="mfa-intro"></p>
-        <div id="mfa-enroll" hidden>
-          <img id="mfa-qr" class="admin-mfa-qr" alt="QR-код для приложения-аутентификатора" width="220" height="220">
-          <p class="small muted">Не получается отсканировать? Добавьте ключ вручную: <code id="mfa-secret" class="admin-mfa-secret"></code></p>
-        </div>
-        <label>Код из приложения (6 цифр)
-          <input type="text" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false">
+    <!-- вход администратора: логин + пароль (deploy/scripts/admin-user.sh) -->
+    <div id="admin-login" hidden>
+      <form class="card admin-form admin-login" id="login-form" novalidate>
+        <h3 class="card-title">Вход администратора</h3>
+        <p class="small muted" id="login-intro">Введите логин и пароль администратора.</p>
+        <label>Логин
+          <input type="text" id="login-username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64">
         </label>
-        <div class="alert error" id="mfa-error" role="alert" hidden></div>
-        <button type="submit" class="btn btn-primary" id="mfa-submit">Подтвердить</button>
+        <label>Пароль
+          <input type="password" id="login-password" autocomplete="current-password" maxlength="256">
+        </label>
+        <div class="alert error" id="login-error" role="alert" hidden></div>
+        <button type="submit" class="btn btn-primary" id="login-submit">Войти</button>
       </form>
     </div>
 

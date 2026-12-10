@@ -1,7 +1,7 @@
 # Trang quản trị /admin/: thêm phim và tải video lên Yandex Cloud từ trình duyệt
 
 Trang này dành cho chủ app: mở `https://<tên miền>/admin/` (máy mình: `http://127.0.0.1:8080/admin/`),
-đăng nhập bằng email quản trị (mã 6 số như người xem thường) rồi:
+đăng nhập bằng **login + mật khẩu** quản trị (tạo bằng `deploy/scripts/admin-user.sh`) rồi:
 
 - **Dashboard** (tiếng Việt, mở mặc định): tổng quan KPI (thời lượng xem, người xem, lượt phát, DAU/WAU/MAU, VIP, doanh thu T-Kassa/IAP, độ trễ API P95), báo cáo hiệu quả bộ phim & drill-down từng tập (phễu giữ chân vs tập 1, đánh dấu paywall, xuất CSV), performance & latency hệ thống (Live Probe qua edge function `admin-health`, histogram P50/P95/P99 theo giờ, thống kê PostgreSQL, `pg_stat_statements`, độ trễ hàng đợi email/push), và cảnh báo vận hành.
 - **Сериалы**: thêm / sửa / xóa phim (tên, mô tả, poster, hướng video, số tập miễn phí, giá xu, tag, banner, ẩn-hiện).
@@ -17,42 +17,36 @@ Trang này dành cho chủ app: mở `https://<tên miền>/admin/` (máy mình:
 Phim đăng (`Опубликован`) hiện ngay trong app và trên web; khán giả nhận link CDN đã ký như mô tả trong
 docs/video-pipeline.md — server chỉ ký link cho tập đã mở khóa.
 
-## Đăng nhập hai bước (bắt buộc từ migration `20261112000100_admin_mfa.sql`)
+## Đăng nhập bằng login + mật khẩu (migration `20261210000300_admin_password_login.sql`)
 
-Đăng nhập `/admin/` cần **hai bước**: mã 6 số gửi qua email như người xem, rồi mã 6 số trong
-**ứng dụng xác thực** trên điện thoại (Яндекс Ключ, Google Authenticator, 2FAS, Bitwarden…). Mọi hàm
-`admin_*` (qua `is_admin()`) và function `admin-upload` chỉ chạy với phiên đã qua bước hai (JWT `aal = aal2`).
-Người chỉ vào được hộp thư của admin thì không xóa được tài khoản, không bật bảo trì, không sửa catalog.
+Từ 10/12/2026 chủ app chọn đăng nhập `/admin/` chỉ bằng **login + mật khẩu**, bỏ bước mã từ ứng dụng
+xác thực (trước đó: email + mã 6 số + TOTP, migration `20261112000100_admin_mfa.sql`). Hệ quả cần biết:
+ai có mật khẩu là có toàn quyền trang quản trị (catalog, xóa tài khoản, bảo trì, push, doanh thu).
+Dùng mật khẩu dài, ngẫu nhiên, lưu trong trình quản lý mật khẩu, không gửi qua chat.
 
-- **Lần đầu:** sau khi nhập mã email, trang hiện mã QR. Quét bằng ứng dụng xác thực (hoặc nhập khóa
-  hiện dưới mã QR), rồi nhập 6 số đang hiện trong ứng dụng. Từ đó mỗi lần đăng nhập chỉ hỏi 6 số.
-  Lưu khóa đó ở nơi an toàn (trình quản lý mật khẩu): đó là cách khôi phục khi mất điện thoại.
-- **Mất điện thoại / đổi máy:** người có quyền postgres (Studio qua SSH tunnel) xóa yếu tố cũ, lần đăng
-  nhập sau trang sẽ hiện mã QR mới:
-  ```sql
-  delete from auth.mfa_factors
-  where user_id = (select id from auth.users where email = 'admin@dramaru.ru');
-  ```
-- **Thứ tự cập nhật server** (làm một lần): `git pull`, `docker compose up -d auth` (bật TOTP:
-  `GOTRUE_MFA_TOTP_ENROLL_ENABLED` / `_VERIFY_ENABLED` trong `deploy/docker-compose.yml`), đưa function
-  `admin-upload` lên (`deploy/scripts/deploy-functions.sh`), chạy migration, build lại web. Chạy migration
-  trước khi bật TOTP thì `/admin/` báo «На сервере не включены коды из приложения» cho tới khi bật.
-- Người xem không dùng bước này; app iOS/Android không đổi.
+- Login `admin` ứng với địa chỉ nội bộ `admin@admin.dramaru.com` trong Auth. Không cần hộp thư, không
+  thư nào được gửi tới đó. Trang tự ghép (`web/src/assets/js/admin-login.js`); gõ cả địa chỉ email
+  cũng được.
+- Mật khẩu chỉ được giữ cho tài khoản có `app_metadata.admin_password = true` (do script đặt) hoặc
+  tài khoản demo; mọi tài khoản khác vẫn bị trigger `only_demo_passwords` xóa mật khẩu.
+- `is_admin()`, `admin-upload`, `admin-health` chỉ còn kiểm tra bảng `admin_users`, không xét `aal`.
 
-## Cấp quyền quản trị (làm một lần)
-
-Không ai tự đăng ký làm quản trị được. Trên máy của bạn, với khóa service role (máy mình có sẵn trong
-`npx supabase status -o env`:
+### Tạo / đổi mật khẩu / thu hồi (trên server)
 
 ```bash
-cd backend
-SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=<service_role> \
-  npm run add:admin -- --email ban@dramaru.ru
-# thu hồi: thêm --remove
+ssh dramaru.com
+cd /opt/stacks/dramaru.com/deploy
+scripts/admin-user.sh admin            # hỏi mật khẩu 2 lần (không hiện); tạo mới hoặc đặt mật khẩu mới
+scripts/admin-user.sh admin --remove   # thu hồi quyền quản trị
 ```
 
-Tài khoản chưa có thì tạo luôn (email đã xác nhận, không mật khẩu — đăng nhập bằng mã 6 số).
-Trên máy chủ: cùng lệnh với `SUPABASE_URL=https://api.<tên miền>` và service role key của máy chủ.
+Quên mật khẩu: chạy lại lệnh đầu để đặt mật khẩu mới.
+
+### Admin cũ đăng nhập bằng email
+
+`backend/scripts/add-admin.mjs` (`npm run add:admin -- --email ...`) vẫn cấp quyền cho một tài khoản
+email, nhưng trang `/admin/` giờ chỉ có ô login + mật khẩu: tài khoản email không có mật khẩu thì vào
+`/admin/` bằng cách đăng nhập ở `/login/` trước (mã 6 số), rồi mở `/admin/`.
 
 ## Chuẩn bị upload (làm một lần)
 
@@ -108,8 +102,9 @@ Chưa điền khóa thì trang vẫn sửa được dữ liệu, chỉ mục t�
 ```bash
 cd backend && npm run functions          # admin-upload + các hàm khác, env đã có sẵn
 cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
-# mở http://127.0.0.1:8080/admin/ — đăng nhập bằng email quản trị,
-# mã 6 số hiện trong Inbucket: http://127.0.0.1:54324
+# tạo admin local: PHIM_ENV_FILE=<file có SERVICE_ROLE_KEY=... và KONG_HTTP_PORT=54321> \
+#   DB_CONTAINER=supabase_db_phim-ngan-ai bash deploy/scripts/admin-user.sh admin
+# mở http://127.0.0.1:8080/admin/ — đăng nhập bằng login + mật khẩu vừa đặt
 ```
 
 ## Cấu trúc (cho người sửa code)
@@ -120,10 +115,10 @@ cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
   `videos/<slug-tên-phim>/ep-NNN.<ext>` (slug theo scripts/upload-videos.mjs, giữ nguyên thư mục của phim),
   ký link PUT bằng `_shared/s3-presign.ts` (SigV4 tự viết — chuẩn đã đối chiếu ký với aws-sdk và PUT thử
   lên bucket thật). Ảnh bìa/poster trả thêm `publicUrl` công khai.
-- Đăng nhập hai bước: migration `20261112000100_admin_mfa.sql` (`is_admin()` cần `aal2`, `admin_session()`
-  cho trang biết tài khoản có phải admin và phiên đã qua bước hai chưa), `web/src/assets/js/admin-mfa.js`
-  (Supabase Auth MFA: `enroll`, `challengeAndVerify`). Kiểm tra: `backend/tests/admin-mfa.sql`,
-  `backend/tests/episode-reports.mjs` (mã TOTP thật với Auth local), `web/tests/admin.test.mjs`.
+- Đăng nhập login + mật khẩu: migration `20261210000300_admin_password_login.sql` (`is_admin()` chỉ xét
+  `admin_users`, trigger giữ mật khẩu cho `app_metadata.admin_password`), `web/src/assets/js/admin-login.js`
+  (`signInWithPassword`, rồi `admin_session()` để báo tài khoản không phải admin), script
+  `deploy/scripts/admin-user.sh`. Kiểm tra: `backend/tests/admin-access.sql`, `web/tests/admin.test.mjs`.
 - Trang: `web/src/pages/admin.html` + `web/src/assets/js/admin.js` (tiến độ qua XHR, ảnh bìa vẽ từ
   `<video>` lên canvas), không dùng innerHTML, dữ liệu chỉ qua `textContent` như các trang khác.
   Tab **Dashboard**: `web/src/assets/js/admin-dashboard.js` (biểu đồ SVG thuần, tuân thủ CSP `style-src 'self'`),
@@ -131,7 +126,7 @@ cd ../web && node build.mjs && node serve.mjs 8080   # nếu chưa chạy
   edge function live probe `backend/supabase/functions/admin-health/` + `_shared/telemetry.ts`,
   migration `backend/supabase/migrations/20261207000100_admin_dashboard.sql` (`system_metric_hourly`
   histogram 16 bucket, `episode_daily_stats` + backfill từ `episode_views`, 4 RPC `admin_dashboard_*`
-  đòi `aal2`). Kiểm tra: `backend/tests/admin-dashboard.sql` và `web/tests/dashboard.test.mjs`.
+  đòi `is_admin()`). Kiểm tra: `backend/tests/admin-dashboard.sql` và `web/tests/dashboard.test.mjs`.
   Tab «Приложение» và «Удаление аккаунтов»: `admin-app-config.js`, `admin-deletions.js`, RPC trong
   migration `20261111000300_admin_app_ops.sql`. Kiểm tra: `backend/tests/admin-app-ops.sql` và
   `web/tests/admin.test.mjs`.
