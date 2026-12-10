@@ -72,11 +72,11 @@ class _DramaChannelViewState extends State<DramaChannelView>
       if (mounted && reminders.pendingTap.value != null) {
         _onReminderTap();
       } else {
-        if (mounted && dailyRewardsEnabled) {
-          await showCheckinPopupIfNeeded(context);
-        }
         if (mounted) {
           await showNotificationPromptIfNeeded(context);
+        }
+        if (mounted && dailyRewardsEnabled) {
+          await showCheckinPopupIfNeeded(context);
         }
       }
     });

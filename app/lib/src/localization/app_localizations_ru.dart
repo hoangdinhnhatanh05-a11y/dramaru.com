@@ -1174,14 +1174,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notificationsContinueHint =>
-      'Напомним через 1, 3 и 7 дней о незаконченном сериале (с названием и серией, кроме 18+). Ночью не беспокоим: с 21:00 до 10:00.';
+      'Напомним о незаконченном сериале уже в этот же день, а затем через 1, 3 и 7 дней (с названием и серией, кроме 18+). Ночью не беспокоим: с 22:45 до 09:30.';
 
   @override
   String get notificationsRecommendations => 'Новинки и рекомендации';
 
   @override
   String get notificationsRecommendationsHint =>
-      'Подборки новых и популярных сериалов каждые пару дней и важные премьеры DramaRU.';
+      'Утренние премьеры, подборки на обед, вечерние хиты и сериалы перед сном.';
 
   @override
   String get notificationsPermissionHint =>
@@ -1217,7 +1217,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notificationsPromptBody =>
-      'Будем напоминать, где вы остановились, советовать новые интересные сериалы и сообщать о ежедневных подарках. Ночью с 21:00 до 10:00 не беспокоим.';
+      'Будем напоминать, где вы остановились, присылать подборки на обед и вечер, а также сообщать о премьерах и подарках. Ночью с 22:45 до 09:30 не беспокоим.';
 
   @override
   String get notificationsPromptAllow => 'Включить';
@@ -1269,6 +1269,47 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get notificationRecoNamedBody =>
       'Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.';
+
+  @override
+  String notificationRecoMorningTitle(String title) {
+    return 'Премьера дня: «$title» 🔥';
+  }
+
+  @override
+  String get notificationRecoMorningBody =>
+      'Короткие серии по 1–2 минуты — начните день с яркой истории!';
+
+  @override
+  String notificationRecoLunchTitle(String title) {
+    return 'На перерыв: «$title» ✨';
+  }
+
+  @override
+  String get notificationRecoLunchBody =>
+      'Идеально для обеда — включите 1-ю серию и отвлекитесь от дел!';
+
+  @override
+  String notificationRecoDinnerTitle(String title) {
+    return 'Хит вечера: «$title» 🔥';
+  }
+
+  @override
+  String get notificationRecoDinnerBody =>
+      'Эту драму сейчас смотрят все — начните с 1-й серии за ужином!';
+
+  @override
+  String notificationRecoBedtimeTitle(String title) {
+    return 'Перед сном: «$title» 🌙';
+  }
+
+  @override
+  String get notificationRecoBedtimeBody =>
+      'Осторожно, затягивает с первой минуты! Посмотрите 1-ю серию перед сном.';
+
+  @override
+  String notificationContinueSameDayBody(int episode) {
+    return 'Интрига на самом интересном месте! Ждём вас в $episode-й серии.';
+  }
 
   @override
   String get notificationPreviewTitle => 'Уведомления работают 🔔';

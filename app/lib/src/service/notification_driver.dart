@@ -91,20 +91,41 @@ class LocalNotificationDriver implements NotificationDriver {
       ReminderKind.continueWatching => hasTitle
           ? (
               _text.notificationContinueNamedTitle(safeTitle),
-              (reminder.stageDays ?? 1) >= 3
-                  ? _text
-                      .notificationContinueFollowupBody(reminder.episode ?? 1)
-                  : _text.notificationContinueNamedBody(reminder.episode ?? 1),
+              reminder.stageDays == 0
+                  ? _text.notificationContinueSameDayBody(reminder.episode ?? 1)
+                  : (reminder.stageDays ?? 1) >= 3
+                      ? _text.notificationContinueFollowupBody(
+                          reminder.episode ?? 1)
+                      : _text
+                          .notificationContinueNamedBody(reminder.episode ?? 1),
             )
           : (
               _text.notificationContinueTitle,
               _text.notificationContinueBody,
             ),
       ReminderKind.recommendation || ReminderKind.campaign => hasTitle
-          ? (
-              _text.notificationRecoNamedTitle(safeTitle),
-              _text.notificationRecoNamedBody,
-            )
+          ? switch (reminder.slot) {
+              ReminderSlot.morning => (
+                  _text.notificationRecoMorningTitle(safeTitle),
+                  _text.notificationRecoMorningBody,
+                ),
+              ReminderSlot.lunch => (
+                  _text.notificationRecoLunchTitle(safeTitle),
+                  _text.notificationRecoLunchBody,
+                ),
+              ReminderSlot.dinner => (
+                  _text.notificationRecoDinnerTitle(safeTitle),
+                  _text.notificationRecoDinnerBody,
+                ),
+              ReminderSlot.bedtime => (
+                  _text.notificationRecoBedtimeTitle(safeTitle),
+                  _text.notificationRecoBedtimeBody,
+                ),
+              null => (
+                  _text.notificationRecoNamedTitle(safeTitle),
+                  _text.notificationRecoNamedBody,
+                ),
+            }
           : (
               _text.notificationRecoTitle,
               _text.notificationRecoBody,

@@ -1783,7 +1783,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsContinueHint.
   ///
   /// In ru, this message translates to:
-  /// **'Напомним через 1, 3 и 7 дней о незаконченном сериале (с названием и серией, кроме 18+). Ночью не беспокоим: с 21:00 до 10:00.'**
+  /// **'Напомним о незаконченном сериале уже в этот же день, а затем через 1, 3 и 7 дней (с названием и серией, кроме 18+). Ночью не беспокоим: с 22:45 до 09:30.'**
   String get notificationsContinueHint;
 
   /// No description provided for @notificationsRecommendations.
@@ -1795,7 +1795,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsRecommendationsHint.
   ///
   /// In ru, this message translates to:
-  /// **'Подборки новых и популярных сериалов каждые пару дней и важные премьеры DramaRU.'**
+  /// **'Утренние премьеры, подборки на обед, вечерние хиты и сериалы перед сном.'**
   String get notificationsRecommendationsHint;
 
   /// No description provided for @notificationsPermissionHint.
@@ -1855,7 +1855,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsPromptBody.
   ///
   /// In ru, this message translates to:
-  /// **'Будем напоминать, где вы остановились, советовать новые интересные сериалы и сообщать о ежедневных подарках. Ночью с 21:00 до 10:00 не беспокоим.'**
+  /// **'Будем напоминать, где вы остановились, присылать подборки на обед и вечер, а также сообщать о премьерах и подарках. Ночью с 22:45 до 09:30 не беспокоим.'**
   String get notificationsPromptBody;
 
   /// No description provided for @notificationsPromptAllow.
@@ -1935,6 +1935,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.'**
   String get notificationRecoNamedBody;
+
+  /// No description provided for @notificationRecoMorningTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Премьера дня: «{title}» 🔥'**
+  String notificationRecoMorningTitle(String title);
+
+  /// No description provided for @notificationRecoMorningBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Короткие серии по 1–2 минуты — начните день с яркой истории!'**
+  String get notificationRecoMorningBody;
+
+  /// No description provided for @notificationRecoLunchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'На перерыв: «{title}» ✨'**
+  String notificationRecoLunchTitle(String title);
+
+  /// No description provided for @notificationRecoLunchBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Идеально для обеда — включите 1-ю серию и отвлекитесь от дел!'**
+  String get notificationRecoLunchBody;
+
+  /// No description provided for @notificationRecoDinnerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Хит вечера: «{title}» 🔥'**
+  String notificationRecoDinnerTitle(String title);
+
+  /// No description provided for @notificationRecoDinnerBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эту драму сейчас смотрят все — начните с 1-й серии за ужином!'**
+  String get notificationRecoDinnerBody;
+
+  /// No description provided for @notificationRecoBedtimeTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перед сном: «{title}» 🌙'**
+  String notificationRecoBedtimeTitle(String title);
+
+  /// No description provided for @notificationRecoBedtimeBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Осторожно, затягивает с первой минуты! Посмотрите 1-ю серию перед сном.'**
+  String get notificationRecoBedtimeBody;
+
+  /// No description provided for @notificationContinueSameDayBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интрига на самом интересном месте! Ждём вас в {episode}-й серии.'**
+  String notificationContinueSameDayBody(int episode);
 
   /// No description provided for @notificationPreviewTitle.
   ///

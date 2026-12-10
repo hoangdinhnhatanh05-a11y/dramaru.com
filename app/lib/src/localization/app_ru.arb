@@ -695,9 +695,9 @@
   "notificationsRewardTime": "Время напоминания",
   "notificationsLocalTime": "По времени вашего телефона",
   "notificationsContinue": "Продолжить просмотр",
-  "notificationsContinueHint": "Напомним через 1, 3 и 7 дней о незаконченном сериале (с названием и серией, кроме 18+). Ночью не беспокоим: с 21:00 до 10:00.",
+  "notificationsContinueHint": "Напомним о незаконченном сериале уже в этот же день, а затем через 1, 3 и 7 дней (с названием и серией, кроме 18+). Ночью не беспокоим: с 22:45 до 09:30.",
   "notificationsRecommendations": "Новинки и рекомендации",
-  "notificationsRecommendationsHint": "Подборки новых и популярных сериалов каждые пару дней и важные премьеры DramaRU.",
+  "notificationsRecommendationsHint": "Утренние премьеры, подборки на обед, вечерние хиты и сериалы перед сном.",
   "notificationsPermissionHint": "Разрешите уведомления, чтобы не пропускать новые серии и подарки. Если доступ уже запрещён, откройте настройки телефона.",
   "notificationsSystemSettings": "Настройки телефона",
   "notificationsPrivacy": "Напоминания планируются на устройстве и могут приходить как push-уведомления через службы Apple/Google. Названия сериалов 18+ на экране блокировки скрыты. Любой тип можно отключить в любое время.",
@@ -707,7 +707,7 @@
   "notificationsRewardAction": "Напоминать о подарках",
   "notificationsOpenFailed": "Не удалось открыть сериал. Проверьте интернет или найдите его на главной странице.",
   "notificationsPromptTitle": "Включить уведомления?",
-  "notificationsPromptBody": "Будем напоминать, где вы остановились, советовать новые интересные сериалы и сообщать о ежедневных подарках. Ночью с 21:00 до 10:00 не беспокоим.",
+  "notificationsPromptBody": "Будем напоминать, где вы остановились, присылать подборки на обед и вечер, а также сообщать о премьерах и подарках. Ночью с 22:45 до 09:30 не беспокоим.",
   "notificationsPromptAllow": "Включить",
   "notificationsPromptLater": "Не сейчас",
   "notificationRewardTitle": "Ваш ежедневный подарок 🎁",
@@ -749,6 +749,50 @@
     }
   },
   "notificationRecoNamedBody": "Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.",
+  "notificationRecoMorningTitle": "Премьера дня: «{title}» 🔥",
+  "@notificationRecoMorningTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationRecoMorningBody": "Короткие серии по 1–2 минуты — начните день с яркой истории!",
+  "notificationRecoLunchTitle": "На перерыв: «{title}» ✨",
+  "@notificationRecoLunchTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationRecoLunchBody": "Идеально для обеда — включите 1-ю серию и отвлекитесь от дел!",
+  "notificationRecoDinnerTitle": "Хит вечера: «{title}» 🔥",
+  "@notificationRecoDinnerTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationRecoDinnerBody": "Эту драму сейчас смотрят все — начните с 1-й серии за ужином!",
+  "notificationRecoBedtimeTitle": "Перед сном: «{title}» 🌙",
+  "@notificationRecoBedtimeTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationRecoBedtimeBody": "Осторожно, затягивает с первой минуты! Посмотрите 1-ю серию перед сном.",
+  "notificationContinueSameDayBody": "Интрига на самом интересном месте! Ждём вас в {episode}-й серии.",
+  "@notificationContinueSameDayBody": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
   "notificationPreviewTitle": "Уведомления работают 🔔",
   "notificationPreviewBody": "Здесь будут появляться выбранные вами напоминания DramaRU.",
   "captureBlockedTitle": "Просмотр приостановлен",

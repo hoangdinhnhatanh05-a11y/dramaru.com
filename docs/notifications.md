@@ -5,9 +5,9 @@ thẻ điểm danh cũng có nút **Напоминать о подарках**.
 
 ## 1. Luồng bật & 3 loại thông báo
 
-- Sau màn đồng ý dữ liệu (consent), lần đầu vào app sẽ hiện hộp thoại 1 chạm **«Включить уведомления?»**.
-  Bấm **«Включить»** sẽ xin quyền hệ thống (iOS/Android) và **tự bật toàn bộ 3 loại thông báo**
-  (trên Web Push nút **«Включить уведомления»** cũng bật sẵn cả 3 mục ngay khi đăng ký).
+- Sau màn đồng ý dữ liệu (consent), lần đầu vào app sẽ hiện hộp thoại 1 chạm **«Включить уведомления?»**
+  **trước** hộp thoại điểm danh hằng ngày. Bấm **«Включить»** sẽ xin quyền hệ thống (iOS/Android) và
+  **tự bật toàn bộ 3 loại thông báo** (trên Web Push nút **«Включить уведомления»** cũng bật sẵn cả 3 mục ngay khi đăng ký).
 - Nếu người dùng đã cấp quyền thông báo trong cài đặt điện thoại mà chưa từng tự tắt công tắc nào,
   app tự bật sẵn các loại thông báo (`autoEnableIfPermitted`). Nếu đã chủ động tắt, lựa chọn được tôn trọng.
 - **Khách chưa đăng nhập:** nhận được nhắc *Xem tiếp* (lưu cục bộ khi xem trên player hoặc Feed)
@@ -15,16 +15,16 @@ thẻ điểm danh cũng có nút **Напоминать о подарках**.
   bằng email trên cùng thiết bị, lựa chọn thông báo được giữ nguyên. Khi chuyển giữa 2 tài khoản đã đăng ký
   hoặc đăng xuất, toàn bộ lịch cũ và tùy chọn bị xóa sạch.
 
-Ba loại thông báo:
-1. **Xem tiếp (`Продолжить просмотр`):** chuỗi nhắc sau **1 ngày, 3 ngày và 7 ngày** kể từ tiến độ
-   xem dở gần nhất (bắt tiến độ từ cả `DramaPlayerView`, tab `Feed`, và đồng bộ từ server
-   `get_continue_watching`). Hiện **tên phim + số tập** (`Продолжить: «Название» ▶`);
-   riêng **phim 18+ tự động che tên** (dùng câu chung trên màn hình khóa). Khung yên lặng **21:00–10:00**;
-   cách các nhắc nhở khác ít nhất 2 giờ. Xem hết tập cuối sẽ hủy toàn bộ lịch xem tiếp.
-2. **Phim mới & gợi ý (`Новинки и рекомендации`):**
-   - *Local:* hẹn sẵn tối đa 7 thông báo (cách 2 ngày/lần lúc 18:00 trong 14 ngày tới) lấy từ
-     `get_for_you` / `get_drama_catalog` (trừ phim đang xem dở, che tên nếu 18+, iOS luôn lọc bỏ 18+).
-   - *Remote:* worker tự gợi ý phim chưa xem mỗi 2 ngày và gửi các chiến dịch từ `/admin/`.
+Ba nhóm công tắc và **4 khung giờ vàng mỗi ngày** (theo múi giờ máy, khung yên lặng **22:45–09:30**, cách nhau ≥ 2 giờ):
+1. **Xem tiếp (`Продолжить просмотр`):** nhắc ngay trong ngày sau **4 giờ** kể từ lúc xem dở, tiếp theo sau
+   **1, 2, 3 và 7 ngày** (bắt tiến độ từ `DramaPlayerView`, tab `Feed`, và `get_continue_watching`).
+   Hiện **tên phim + số tập**; riêng **phim 18+ tự động che tên** trên màn hình khóa. Xem hết tập cuối hủy toàn bộ lịch xem tiếp.
+2. **Phim mới & gợi ý (`Новинки и рекомендации` — 4 khung/ngày trên cả server push & local):**
+   - **Sáng (`09:30–12:00`, local `10:15`):** ưu tiên **phim mới ra mắt** (`Премьера: … 🔥`).
+   - **Nghỉ trưa (`12:00–15:30`, local `12:45`):** gợi ý phim giải trí giờ ăn trưa (`На перерыв: … ✨`).
+   - **Ăn tối (`17:30–20:30`, local `18:00`):** top phim buổi tối (`Хит вечера: … 🔥`) hoặc nhắc xem tiếp.
+   - **Trước khi ngủ (`20:30–22:45`, local `22:00`):** gợi ý cày phim buổi tối (`Перед сном: … 🌙`).
+   - Xoay vòng phim chưa xem (không lặp trong 14 ngày; tự xoay vòng dự phòng không lặp trong 24 giờ khi kho phim ít), che tên nếu 18+, iOS & Web luôn lọc bỏ 18+. Cộng thêm các chiến dịch gửi tay từ `/admin/`.
 3. **Quà hằng ngày (`Ежедневные подарки`, chỉ tài khoản đã đăng nhập):** mặc định 20:00 theo giờ máy,
    hẹn trước tối đa 14 ngày. Nhận quà trên app hủy ngay lời nhắc hôm nay. Đã bật `ENABLE_DAILY_REWARDS=true`
    trên cả `app/env/prod.json` (iOS) và `app/env/prod-android.json` (Android).

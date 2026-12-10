@@ -51,13 +51,14 @@ function formatMessage(job) {
     const dramaId = ctx.drama_id;
     const episode = Number(ctx.episode_number);
     const stage = Number(ctx.stage ?? 1);
+    const slot = String(ctx.slot ?? '');
     if (!UUID_RE.test(dramaId ?? '') || !Number.isInteger(episode) || episode < 1) {
       throw new Error('BAD_REMINDER_TARGET');
     }
     const safeTitle = isAdult ? '' : cleanText(ctx.title, 70);
     if (!safeTitle) {
       return {
-        title: 'Продолжим историю? ▶',
+        title: slot === 'lunch' ? 'Обеденный перерыв за сериалом ▶' : 'Продолжим историю? ▶',
         body: 'Вернитесь к сериалу — мы сохранили место, где вы остановились.',
         dramaId,
         episode,
@@ -65,11 +66,22 @@ function formatMessage(job) {
         channelId: 'watch_reminders',
       };
     }
+    let title = `Продолжить: «${safeTitle}» ▶`;
+    let body = `Мы сохранили место в ${episode}-й серии — возвращайтесь к просмотру.`;
+    if (slot === 'lunch') {
+      title = `Обеденный перерыв с «${safeTitle}» ▶`;
+      body = `Мы сохранили место в ${episode}-й серии — самое время продолжить!`;
+    } else if (slot === 'bedtime') {
+      title = `Перед сном: «${safeTitle}» ▶`;
+      body = `Вы остановились на ${episode}-й серии — узнайте, чем закончится история!`;
+    } else if (stage === 0) {
+      body = `Интрига на самом интересном месте! Ждём вас в ${episode}-й серии.`;
+    } else if (stage >= 3) {
+      body = `Вы остановились на ${episode}-й серии. Узнайте, что будет дальше!`;
+    }
     return {
-      title: `Продолжить: «${safeTitle}» ▶`,
-      body: stage >= 3
-        ? `Вы остановились на ${episode}-й серии. Узнайте, что будет дальше!`
-        : `Мы сохранили место в ${episode}-й серии — возвращайтесь к просмотру.`,
+      title,
+      body,
       dramaId,
       episode,
       clientKind: 'continueWatching',
@@ -80,11 +92,60 @@ function formatMessage(job) {
     const dramaId = ctx.drama_id;
     if (!UUID_RE.test(dramaId ?? '')) throw new Error('BAD_REMINDER_TARGET');
     const safeTitle = isAdult ? '' : cleanText(ctx.title, 70);
+    const slot = String(ctx.slot ?? '');
+    const isNew = ctx.is_new === true;
+    if (!safeTitle) {
+      const neutralBySlot = {
+        morning: {
+          title: 'Утренняя премьера в DramaRU 🔥',
+          body: 'Откройте DramaRU — для вас вышел новый короткий сериал.',
+        },
+        lunch: {
+          title: 'Сериал на перерыв ✨',
+          body: 'Отвлекитесь на пару минут — подобрали яркую историю в DramaRU.',
+        },
+        dinner: {
+          title: 'Вечерний хит в DramaRU 🔥',
+          body: 'Посмотрите, что сегодня выбирают зрители DramaRU.',
+        },
+        bedtime: {
+          title: 'История перед сном 🌙',
+          body: 'Откройте DramaRU — подобрали для вас захватывающий сериал на вечер.',
+        },
+      };
+      const picked = neutralBySlot[slot] ?? {
+        title: 'Подборка для вас ✨',
+        body: 'Откройте DramaRU — подобрали для вас новый сериал.',
+      };
+      return {
+        title: picked.title,
+        body: picked.body,
+        dramaId,
+        episode: 1,
+        clientKind: 'recommendation',
+        channelId: 'recommendations',
+      };
+    }
+    let title = `Советуем: «${safeTitle}» ✨`;
+    let body = 'Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.';
+    if (slot === 'morning') {
+      title = isNew ? `Премьера: «${safeTitle}» 🔥` : `Утренний выбор: «${safeTitle}» ☀️`;
+      body = isNew
+        ? 'Свежая новинка в DramaRU — посмотрите 1-ю серию за пару минут!'
+        : 'Короткие серии по 1–2 минуты — начните день с яркой истории.';
+    } else if (slot === 'lunch') {
+      title = `На перерыв: «${safeTitle}» ✨`;
+      body = 'Идеально для обеда — включите 1-ю серию и отвлекитесь от дел!';
+    } else if (slot === 'dinner') {
+      title = `Хит вечера: «${safeTitle}» 🔥`;
+      body = 'Эту драму сейчас смотрят все — начните с 1-й серии за ужином!';
+    } else if (slot === 'bedtime') {
+      title = `Перед сном: «${safeTitle}» 🌙`;
+      body = 'Осторожно, затягивает с первой минуты! Посмотрите 1-ю серию перед сном.';
+    }
     return {
-      title: safeTitle ? `Советуем: «${safeTitle}» ✨` : 'Подборка для вас ✨',
-      body: safeTitle
-        ? 'Захватывающая история уже ждёт вас в DramaRU — начните с 1-й серии.'
-        : 'Откройте DramaRU — подобрали для вас новый сериал.',
+      title,
+      body,
       dramaId,
       episode: 1,
       clientKind: 'recommendation',

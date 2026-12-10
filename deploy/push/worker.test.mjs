@@ -71,6 +71,28 @@ test('mobile payloads map kinds, channel IDs, recommendations and adult campaign
   assert.ok(!JSON.stringify(adultCamp).includes('Подробности 18+'));
   assert.equal(adultCamp.data.kind, 'campaign');
   assert.equal(adultCamp.data.campaign, 'c1');
+
+  for (const [slot, expected] of [
+    ['morning', /Премьера: «Тайный наследник»/],
+    ['lunch', /На перерыв: «Тайный наследник»/],
+    ['dinner', /Хит вечера: «Тайный наследник»/],
+    ['bedtime', /Перед сном: «Тайный наследник»/],
+  ]) {
+    const slotMsg = mobileNotificationPayload({
+      kind: 'recommendation',
+      user_id: 'u1',
+      context: { drama_id: DRAMA_ID, is_adult: false, title: 'Тайный наследник', slot, is_new: true },
+    });
+    assert.match(slotMsg.title, expected);
+    assert.equal(slotMsg.data.kind, 'recommendation');
+
+    const masked = mobileNotificationPayload({
+      kind: 'recommendation',
+      user_id: 'u1',
+      context: { drama_id: DRAMA_ID, is_adult: true, title: 'Секрет 18+', slot, is_new: true },
+    });
+    assert.ok(!JSON.stringify(masked).includes('Секрет 18+'));
+  }
 });
 
 test('APNs JWT produces a valid IEEE P1363 ES256 signature', () => {

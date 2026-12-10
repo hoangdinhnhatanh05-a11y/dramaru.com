@@ -3,6 +3,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 enum ReminderKind { reward, continueWatching, recommendation, campaign, preview }
 
+enum ReminderSlot { morning, lunch, dinner, bedtime }
+
 class ReminderPreferences {
   const ReminderPreferences({
     this.rewards = false,
@@ -190,6 +192,7 @@ class PlannedReminder {
     this.episode,
     this.isAdult = false,
     this.stageDays,
+    this.slot,
   });
 
   final int id;
@@ -199,15 +202,24 @@ class PlannedReminder {
   final int? episode;
   final bool isAdult;
   final int? stageDays;
+  final ReminderSlot? slot;
 }
 
 const rewardReminderBase = 4100;
 const continueReminderId = 4200;
-const continueReminderStages = [1, 3, 7];
+// Stage 0 = same-day +4h follow-up, followed by 1d, 3d, and 7d reminders.
+const continueReminderStages = [0, 1, 3, 7];
 const previewReminderId = 4300;
 const recommendationReminderBase = 4400;
-const recommendationMaxCount = 7;
+const recommendationMaxCount = 16;
 const rewardHorizonDays = 14;
+
+const _primeSlots = <(int, int, ReminderSlot)>[
+  (10, 15, ReminderSlot.morning),
+  (12, 45, ReminderSlot.lunch),
+  (18, 0, ReminderSlot.dinner),
+  (22, 0, ReminderSlot.bedtime),
+];
 
 String? _safeTitle(String? raw, bool isAdult) {
   if (isAdult) return null;
@@ -220,10 +232,19 @@ tz.TZDateTime _avoidQuietHours(tz.TZDateTime when, tz.Location location) {
   if (when.hour < 10) {
     return tz.TZDateTime(location, when.year, when.month, when.day, 10);
   }
-  if (when.hour >= 21) {
+  if (when.hour > 22 || (when.hour == 22 && when.minute > 45)) {
     return tz.TZDateTime(location, when.year, when.month, when.day + 1, 10);
   }
   return when;
+}
+
+bool _hasConflict(tz.TZDateTime candidate, List<PlannedReminder> existing) {
+  for (final other in existing) {
+    if (other.when.difference(candidate).abs() < const Duration(hours: 2)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 tz.TZDateTime _avoidConflicts(
@@ -232,7 +253,7 @@ tz.TZDateTime _avoidConflicts(
   tz.Location location,
 ) {
   var when = _avoidQuietHours(initial, location);
-  for (var pass = 0; pass < 6; pass++) {
+  for (var pass = 0; pass < 8; pass++) {
     var shifted = false;
     for (final other in existing) {
       if (other.when.difference(when).abs() < const Duration(hours: 2)) {
@@ -247,7 +268,7 @@ tz.TZDateTime _avoidConflicts(
 }
 
 // One-shot requests keep claim cancellation precise and stay well below iOS's
-// 64 pending-request limit (max 14 reward + 3 continue + 7 reco + 1 preview = 25).
+// 64 pending-request limit (max 14 reward + 4 continue + 16 reco + 1 preview = 35).
 List<PlannedReminder> planReminders({
   required DateTime now,
   required tz.Location location,
@@ -279,15 +300,16 @@ List<PlannedReminder> planReminders({
     }
   }
 
-  // 2. Continue watching: 1d / 3d / 7d follow-up cadence. Never expose 18+ titles.
+  // 2. Continue watching: same-day +4h (stage 0) + 1d / 3d / 7d follow-up cadence.
+  //    Never expose 18+ titles.
   if (preferences.continueWatching && watch != null) {
     final safeWatchTitle = _safeTitle(watch.title, watch.isAdult);
     for (var i = 0; i < continueReminderStages.length; i++) {
       final stageDays = continueReminderStages[i];
-      var when = tz.TZDateTime.from(
-        watch.watchedAt.add(Duration(days: stageDays)),
-        location,
-      );
+      final offset = stageDays == 0
+          ? const Duration(hours: 4)
+          : Duration(days: stageDays);
+      var when = tz.TZDateTime.from(watch.watchedAt.add(offset), location);
       when = _avoidQuietHours(when, location);
       if (!when.isAfter(now)) continue;
       when = _avoidConflicts(when, result, location);
@@ -304,34 +326,41 @@ List<PlannedReminder> planReminders({
     }
   }
 
-  // 3. Movie recommendations / new releases: every 2 days at 18:00 local time.
+  // 3. Four daily prime-time slots (morning 10:15, lunch 12:45, dinner 18:00, bedtime 22:00),
+  //    starting right from today's remaining windows.
   if (preferences.recommendations && recommendations.isNotEmpty) {
     final candidates = recommendations
         .where((r) => r.dramaId.isNotEmpty && r.dramaId != watch?.dramaId)
         .toList();
     final pool = candidates.isNotEmpty ? candidates : recommendations;
     var scheduled = 0;
-    for (var slot = 0; slot < recommendationMaxCount; slot++) {
-      final dayOffset = (slot + 1) * 2;
-      final base = tz.TZDateTime(
-        location,
-        localNow.year,
-        localNow.month,
-        localNow.day + dayOffset,
-        18,
-      );
-      final when = _avoidConflicts(base, result, location);
-      if (!when.isAfter(now.add(const Duration(hours: 1)))) continue;
-      final item = pool[slot % pool.length];
-      result.add(PlannedReminder(
-        recommendationReminderBase + scheduled,
-        when,
-        ReminderTarget(ReminderKind.recommendation, userId,
-            dramaId: item.dramaId),
-        displayTitle: _safeTitle(item.title, item.isAdult),
-        isAdult: item.isAdult,
-      ));
-      scheduled++;
+    for (var day = 0;
+        day <= 14 && scheduled < recommendationMaxCount;
+        day++) {
+      for (final (hour, minute, slot) in _primeSlots) {
+        if (scheduled >= recommendationMaxCount) break;
+        final candidate = tz.TZDateTime(
+          location,
+          localNow.year,
+          localNow.month,
+          localNow.day + day,
+          hour,
+          minute,
+        );
+        if (!candidate.isAfter(now.add(const Duration(minutes: 30)))) continue;
+        if (_hasConflict(candidate, result)) continue;
+        final item = pool[scheduled % pool.length];
+        result.add(PlannedReminder(
+          recommendationReminderBase + scheduled,
+          candidate,
+          ReminderTarget(ReminderKind.recommendation, userId,
+              dramaId: item.dramaId),
+          displayTitle: _safeTitle(item.title, item.isAdult),
+          isAdult: item.isAdult,
+          slot: slot,
+        ));
+        scheduled++;
+      }
     }
   }
 

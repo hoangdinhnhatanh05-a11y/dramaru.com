@@ -115,5 +115,27 @@ begin
   perform public.admin_cancel_push_campaign((camp->>'id')::uuid);
   perform pg_temp.assert_true((select status = 'canceled' from public.push_campaigns where id = (camp->>'id')::uuid), 'campaign canceled');
 
-  raise notice 'PASS: mobile push tokens, 18+ masking, multi-stage continue, recommendations, admin MFA campaigns';
+  -- 4-slot prime-time helper & same-day 4h continue stage + lunch recommendation slot.
+  perform pg_temp.assert_true(public._push_daily_slot(time '10:15') = 'morning', 'morning slot');
+  perform pg_temp.assert_true(public._push_daily_slot(time '13:00') = 'lunch', 'lunch slot');
+  perform pg_temp.assert_true(public._push_daily_slot(time '19:00') = 'dinner', 'dinner slot');
+  perform pg_temp.assert_true(public._push_daily_slot(time '21:30') = 'bedtime', 'bedtime slot');
+  perform pg_temp.assert_true(public._push_daily_slot(time '03:00') is null, 'night quiet hours');
+
+  delete from public.mobile_push_jobs where token_id in (select id from public.mobile_push_tokens where user_id = u);
+  delete from public.watch_history where user_id = u;
+  select name into day_zone from pg_timezone_names
+   where (now() at time zone name)::time between time '12:15' and time '15:00' limit 1;
+  update public.mobile_push_tokens
+     set timezone = day_zone, created_at = now() - interval '2 hours'
+   where user_id = u and platform = 'ios';
+  perform public.enqueue_mobile_push_reminders();
+  perform pg_temp.assert_true(
+    exists(select 1 from public.mobile_push_jobs j join public.mobile_push_tokens t on t.id = j.token_id
+            where t.user_id = u and t.platform = 'ios' and j.kind = 'recommendation'
+              and j.context->>'slot' = 'lunch'),
+    'lunch prime-time slot enqueues recommendation with slot=lunch'
+  );
+
+  raise notice 'PASS: mobile push tokens, 18+ masking, 4-slot daily schedule, admin MFA campaigns';
 end $$;

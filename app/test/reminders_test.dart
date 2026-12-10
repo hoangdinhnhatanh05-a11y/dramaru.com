@@ -108,7 +108,7 @@ void main() {
           .length,
       recommendationMaxCount,
     );
-    expect(driver.pending.length, lessThanOrEqualTo(25));
+    expect(driver.pending.length, lessThanOrEqualTo(40));
   });
 
   test('autoEnableIfPermitted enables unconfigured user but respects opt-off',
@@ -173,7 +173,7 @@ void main() {
               watchedAt: now,
               title: 'Моя история'));
     }
-    expect(driver.pending.length, 3);
+    expect(driver.pending.length, continueReminderStages.length);
     expect(driver.pending[continueReminderId]!.target.dramaId, 'movie');
     expect(driver.pending[continueReminderId]!.displayTitle, 'Моя история');
     expect(driver.pending[continueReminderId]!.episode, 2);
@@ -375,11 +375,38 @@ void main() {
         watch: WatchReminder(
             dramaId: 'movie', episode: 1, seconds: 20, watchedAt: watched));
     final initial = plan(watched);
-    expect(initial.length, 3);
+    expect(initial.length, 4);
     expect(initial.first.when.hour, 10);
-    expect(initial.first.when.day, 28);
+    expect(initial.first.when.day, 27);
+    expect(initial[1].when.hour, 10);
+    expect(initial[1].when.day, 28);
     expect(plan(watched.add(const Duration(days: 4))).length, 1);
     expect(plan(watched.add(const Duration(days: 9))), isEmpty);
+  });
+
+  test('recommendations cover 4 daily prime-time slots starting same day', () {
+    final morning = DateTime.utc(2026, 10, 26, 6, 30); // 09:30 Moscow
+    final plan = planReminders(
+      now: morning,
+      location: tz.getLocation('Europe/Moscow'),
+      userId: 'alice',
+      preferences: const ReminderPreferences(recommendations: true),
+      rewardsAvailable: false,
+      recommendations: const [
+        RecommendationReminder(dramaId: 'd1', title: 'Драма 1'),
+        RecommendationReminder(dramaId: 'd2', title: 'Драма 2'),
+        RecommendationReminder(dramaId: 'd3', title: 'Драма 3'),
+        RecommendationReminder(dramaId: 'd4', title: 'Драма 4'),
+      ],
+    );
+    expect(plan.length, recommendationMaxCount);
+    final day1 = plan.where((r) => r.when.day == 26).toList();
+    expect(day1.map((r) => r.slot).toList(), [
+      ReminderSlot.morning,
+      ReminderSlot.lunch,
+      ReminderSlot.dinner,
+      ReminderSlot.bedtime,
+    ]);
   });
 
   test('all reminder types remain at least two hours apart', () {
