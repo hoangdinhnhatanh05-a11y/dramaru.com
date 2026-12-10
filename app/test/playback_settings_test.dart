@@ -308,6 +308,9 @@ void main() {
       expect(lockedPrompts, isEmpty);
       expect(pool.getCurrentVideoController()?.videoMeta.order, 1);
       expect(platform.seeks[1], contains(Duration.zero));
+
+      await pool.getCurrentVideoController()?.pause();
+      await tester.pump();
     });
 
     testWidgets(
