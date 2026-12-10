@@ -86,9 +86,14 @@ begin
     '16+ continue reminder carries title and 3-day stage'
   );
 
-  -- Platform-filtered claim only returns matching platform.
-  jobs := public.claim_mobile_push_jobs(10, array['ios'])::jsonb;
-  perform pg_temp.assert_true(jsonb_array_length(jobs) = 1 and jobs->0->>'platform' = 'ios', 'platform claim filter works');
+  -- Platform-filtered claim only returns matching platform (even on non-empty DBs).
+  jobs := public.claim_mobile_push_jobs(50, array['ios'])::jsonb;
+  perform pg_temp.assert_true(
+    jsonb_array_length(jobs) >= 1
+    and not exists (select 1 from jsonb_array_elements(jobs) e where e->>'platform' <> 'ios')
+    and exists (select 1 from jsonb_array_elements(jobs) e where e->>'user_id' = u::text and e->>'platform' = 'ios'),
+    'platform claim filter works'
+  );
 
   -- Admin RPC requires aal2 MFA.
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
