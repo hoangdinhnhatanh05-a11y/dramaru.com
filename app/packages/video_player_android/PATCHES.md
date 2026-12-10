@@ -31,7 +31,7 @@
 - `android/src/main/java/io/flutter/plugins/videoplayer/platformview/PlatformViewVideoPlayer.java`:
   Same `DramaruLoadControl` wiring as `TextureVideoPlayer`.
 - `android/build.gradle.kts`:
-  Adds explicit `androidx.media3:media3-datasource`, `androidx.media3:media3-datasource-okhttp`, and `androidx.media3:media3-database` dependencies matching `exoplayerVersion` (`1.9.2`).
+  Adds explicit `androidx.media3:media3-datasource`, `androidx.media3:media3-datasource-okhttp`, and `androidx.media3:media3-database` dependencies matching `exoplayerVersion` (`1.9.2`), and sets `lint.checkReleaseBuilds = false` (matching `.pub-cache` plugin behavior so AGP 9.1 Built-in Kotlin `lintVitalAnalyzeRelease` does not crash on `Messages.kt`).
 
 ## Tuned constants
 

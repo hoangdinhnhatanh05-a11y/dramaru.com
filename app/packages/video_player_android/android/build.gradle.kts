@@ -41,6 +41,7 @@ android {
     }
 
     lint {
+        checkReleaseBuilds = false
         checkAllWarnings = true
         warningsAsErrors = true
         disable.addAll(setOf("AndroidGradlePluginVersion", "InvalidPackage", "GradleDependency", "NewerVersionAvailable"))
