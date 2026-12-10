@@ -59,6 +59,12 @@ android {
         }
     }
 
+    lint {
+        // Work around AGP 9.1 / K2 FIR Lint crash (LLFirFileBuilder: Modules are inconsistent)
+        // when analyzing vendored path plugin Kotlin sources during bundleRelease.
+        checkReleaseBuilds = false
+    }
+
     sourceSets {
         getByName("main") {
             if (hasGoogleServices) {
