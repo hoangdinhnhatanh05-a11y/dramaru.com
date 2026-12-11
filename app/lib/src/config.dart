@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 // Build-time settings, passed with:
 //   flutter run --dart-define-from-file=env/local.json
 // The publishable (anon) key is meant to ship inside the app; access control
-// lives in the database (RLS + functions), never in the client.
+// lives in the database (RLS + functions), never in the client. The URL
+// defaults to production so a build made without defines still points at the
+// real server; main() refuses to start when the anon key is empty.
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL',
-    defaultValue: 'http://127.0.0.1:54321');
+    defaultValue: 'https://api.dramaru.com');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
 // How coins and VIP passes are sold (PAYMENT_PROVIDER):

@@ -50,6 +50,13 @@ Future<MyApp> _start() async {
   // This prevents a sudden theme change when the app is first displayed.
   await settingsController.loadSettings();
 
+  // A build without --dart-define-from-file has no anon key and would only
+  // surface later as a silent "cannot connect" wall; fail at startup instead.
+  if (supabaseAnonKey.isEmpty) {
+    throw StateError(
+        'SUPABASE_ANON_KEY is empty: build with --dart-define-from-file=env/<name>.json');
+  }
+
   await Supabase.initialize(
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
