@@ -51,6 +51,8 @@ async function init() {
   if (reason !== '') {
     hide($('#admin-loading'));
     await adminLogin(reason);
+    // The header was painted before the password sign-in; refresh it without a page reload.
+    await initHeader();
     show($('#admin-loading'));
   }
   try {

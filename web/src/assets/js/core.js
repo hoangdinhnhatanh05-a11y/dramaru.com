@@ -145,6 +145,16 @@ function currentTab() {
   return '';
 }
 
+function paintAccountLink(user) {
+  const link = $('[data-account-link]');
+  if (!link) return;
+  const signedIn = Boolean(user && !user.is_anonymous);
+  link.textContent = signedIn ? 'Профиль' : 'Войти';
+  link.href = signedIn ? '/account/' : '/login/';
+}
+
+let headerAuthWired = false;
+
 export async function initHeader() {
   const tab = currentTab();
   for (const a of document.querySelectorAll('[data-tab]')) {
@@ -155,11 +165,11 @@ export async function initHeader() {
     const overflow = bar ? a.getBoundingClientRect().right - bar.getBoundingClientRect().right : 0;
     if (overflow > 0) bar.scrollLeft += overflow;
   }
-  const link = $('[data-account-link]');
-  if (!link) return;
-  if (await sessionUser()) {
-    link.textContent = 'Профиль';
-    link.href = '/account/';
+  paintAccountLink(await sessionUser());
+  // Signing in or out without a full page load must not leave a stale "Войти"/"Профиль" link.
+  if (!headerAuthWired) {
+    headerAuthWired = true;
+    sb.auth.onAuthStateChange?.((_event, session) => paintAccountLink(session?.user ?? null));
   }
 }
 

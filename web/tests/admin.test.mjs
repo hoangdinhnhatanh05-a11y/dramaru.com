@@ -22,11 +22,15 @@ const config = (over = {}) => ({
   ...over,
 });
 
-async function admin(moduleName, handlers, { confirmAnswer = true, auth = {} } = {}) {
-  const { window, document } = parseHTML(`<html><body>${readFileSync(path.join(WEB, 'src/pages/admin.html'), 'utf8')}</body></html>`);
+async function admin(moduleName, handlers, { confirmAnswer = true, auth = {}, header = false, session: initialSession = null } = {}) {
+  const headerHtml = header ? '<a class="nav-account" href="/login/" data-account-link>Войти</a>' : '';
+  const { window, document } = parseHTML(`<html><body>${headerHtml}${readFileSync(path.join(WEB, 'src/pages/admin.html'), 'utf8')}</body></html>`);
   const calls = [];
   const confirms = [];
   window.SITE_CONFIG = { SUPABASE_URL: 'http://localhost', SUPABASE_ANON_KEY: 'test' };
+  let session = initialSession;
+  const authListeners = new Set();
+  const emitAuth = (event, value) => { for (const cb of [...authListeners]) cb(event, value); };
   const authCall = (name) => async (params) => {
     calls.push({ name: `auth.${name}`, params });
     try {
@@ -37,9 +41,26 @@ async function admin(moduleName, handlers, { confirmAnswer = true, auth = {} } =
   };
   window.supabase = { createClient: () => ({
     auth: {
-      getSession: async () => ({ data: { session: null } }),
-      signInWithPassword: authCall('signInWithPassword'),
-      signOut: authCall('signOut'),
+      getSession: async () => ({ data: { session } }),
+      getUser: async () => ({ data: { user: session?.user ?? null }, error: null }),
+      onAuthStateChange: (cb) => {
+        authListeners.add(cb);
+        return { data: { subscription: { unsubscribe: () => authListeners.delete(cb) } } };
+      },
+      signInWithPassword: async (params) => {
+        const result = await authCall('signInWithPassword')(params);
+        if (!result.error) {
+          session = { user: { id: 'admin-user', email: params.email, is_anonymous: false } };
+          emitAuth('SIGNED_IN', session);
+        }
+        return result;
+      },
+      signOut: async (params) => {
+        const result = await authCall('signOut')(params);
+        session = null;
+        emitAuth('SIGNED_OUT', null);
+        return result;
+      },
     },
     rpc: async (name, params) => {
       calls.push({ name, params });
@@ -303,6 +324,26 @@ test('login: a valid password of a non-admin account is signed out again', async
   assert.ok(p.calls.some((c) => c.name === 'auth.signOut'));
   assert.match(p.$('#login-error').textContent, /не администратор/);
   assert.equal(done, false);
+});
+
+test('login: the header switches from Войти to Профиль after sign-in', async () => {
+  const p = await admin('admin', {
+    admin_session: () => ({ admin: true }),
+    admin_list_dramas: () => [],
+    admin_get_cdn_settings: () => ({ base_url: '', ttl_seconds: 0, token_set: false }),
+  }, { header: true });
+  await tick();
+  const link = p.$('[data-account-link]');
+  assert.equal(link.textContent, 'Войти');
+  assert.equal(link.getAttribute('href'), '/login/');
+
+  p.$('#login-username').value = 'admin';
+  p.$('#login-password').value = 'secret';
+  await p.submit(p.$('#login-form'));
+  await tick();
+
+  assert.equal(link.textContent, 'Профиль');
+  assert.equal(link.getAttribute('href'), '/account/');
 });
 
 test('login: a server without admin_session lets the admin_* calls decide', async () => {
