@@ -243,7 +243,7 @@ export function row(title, dramas, { more, ranked, notes } = {}) {
 }
 
 export const tagChip = (tag, active = false) => h('a', {
-  class: `chip${active ? ' is-active' : ''}`, href: catalogUrl(tag), 'aria-current': active ? 'page' : false,
+  class: `chip${active ? ' is-active' : ''}`, href: catalogUrl(tag), 'aria-current': active ? 'page' : false, 'data-tag': tag,
 }, tag);
 
 const lockedAccessLabel = () => cfg.ENABLE_COIN_WALLET === true ? 'открыть за монеты или с ВИП' : 'доступна с ВИП';

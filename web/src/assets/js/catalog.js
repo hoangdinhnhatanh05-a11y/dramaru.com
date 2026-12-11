@@ -31,15 +31,47 @@ for (const a of document.querySelectorAll('.sort-tabs a')) {
 }
 
 async function renderChips() {
-  const genres = await loadGenres().catch(() => []);
-  const all = h('a', { class: `chip${tag ? '' : ' is-active'}`, href: catalogUrl('', sort), 'aria-current': tag ? false : 'page' }, 'Все');
+  const bar = $('#chips');
+  // The build already renders the full genre list. Reusing it avoids a second get_drama_genres
+  // request and keeps the chips from changing after the page has painted.
+  if (bar.querySelector('.chip') && !adultConfirmed()) {
+    syncChips(bar);
+    finishChips(bar);
+    return;
+  }
+  const genres = await loadGenres().catch(() => null);
+  if (!genres) {
+    if (bar.querySelector('.chip')) {
+      syncChips(bar);
+      finishChips(bar);
+    }
+    return;
+  }
+  const all = h('a', { class: 'chip', href: catalogUrl('', sort), 'data-tag': '' }, 'Все');
   const chips = genres.map((g) => {
-    const c = tagChip(g, g === tag);
+    const c = tagChip(g, false);
     c.href = catalogUrl(g, sort);
     return c;
   });
-  const bar = $('#chips');
   bar.replaceChildren(all, ...chips);
+  syncChips(bar);
+  finishChips(bar);
+}
+
+// The SSR list is complete, but the query string can still change the active tag and the sort.
+// Update those in place instead of fetching the same tags from the server.
+function syncChips(bar) {
+  for (const chip of bar.querySelectorAll('.chip')) {
+    const value = chip.dataset.tag ?? '';
+    chip.href = catalogUrl(value, sort);
+    const active = value === tag;
+    chip.classList.toggle('is-active', active);
+    if (active) chip.setAttribute('aria-current', 'page');
+    else chip.removeAttribute('aria-current');
+  }
+}
+
+function finishChips(bar) {
   if (phone.matches) {
     // on phones the chips are one sideways-scrolling line; keep the chosen genre in view
     const active = bar.querySelector('.is-active');

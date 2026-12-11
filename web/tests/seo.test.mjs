@@ -84,6 +84,7 @@ test('buildSeoData: excludes 18+ & draft dramas, indexes only genres with >= 3 t
   const cat = renderCatalogPrerender(seo, { genre: seo.genres[0] });
   assert.match(cat.title, /Романтика/);
   assert.ok(cat.grid.includes('/serial/'));
+  assert.ok(cat.chips.includes(`/catalog/?tag=${encodeURIComponent('Редкий')}`), 'thin genre is rendered once, without a client fetch');
 });
 
 test('robots.txt, sitemap.xml, and FAQPage JSON-LD generate valid output', () => {

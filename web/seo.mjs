@@ -305,12 +305,16 @@ export function renderCatalogPrerender(seo, { genre = null } = {}) {
     };
   }
   const activeTag = genre?.tag ?? '';
-  const allChip = `<a class="chip${activeTag ? '' : ' is-active'}" href="/catalog/"${activeTag ? '' : ' aria-current="page"'}>Все</a>`;
+  const allChip = `<a class="chip${activeTag ? '' : ' is-active'}" href="/catalog/" data-tag=""${activeTag ? '' : ' aria-current="page"'}>Все</a>`;
+  // Render the same list the client used to fetch (all tags, thin genres included), so the
+  // page does not call get_drama_genres again just to replace these chips.
   const chips = [
     allChip,
-    ...seo.genres.map((g) => {
-      const isAct = g.tag === activeTag;
-      return `<a class="chip${isAct ? ' is-active' : ''}" href="${esc(g.path)}"${isAct ? ' aria-current="page"' : ''}>${esc(g.tag)}</a>`;
+    ...(seo.allTags ?? []).slice(0, 200).map((tag) => {
+      const indexed = seo.genreByTag.get(tag);
+      const href = indexed ? indexed.path : `/catalog/?tag=${encodeURIComponent(tag)}`;
+      const isAct = tag === activeTag;
+      return `<a class="chip${isAct ? ' is-active' : ''}" href="${esc(href)}" data-tag="${esc(tag)}"${isAct ? ' aria-current="page"' : ''}>${esc(tag)}</a>`;
     }),
   ].join('');
 
