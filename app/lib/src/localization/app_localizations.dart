@@ -316,6 +316,18 @@ abstract class AppLocalizations {
   /// **'Не удалось загрузить подборки'**
   String get homeLoadFailed;
 
+  /// Home tab error when the request got no answer (offline, server unreachable, timeout)
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет связи с сервером. Проверьте интернет'**
+  String get homeOffline;
+
+  /// Under the home tab error: the tab reloads by itself on a timer, when the network returns or the app comes back
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторим загрузку автоматически'**
+  String get homeAutoRetry;
+
   /// Badge on the three most watched dramas
   ///
   /// In ru, this message translates to:

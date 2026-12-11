@@ -108,6 +108,14 @@
   "showAdultTitle": "Показывать сериалы 18+",
   "showAdultSubtitle": "Только для зрителей старше 18 лет",
   "homeLoadFailed": "Не удалось загрузить подборки",
+  "homeOffline": "Нет связи с сервером. Проверьте интернет",
+  "@homeOffline": {
+    "description": "Home tab error when the request got no answer (offline, server unreachable, timeout)"
+  },
+  "homeAutoRetry": "Повторим загрузку автоматически",
+  "@homeAutoRetry": {
+    "description": "Under the home tab error: the tab reloads by itself on a timer, when the network returns or the app comes back"
+  },
   "badgeTop": "ТОП-{rank}",
   "@badgeTop": {
     "description": "Badge on the three most watched dramas",

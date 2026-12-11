@@ -4,6 +4,7 @@ import 'package:phim_ngan_ai/src/config.dart';
 import 'package:phim_ngan_ai/src/localization/l10n.dart';
 import 'package:phim_ngan_ai/src/service/account_service.dart';
 import 'package:phim_ngan_ai/src/service/age_gate_service.dart';
+import 'package:phim_ngan_ai/src/service/auto_retry.dart';
 import 'package:phim_ngan_ai/src/service/library_service.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/constants/api.dart';
 import 'package:phim_ngan_ai/src/solutions/minidrama/meta/drama_meta.dart';
@@ -423,7 +424,12 @@ class _CatalogGridState extends State<_CatalogGrid>
   final List<DramaMeta> _dramas = [];
   bool _loading = false;
   bool _done = false;
+  // the last try failed; the error stays on screen while the next one runs
   bool _failed = false;
+  // ...because the server could not be reached (no answer at all)
+  bool _offline = false;
+  // a failed page loads again by itself (timer, network back, app resumed)
+  late final AutoRetry _autoRetry;
 
   @override
   bool get wantKeepAlive => true;
@@ -431,17 +437,21 @@ class _CatalogGridState extends State<_CatalogGrid>
   @override
   void initState() {
     super.initState();
+    _autoRetry = AutoRetry(retry: _loadMore);
     _loadMore();
+  }
+
+  @override
+  void dispose() {
+    _autoRetry.dispose();
+    super.dispose();
   }
 
   Future<void> _loadMore() async {
     if (_loading || _done) {
       return;
     }
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
+    setState(() => _loading = true);
     try {
       final res = await Request.rpc(GET_DRAMA_CATALOG, {
         'p_sort': widget.sort,
@@ -462,13 +472,20 @@ class _CatalogGridState extends State<_CatalogGrid>
       setState(() {
         _dramas.addAll(page);
         _done = page.length < _pageSize;
+        _failed = false;
+        _offline = false;
       });
+      _autoRetry.succeeded();
       if (first) {
         widget.onFirstPage?.call(page);
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _failed = true);
+        setState(() {
+          _failed = true;
+          _offline = isConnectionError(e);
+        });
+        _autoRetry.failed();
       }
     } finally {
       if (mounted) {
@@ -492,11 +509,38 @@ class _CatalogGridState extends State<_CatalogGrid>
     if (_dramas.isEmpty) {
       if (_failed) {
         return Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(l10n.homeLoadFailed),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _loadMore, child: Text(l10n.retry)),
-          ]),
+          key: const Key('home-load-failed'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (_offline) ...[
+                const Icon(Icons.wifi_off, color: Colors.white54, size: 32),
+                const SizedBox(height: 10),
+              ],
+              Text(_offline ? l10n.homeOffline : l10n.homeLoadFailed,
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 6),
+              Text(l10n.homeAutoRetry,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: Colors.white54)),
+              const SizedBox(height: 14),
+              // while a try runs (timed, network back or a tap) the button
+              // turns into a spinner, so a tap visibly does something
+              SizedBox(
+                height: 40,
+                child: _loading
+                    ? const Center(
+                        child: SizedBox.square(
+                            key: Key('home-retrying'),
+                            dimension: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2.5)))
+                    : FilledButton(
+                        key: const Key('home-retry'),
+                        onPressed: _loadMore,
+                        child: Text(l10n.retry)),
+              ),
+            ]),
+          ),
         );
       }
       return Center(

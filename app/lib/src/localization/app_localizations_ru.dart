@@ -165,6 +165,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeLoadFailed => 'Не удалось загрузить подборки';
 
   @override
+  String get homeOffline => 'Нет связи с сервером. Проверьте интернет';
+
+  @override
+  String get homeAutoRetry => 'Повторим загрузку автоматически';
+
+  @override
   String badgeTop(int rank) {
     return 'ТОП-$rank';
   }
